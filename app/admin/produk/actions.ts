@@ -6,6 +6,11 @@ import { produk, fotoProduk } from "@/lib/db/schema";
 import { eq, asc } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { deleteImageKitFiles } from "@/lib/imagekit";
+import { z } from "zod";
+import { CARA_BELI } from "@/features/toko/types";
+
+/** Cara beli valid; nilai di luar daftar ditolak sebelum ditulis ke database. */
+const skemaCaraBeli = z.enum(CARA_BELI);
 
 export type FotoData = {
   idFoto?: number;
@@ -46,6 +51,7 @@ export async function tambahProduk(formData: FormData) {
   const jumlahStok = formData.get("jumlahStok") as string;
   const deskripsi = formData.get("deskripsi") as string;
   const berat = formData.get("berat") as string;
+  const caraBeliText = formData.get("caraBeli") as string;
   const fotoListRaw = formData.get("fotoList") as string;
   const deletedFileIdsRaw = formData.get("deletedFileIds") as string;
 
@@ -86,6 +92,11 @@ export async function tambahProduk(formData: FormData) {
     return { error: "Stok harus berupa angka tidak negatif" };
   }
 
+  const hasilCaraBeli = skemaCaraBeli.safeParse(caraBeliText ?? "keranjang");
+  if (!hasilCaraBeli.success) {
+    return { error: "Cara beli tidak valid" };
+  }
+
   // Tentukan URL foto utama untuk kolom gambarUrl tabel produk
   const primaryFoto = fotoList.find((f) => f.isPrimary) || fotoList[0];
   const gambarUtamaUrl = primaryFoto ? primaryFoto.url : null;
@@ -101,6 +112,7 @@ export async function tambahProduk(formData: FormData) {
       gambarUrl: gambarUtamaUrl,
       berat: berat?.trim() || null,
       statusProduk: "aktif",
+      caraBeli: hasilCaraBeli.data,
     })
     .returning({ idProduk: produk.idProduk });
 
@@ -137,6 +149,7 @@ export async function updateProduk(formData: FormData) {
   const jumlahStok = formData.get("jumlahStok") as string;
   const deskripsi = formData.get("deskripsi") as string;
   const berat = formData.get("berat") as string;
+  const caraBeliText = formData.get("caraBeli") as string;
   const fotoListRaw = formData.get("fotoList") as string;
   const deletedFileIdsRaw = formData.get("deletedFileIds") as string;
 
@@ -161,6 +174,11 @@ export async function updateProduk(formData: FormData) {
   const stok = Number(jumlahStok);
   if (!(Number.isInteger(stok) && stok >= 0)) {
     return { error: "Stok harus berupa angka tidak negatif" };
+  }
+
+  const hasilCaraBeli = skemaCaraBeli.safeParse(caraBeliText ?? "keranjang");
+  if (!hasilCaraBeli.success) {
+    return { error: "Cara beli tidak valid" };
   }
 
   let fotoList: FotoData[] = [];
@@ -197,6 +215,7 @@ export async function updateProduk(formData: FormData) {
       deskripsi: deskripsi?.trim() || null,
       gambarUrl: gambarUtamaUrl,
       berat: berat?.trim() || null,
+      caraBeli: hasilCaraBeli.data,
     })
     .where(eq(produk.idProduk, id));
 
