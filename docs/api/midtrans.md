@@ -5,15 +5,16 @@ Kontrak route di `app/api/midtrans/`. Pemanggilnya hanya Midtrans, jadi perubaha
 ## POST /api/midtrans/notification
 
 - **File:** `app/api/midtrans/notification/route.ts`
-- **Siapa yang boleh memanggil:** Midtrans (HTTP notification). Tidak memakai sesi. Isi body tidak dipercaya: status transaksi selalu dibaca ulang dari Midtrans lewat `getMidtransSnap().transaction.notification()`, sehingga notifikasi palsu tidak bisa mengaktifkan langganan atau pendaftaran event.
+- **Siapa yang boleh memanggil:** Midtrans (HTTP notification). Tidak memakai sesi. Isi body tidak dipercaya: status transaksi selalu dibaca ulang dari Midtrans lewat `getMidtransSnap().transaction.notification()`, sehingga notifikasi palsu tidak bisa mengaktifkan langganan, pendaftaran event, atau menandai pesanan toko dibayar.
 - **Dipanggil dari:** URL notifikasi pembayaran di dashboard Midtrans (sandbox diarahkan ke ngrok, `CONTRIBUTING.md` bagian 5.1). Tidak ada halaman atau komponen di repo yang memanggilnya.
 - **Input:** body JSON notifikasi Midtrans.
   - Body divalidasi dengan `skemaPayloadNotifikasi` di `features/langganan/validasi/pembayaran.ts`. Hanya `transaction_id` (teks, wajib) yang dipakai.
   - Data hasil verifikasi Midtrans divalidasi dengan `skemaNotifikasiMidtrans` di file yang sama: `order_id`, `transaction_status`, `gross_amount` (teks desimal, misalnya `"150000.00"`), `transaction_id` dan `fraud_status` (boleh kosong).
 - **Pemrosesan** (setelah verifikasi):
   1. `order_id` dicari di `pembayaran_event`. Jika ada, diproses sebagai pembayaran event (tabel di bawah), lalu selesai.
-  2. Jika tidak ada, dicari di `pembayaran_langganan`.
-  3. `gross_amount` harus sama dengan kolom `jumlah` pembayaran itu. Untuk langganan, `jumlah` diisi `mulaiPembayaranLangganan()` dari `pengajuan_langganan.harga_final`.
+  2. Jika tidak ada dan `order_id` berawalan `toko-`, dicari di `pembayaran_toko` oleh `prosesNotifikasiToko()` di `lib/pembayaran-toko.ts`. Jika ada, diproses sebagai pembayaran toko (tabel kedua di bawah), lalu selesai.
+  3. Jika tidak ada, dicari di `pembayaran_langganan`.
+  4. `gross_amount` harus sama dengan kolom `jumlah` pembayaran itu. Untuk langganan, `jumlah` diisi `mulaiPembayaranLangganan()` dari `pengajuan_langganan.harga_final`. Untuk toko, `jumlah` diisi `checkoutToko()` dari `transaksi.total_harga`.
 
   | `transaction_status` dari Midtrans              | Pembayaran langganan berstatus `pending`                                                                                                                                                                                                  | Pembayaran event berstatus `pending`/`memproses`                         |
   | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -24,10 +25,23 @@ Kontrak route di `app/api/midtrans/`. Pemanggilnya hanya Midtrans, jadi perubaha
 
   Pembayaran yang sudah tidak `pending` (misalnya notifikasi ulang untuk transaksi yang sudah `berhasil`) tidak diubah lagi.
 
-- **Respons sukses:** `200` dengan bentuk `{ "received": true }`. Dikirim juga untuk status yang diabaikan, notifikasi ulang, dan pembayaran langganan yang dihentikan, supaya Midtrans tidak mengirim ulang.
+  Pembayaran toko (kode tugas 3.8). Transaksi dan stok hanya berubah jika `transaksi.status` masih `menunggu_bayar`:
+
+  | `transaction_status` dari Midtrans                          | Pembayaran toko berstatus `pending`                                                                                                                                                                  |
+  | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `settlement`, atau `capture` dengan `fraud_status` `accept` | Pembayaran menjadi `berhasil`, transaksi menjadi `dibayar`. Jika transaksinya sudah tidak `menunggu_bayar`, hanya pembayaran yang berubah dan server mencatat `console.error` untuk ditindaklanjuti admin |
+  | `expire`                                                    | Transaksi dan pembayaran menjadi `kedaluwarsa`. Stok setiap produk di pesanan dikembalikan                                                                                                           |
+  | `cancel`                                                    | Transaksi dan pembayaran menjadi `dibatalkan`. Stok dikembalikan                                                                                                                                     |
+  | `deny`                                                      | Transaksi menjadi `dibatalkan`, pembayaran menjadi `ditolak`. Stok dikembalikan. Berbeda dari event dan langganan, yang mengabaikan `deny`                                                          |
+  | `pending`                                                   | Hanya menyimpan `midtrans_transaction_id`                                                                                                                                                            |
+  | lainnya (`refund`, …)                                       | Diabaikan                                                                                                                                                                                            |
+
+  Notifikasi berhasil untuk pembayaran toko yang sudah `kedaluwarsa`, `dibatalkan`, `ditolak`, atau `gagal` tidak mengubah apa pun. Server mencatat `console.error` karena uangnya perlu dikembalikan admin.
+
+- **Respons sukses:** `200` dengan bentuk `{ "received": true }`. Dikirim juga untuk status yang diabaikan, notifikasi ulang, pembayaran langganan yang dihentikan, dan pembayaran toko yang pesanannya sudah dibatalkan, supaya Midtrans tidak mengirim ulang.
 - **Respons gagal:**
   - `400` `{ "error": "Payload tidak valid." }`: body bukan JSON, atau tidak berisi `transaction_id` berupa teks.
-  - `400` `{ "error": "Nominal transaksi tidak cocok." }`: `gross_amount` dari Midtrans berbeda dengan `jumlah` yang dicatat (event maupun langganan).
-  - `404` `{ "error": "Transaksi tidak ditemukan." }`: `order_id` tidak ada di `pembayaran_event` maupun `pembayaran_langganan`.
+  - `400` `{ "error": "Nominal transaksi tidak cocok." }`: `gross_amount` dari Midtrans berbeda dengan `jumlah` yang dicatat (event, toko, maupun langganan).
+  - `404` `{ "error": "Transaksi tidak ditemukan." }`: `order_id` tidak ada di `pembayaran_event`, `pembayaran_toko`, maupun `pembayaran_langganan`.
   - `500` `{ "error": "Notifikasi belum dapat diproses." }`: pengecekan ke Midtrans gagal (misalnya `transaction_id` tidak dikenal Midtrans atau kunci server salah), data dari Midtrans tidak sesuai `skemaNotifikasiMidtrans`, atau query database gagal. Penyebabnya dicatat dengan `console.error`.
-- **Catatan:** Midtrans mengirim ulang notifikasi yang dijawab selain `2xx`. Semua perubahan status memakai `WHERE status_pembayaran = 'pending'` (atau `IN ('pending', 'memproses')` untuk event), sehingga notifikasi yang dikirim ulang tidak mengubah data dua kali.
+- **Catatan:** Midtrans mengirim ulang notifikasi yang dijawab selain `2xx`. Semua perubahan status memakai `WHERE status_pembayaran = 'pending'` (atau `IN ('pending', 'memproses')` untuk event), sehingga notifikasi yang dikirim ulang tidak mengubah data dua kali. Untuk toko, pengembalian stok juga bergantung pada `UPDATE transaksi … WHERE status = 'menunggu_bayar'` di perintah yang sama, jadi stok dikembalikan tepat satu kali.
