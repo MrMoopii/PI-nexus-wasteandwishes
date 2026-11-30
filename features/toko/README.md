@@ -14,8 +14,9 @@ Kode tugas mengikuti issue Tahap 3. Satu file dipegang pemilik kode tugasnya (`C
 | `queries/permintaan.ts`                                | Riwayat permintaan milik pelanggan, serta daftar dan detail permintaan untuk admin dengan filter status                                                                      | 3.7        |
 | `actions/admin-permintaan.ts`                          | Admin mengubah status permintaan beserta catatan admin                                                                                                                       | 3.7        |
 | `validasi/admin-permintaan.ts`                         | Skema Zod ubah status, catatan admin, filter status, dan ID permintaan di halaman admin                                                                                      | 3.7        |
-| `actions/checkout.ts`                                  | Checkout dalam satu perintah SQL: transaksi, detail dengan `harga_beli`, pengurangan stok, pengosongan keranjang, dan `pembayaran_toko`. Lalu membuat transaksi Midtrans     | 3.8        |
-| `validasi/checkout.ts`                                 | Skema Zod form penerima: nama, telepon, alamat, catatan                                                                                                                      | 3.8        |
+| `actions/checkout.ts`                                  | `checkoutToko()`: satu perintah SQL mengosongkan keranjang, membuat transaksi dan detail dengan `harga_beli`, mengurangi stok, dan membuat `pembayaran_toko`. Lalu membuat transaksi Snap. Snap gagal → pesanan dibatalkan, stok dan isi keranjang dikembalikan | 3.8        |
+| `validasi/checkout.ts`                                 | `skemaCheckout`: nama, telepon, alamat penerima (aturan dari `lib/validasi-profil.ts`) dan catatan opsional. `ISIAN_CHECKOUT`, `NilaiIsianCheckout`, `GalatIsianCheckout`    | 3.8        |
+| `queries/checkout.ts`                                  | `getDataCheckout()`: isi keranjang dengan harga dan stok terkini, tanda produk yang belum bisa dibayar (`KendalaItemCheckout`), dan isian awal penerima dari profil. Akun selain `user` mendapat `bukan_pelanggan` | 3.8        |
 | `queries/pesanan.ts`                                   | Riwayat pesanan milik pelanggan dan daftar pesanan admin dengan filter status                                                                                                | 3.9        |
 | `validasi/pesanan.ts`                                  | Skema Zod filter status dan ID pesanan dari URL                                                                                                                              | 3.9        |
 | `actions/admin-pesanan.ts`                             | Admin menandai pesanan `dibayar` sebagai `selesai`                                                                                                                           | 3.9        |
@@ -24,9 +25,10 @@ Kode tugas mengikuti issue Tahap 3. Satu file dipegang pemilik kode tugasnya (`C
 | `app/toko/etalase-produk.tsx`, `app/toko/detail/[id]/` | Produk `permintaan` menampilkan tombol "Ajukan permintaan", bukan tombol keranjang. Form permintaan ada di detail produk                                                     | 3.6        |
 | `app/toko/keranjang/actions.ts`                        | `tambahKeKeranjang()` menolak produk `permintaan` di server                                                                                                                  | 3.6        |
 | `app/admin/permintaan-produk/`, `app/toko/permintaan/` | Halaman admin permintaan produk dan riwayat permintaan pelanggan                                                                                                             | 3.7        |
-| `app/toko/checkout/`                                   | Halaman checkout: ringkasan keranjang dengan harga terkini, form penerima, tombol Bayar                                                                                      | 3.8        |
-| `app/toko/keranjang/keranjang-client.tsx`              | Tombol Checkout diaktifkan dan mengarah ke `/toko/checkout`                                                                                                                  | 3.8        |
-| `app/api/midtrans/notification/route.ts`               | Cabang baru untuk `pembayaran_toko`. Kontraknya di `docs/api/midtrans.md`                                                                                                    | 3.8        |
+| `app/toko/checkout/`                                   | Halaman checkout: ringkasan keranjang dengan harga terkini dan keterangan ongkir di luar sistem (`_components/ringkasan-checkout.tsx`), form penerima dan tombol Bayar (`_components/form-checkout.tsx`), kerangka, dan `error.tsx` | 3.8        |
+| `app/toko/keranjang/keranjang-client.tsx`              | Tombol Checkout mengarah ke `/toko/checkout`. Ongkir tidak dihitung, jadi Total = subtotal                                                                                   | 3.8        |
+| `lib/pembayaran-toko.ts`                               | `buatPembayaranSnapToko()`, `batalkanTransaksiToko()`, dan `prosesNotifikasiToko()` untuk checkout dan webhook (lihat "Alur pembayaran pesanan")                              | 3.8        |
+| `app/api/midtrans/notification/route.ts`               | Cabang `pembayaran_toko` memanggil `prosesNotifikasiToko()`. Kontraknya di `docs/api/midtrans.md`                                                                            | 3.8        |
 | `app/toko/pesanan/`, `app/admin/pesanan-toko/`         | Riwayat pesanan pelanggan dan daftar pesanan admin                                                                                                                           | 3.9        |
 
 `types.ts` berisi `CARA_BELI`, `STATUS_TRANSAKSI`, dan `STATUS_PERMINTAAN`, masing-masing dengan tipe, `LABEL_…`, dan pemeriksa `is…()` tanpa `as`. Tipe tampilannya `ProdukTampilan`, `TransaksiTampilan`, `DetailTransaksiTampilan`, dan `PermintaanProdukTampilan`, diturunkan dari skema: kolom `numeric` menjadi `number`, kolom status dan cara beli menjadi tipe sempitnya, dan `id_user` tidak ikut.
@@ -52,19 +54,38 @@ Cara memakainya:
 - Daftar cara beli dan status di `types.ts` harus sama dengan CHECK di skema. Mengubahnya berarti migrasi baru lewat pemilik skema.
 - Kolom `numeric` (`harga_produk`, `total_harga`, `harga_beli`, `jumlah`, `jumlah_kg`) dikembalikan Drizzle sebagai string. Ubah dengan `Number(...)` (`CONTRIBUTING.md` bagian 9.2).
 - `total_harga`, `harga_beli`, dan `pembayaran_toko.jumlah` dihitung di server dari harga di database, tidak pernah dari form (`CONTRIBUTING.md` bagian 9.7).
-- Checkout mengurangi stok di perintah SQL yang sama dengan pembuatan transaksi. Stok yang kurang membuat `produk_jumlah_stok_tidak_negatif` menggagalkan seluruh perintah dengan kode `23514`. Kode itu juga dipakai CHECK lain, jadi tampilkan "Stok tidak cukup" hanya jika nama constraint di error sama dengan `produk_jumlah_stok_tidak_negatif`. Drizzle membungkus error driver dalam `DrizzleQueryError`, jadi `code` dan `constraint` ada di `error.cause`. Contoh membacanya ada di `readNestedErrorValue()` di `app/event/actions.ts`, tetapi fungsi itu memakai `as`, jadi tulis ulang tanpa `as` (`CONTRIBUTING.md` bagian 9.1).
-- `metode_pembayaran` adalah kolom lama yang wajib diisi tanpa nilai bawaan, jadi checkout harus mengisinya sendiri.
-- `pembayaran_toko.order_id` hanya unik di tabel ini. Webhook mencari `order_id` di beberapa tabel pembayaran, jadi awalannya harus berbeda dari `event-` dan `lang-` yang sudah dipakai.
-- Stok dikembalikan saat pembayaran kedaluwarsa atau dibatalkan hanya jika status masih `menunggu_bayar` (`UPDATE … WHERE status = 'menunggu_bayar'`), supaya notifikasi ganda tidak mengembalikan stok dua kali.
+- Checkout mengurangi stok di perintah SQL yang sama dengan pembuatan transaksi. Stok yang kurang membuat `produk_jumlah_stok_tidak_negatif` menggagalkan seluruh perintah dengan kode `23514`. Kode itu juga dipakai CHECK lain, jadi tampilkan "Stok tidak cukup" hanya jika nama constraint di error sama dengan `produk_jumlah_stok_tidak_negatif`. Drizzle membungkus error driver dalam `DrizzleQueryError`, jadi `code` dan `constraint` ada di `error.cause`. Contoh membacanya tanpa `as` ada di `isStokTidakCukup()` di `actions/checkout.ts` (`instanceof DrizzleQueryError` dan `NeonDbError`).
+- `metode_pembayaran` adalah kolom lama yang wajib diisi tanpa nilai bawaan. Checkout mengisinya `'midtrans'`.
+- `pembayaran_toko.order_id` hanya unik di tabel ini. Webhook mencari `order_id` di beberapa tabel pembayaran, jadi awalannya harus berbeda dari `event-` dan `lang-` yang sudah dipakai. Checkout memakai `toko-<idUser>-<uuid>` (`AWALAN_ORDER_TOKO` di `lib/pembayaran-toko.ts`).
+- Stok dikembalikan saat pembayaran kedaluwarsa, dibatalkan, atau ditolak hanya jika status masih `menunggu_bayar` (`UPDATE … WHERE status = 'menunggu_bayar'` di `batalkanTransaksiToko()`), supaya notifikasi ganda tidak mengembalikan stok dua kali.
 - `permintaan_produk.diperbarui_pada` tidak diisi otomatis. Setiap `UPDATE` wajib menulis `diperbarui_pada = now()` sendiri. Perubahan status memakai satu `UPDATE … WHERE status IN (…) RETURNING` (`CONTRIBUTING.md` bagian 6.2).
 - `jumlah_kg` dengan lebih dari dua angka di belakang koma dibulatkan Postgres, bukan ditolak. Isian `0.004` menjadi `0.00` lalu ditolak CHECK. Batas dua desimal tetap dicek skema Zod (3.6).
 - Database tidak memeriksa apakah produk yang diminta aktif dan ber-`cara_beli = 'permintaan'`, atau apakah produk di keranjang ber-`cara_beli = 'keranjang'`. Keduanya dicek Server Action (3.6, 3.8).
 - Menghapus produk ikut menghapus foto, isi keranjang, dan baris `produk_toko`-nya. Produk yang sudah punya permintaan atau transaksi tidak bisa dihapus, karena `permintaan_produk` dan `detail_transaksi` merujuk `produk` tanpa cascade supaya riwayatnya tetap ada. `DELETE` produk seperti itu gagal dengan kode `23503`.
 
+## Alur pembayaran pesanan
+
+Dibangun di 3.8. Checkout dan webhook sama-sama memakai `lib/pembayaran-toko.ts`, karena fungsi di `actions/` (`"use server"`) bisa dipanggil langsung dari browser.
+
+| Kejadian                                                | `transaksi.status`                 | `pembayaran_toko.status_pembayaran` | Stok             | Isi keranjang     |
+| ------------------------------------------------------- | ---------------------------------- | ----------------------------------- | ---------------- | ----------------- |
+| Bayar ditekan (`checkoutToko()`)                        | `menunggu_bayar`                   | `pending`                           | dikurangi        | dikosongkan       |
+| Snap gagal dibuat, atau total tidak bulat               | `menunggu_bayar` → `dibatalkan`    | `pending` → `gagal`                 | dikembalikan     | dikembalikan      |
+| Notifikasi `settlement`, atau `capture` + `accept`      | `menunggu_bayar` → `dibayar`       | `pending` → `berhasil`              | tetap            | tetap kosong      |
+| Notifikasi `expire`                                     | `menunggu_bayar` → `kedaluwarsa`   | `pending` → `kedaluwarsa`           | dikembalikan     | tetap kosong      |
+| Notifikasi `cancel` / `deny`                            | `menunggu_bayar` → `dibatalkan`    | `pending` → `dibatalkan` / `ditolak` | dikembalikan    | tetap kosong      |
+
+- Batas waktu bayar 6 jam (`MENIT_KEDALUWARSA_TOKO`), dipakai untuk `expiry` Snap dan `pembayaran_toko.tanggal_kedaluwarsa`.
+- Nominal Snap = `transaksi.total_harga` = `pembayaran_toko.jumlah`, dikirim sebagai satu item "Pesanan toko WW #<id>". Webhook menolak notifikasi yang `gross_amount`-nya berbeda.
+- `pembayaran_toko.redirect_url` diisi setelah Snap berhasil dibuat, untuk membuka lagi pembayaran yang belum selesai.
+- Pembayaran yang berhasil untuk pesanan yang sudah dibatalkan (misalnya kartu ditolak lalu pelanggan berhasil membayar dengan cara lain) tidak mengubah apa pun. Server mencatat `console.error` supaya admin mengembalikan uangnya.
+- **Keterbatasan:** jika pelanggan menutup halaman Snap tanpa memilih metode bayar, Midtrans tidak membuat transaksi dan tidak mengirim notifikasi `expire`. Transaksinya tetap `menunggu_bayar` dan stoknya tertahan. Belum ada pembatalan otomatis atau oleh admin untuk keadaan ini.
+
 ## Yang dipakai dari luar fitur ini
 
 - `requireLogin()` dan `requireAdmin()` dari `lib/`.
-- `getMidtransSnap()` dari `lib/midtrans.ts`. Alur pembayarannya mengikuti pola `features/langganan/actions/pembayaran.ts` (order ID, verifikasi ke Midtrans, `gross_amount`), tanpa mengimpor dari fitur itu.
+- `getMidtransSnap()` dari `lib/midtrans.ts`, lewat `lib/pembayaran-toko.ts`. Alur pembayarannya mengikuti pola `features/langganan/actions/pembayaran.ts` (order ID, verifikasi ke Midtrans, `gross_amount`), tanpa mengimpor dari fitur itu.
+- `validasiNamaPelanggan()`, `validasiNomorTelp()`, dan `validasiAlamat()` dari `lib/validasi-profil.ts` untuk form penerima.
 - `formatRupiah()` dari `lib/format-angka.ts` dan `GambarProduk` dari `components/GambarProduk.tsx`.
 - Komponen umum dari `components/ui/`.
 
@@ -72,4 +93,9 @@ Cara memakainya:
 
 Catatan untuk tugas lain yang belum di-merge. Format entri dan cara menulisnya ada di `CONTRIBUTING.md` bagian 4.7. Hapus entri di PR yang mengerjakannya.
 
-Belum ada.
+- **Untuk 3.9 (#178, @jodi240506), dari 3.8 (#177):** ganti tujuan kembali dari Snap
+  (`callbacks` `finish`, `unfinish`, `error`) dari `/toko` ke `/toko/pesanan` di
+  `buatPembayaranSnapToko()`, `lib/pembayaran-toko.ts`, pada penanda `TUGAS 3.9 (#178)`.
+  URL Snap pesanan yang belum dibayar sudah tersimpan di `pembayaran_toko.redirect_url`, jadi
+  riwayat pesanan bisa menampilkan "Lanjutkan pembayaran" untuk transaksi `menunggu_bayar`
+  yang `tanggal_kedaluwarsa`-nya belum lewat, tanpa mengubah checkout.
