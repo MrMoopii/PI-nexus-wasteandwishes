@@ -464,7 +464,7 @@ Proyek ini memakai Auth.js `5.0.0-beta.32` dengan sesi JWT. Jangan mengubah vers
 
 | Lapis                     | Berkas                 | Menjaga                                                                            |
 | ------------------------- | ---------------------- | ---------------------------------------------------------------------------------- |
-| Middleware `authorized()` | `auth.config.ts`       | Navigasi **halaman** (`/admin`, `/event`, `/profil`, `/langganan`)                 |
+| Middleware `authorized()` | `auth.config.ts`       | Navigasi **halaman** (`/admin`, `/event`, `/profil`, `/langganan`, `/tracker`)     |
 | `requireLogin()`          | `lib/require-login.ts` | Server Action pengguna (dan route API pengguna jika nanti ada)                     |
 | `requireAdmin()`          | `lib/require-admin.ts` | Route `app/api/admin/*` dan Server Action admin. Dibangun di atas `requireLogin()` |
 
@@ -549,7 +549,7 @@ Proyek ini menyalakan `cacheComponents`. Saat build, Next.js mencoba membuat ver
 
   | Kebutuhan                          | Pakai                                                                                     |
   | ---------------------------------- | ----------------------------------------------------------------------------------------- |
-  | Format tanggal, jam, rentang waktu | `formatTanggal`, `formatJam`, `formatWaktu` di `lib/format-tanggal.ts`                    |
+  | Format tanggal, jam, rentang waktu | `formatTanggal`, `formatBulan`, `formatJam`, `formatWaktu` di `lib/format-tanggal.ts`     |
   | Format harga Rupiah                | `formatRupiah()` di `lib/format-angka.ts`                                                 |
   | Tanggal hari ini (zona Jakarta)    | `tanggalHariIniJakarta()` di `lib/format-tanggal.ts`                                      |
   | Syarat "langganan aktif" di query  | `kondisiLanggananAktif()` di `lib/langganan.ts`, dipanggil dengan kurung (lihat di bawah) |

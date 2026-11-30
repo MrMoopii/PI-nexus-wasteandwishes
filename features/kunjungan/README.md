@@ -106,15 +106,17 @@ Kunjungan yang dibuat sebelum hari liburnya ditambahkan tetap tampil di jadwal (
   4. Tanggal pengganti (pilihan) harus hari kerja (skema), setelah tanggal yang dilewati, tidak setelah tanggal akhir langganan, bukan hari libur, dan belum ada kunjungan pelanggan di tanggal itu, apa pun statusnya. Batas akhir langganan ditambahkan di 2.6 (sebelumnya usulan boleh melewatinya). Form membatasi kalender sampai `IsiTracker.akhirLangganan` dan menulis tanggal itu, tetapi server tetap mengecek ulang. Tanggal ini tetap usulan; admin yang memutuskan di `/admin/kendala` (2.6).
   5. Perubahan ditulis satu perintah: `WITH … UPDATE kunjungan_pengambilan SET status = 'dilewati' WHERE … AND status = 'dijadwalkan' RETURNING …`, lalu `INSERT laporan_kendala` jenis `lewati`. Tanpa baris kembali berarti kunjungan sudah berubah di tab lain atau oleh admin.
 - Form lewati meminta konfirmasi lewat `DialogKonfirmasi` (`components/ui/`) sebelum mengirim, bukan `window.confirm`. Form ini dikirim lewat `onSubmit` + `startTransition`, bukan `<form action>`; alasannya di bagian "Laporan kendala admin (2.6)".
+
 ### Data dari 2.6 dan 2.7 di tracker
- 
+
 Tracker hanya membaca kolom yang sudah ada sejak 2.1, jadi data dari 2.6 dan 2.7 langsung tampil tanpa perlu dipasang di file 2.4.
- 
+
 - `tanggapan_admin` (2.6) dan `perubahan_jadwal.alasan` (2.7) tampil apa adanya ke pelanggan.
 - Laporan tetap "Menunggu tanggapan" sampai admin menanggapinya di `/admin/kendala` (status `ditanggapi`).
 - Kunjungan pengganti dari `putuskanPengganti()` (2.6) dibuat dengan `pengganti_dari`, jadi muncul di jadwal mendatang dan di kartu laporan lewati.
 - Pemberitahuan perubahan pola (2.7) dibaca per `pengajuan_id` pengajuan `siap_bayar` pelanggan.
 - Pemberitahuan libur memakai pola di `pengajuan_langganan.hari_pengambilan`. Jika 2.7 mengganti kolom itu sebelum `berlaku_mulai`, libur di antara hari ini dan `berlaku_mulai` dihitung dengan pola baru.
+
 ## Tabel
  
 Didefinisikan di `lib/db/schema-kunjungan.ts` (2.1) dan diekspor ulang dari `lib/db/schema.ts`, jadi impor tetap dari `@/lib/db/schema`. Tabel hanya diubah pemilik skema, sesuai `CONTRIBUTING.md` bagian 6.3. Nama constraint di bawah muncul di pesan error Postgres saat isian ditolak.
@@ -127,7 +129,7 @@ Didefinisikan di `lib/db/schema-kunjungan.ts` (2.1) dan diekspor ulang dari `lib
 | `perubahan_jadwal`      | `hari_pengambilan` minimal satu hari, setiap hari 1–5. Rentang jam seperti kunjungan. `berlaku_mulai`, `alasan`, dan `diubah_oleh` wajib.                                                                                                                                                                                                                                                                                       |
  
 Syarat lain di `kunjungan_pengambilan`:
- 
+
 - `tertunda`: `alasan_kendala` dan `tanggal_paling_lambat` wajib terisi. Database hanya mewajibkan `tanggal_paling_lambat >= tanggal`; aplikasi (2.3) lebih ketat, yaitu harus **setelah** tanggal kunjungan.
 - `diambil` dan `ditimbang`: `jumlah_ember` wajib terisi.
 - `ditimbang`: `berat_kg` dan `ditimbang_pada` wajib terisi.
@@ -142,12 +144,13 @@ Cara memakainya:
 - `berat_kg` adalah kolom `numeric`, jadi Drizzle mengembalikannya sebagai string. Ubah dengan `Number(...)` (`CONTRIBUTING.md` bagian 9.2).
 - Tabel ini tidak punya `diperbarui_pada`.
 - Data lama di `riwayat_pengambilan` tidak dipindahkan (keputusan 2.1, tabel lama kosong). Tracker dan laporan hanya membaca `kunjungan_pengambilan`.
+
 ## Pencatatan harian (2.3)
- 
+
 `/admin/kunjungan` dipakai admin untuk mencatat hasil pengambilan dari laporan kurir dan petugas pengolah sampah. Tidak ada status "dalam perjalanan". Tanggal dibaca dari `?tanggal=` (kosong berarti hari ini WIB; diisi tetapi bukan tanggal kalender berarti 404).
- 
+
 ### Alur status
- 
+
 | Aksi | Status asal yang diterima | Status akhir | Isian wajib |
 | --- | --- | --- | --- |
 | `catatEmber()` | `dijadwalkan`, `tertunda` | `diambil` | jumlah ember, foto bukti (url + fileId) |
@@ -157,7 +160,7 @@ Cara memakainya:
 | `tandaiTertunda()` | `dijadwalkan` | `tertunda` | alasan, tanggal paling lambat |
 | `ubahTertunda()` | `tertunda` | `tertunda` | alasan, tanggal paling lambat |
 | `batalkanTertunda()` | `tertunda` | `dijadwalkan` | — (alasan dan tanggal dikosongkan) |
- 
+
 - Setiap aksi memakai satu `UPDATE … WHERE status IN (…) RETURNING …` (CONTRIBUTING 6.2). `RETURNING` kosong berarti status sudah berubah di tab lain; pesannya "Status kunjungan sudah berubah…" dan tidak ada data yang ditimpa.
 - `catatEmber()` dari status `tertunda` mengosongkan `alasan_kendala` dan `tanggal_paling_lambat`, karena kunjungan itu akhirnya diambil. Kedua status asal belum punya foto, jadi tidak ada file ImageKit lama yang perlu dihapus.
 - Tombol simpan `catatEmber()` dan `ubahPencatatan()` baru aktif jika jumlah ember terisi (dan foto untuk langkah 1). Isian jumlah ember sengaja kosong, bukan `0`: skema memvalidasi teks lalu mengubahnya ke angka, karena `z.coerce.number("")` menghasilkan `0` sehingga isian kosong lolos.
@@ -171,14 +174,15 @@ Cara memakainya:
 - Tidak ada lagi form tandai tertunda massal di bawah tabel; penundaan dilakukan per baris.
 - Kunjungan `batal` dan `dilewati` tetap tampil di daftar, tanpa aksi.
 - Foto diunggah lebih dulu lewat `ImageKitReportUpload` (memakai `/api/admin/imagekit-auth` dan `getImageKitAuthParams()`), lalu url dan fileId dikirim sebagai hidden input. Server hanya menerima URL `https`.
+
 ## Laporan kendala admin (2.6)
- 
+
 `/admin/kendala` (menu **Laporan Kendala**) dipakai admin untuk menanggapi laporan dari tracker pelanggan (2.4). Akses dijaga middleware, `getHalamanKendala()` (`requireAdmin()`; belum login dialihkan ke login, bukan admin ke beranda), dan `requireAdmin()` di baris pertama setiap aksi. Tipe tampilannya (`LaporanAdmin`, `LaporanUsulan`, `HalamanKendala`) ada di `queries/kendala.ts`, seperti `KunjunganHarian` di 2.3.
- 
+
 ### Tampilan
- 
+
 Halaman bekerja seperti kotak masuk:
- 
+
 - **Menunggu tanggapan:** semua laporan `menunggu`, terlama dulu, tanpa batas jumlah, dalam tiga kelompok:
   1. lewati dengan usulan tanggal pengganti, dengan form keputusan;
   2. laporan kendala, dengan form tanggapan;
@@ -187,15 +191,16 @@ Halaman bekerja seperti kotak masuk:
 - Setiap kartu menampilkan instansi, PIC, kunjungan yang dilaporkan beserta statusnya sekarang, isi laporan, usulan tanggal, dan waktu kirim.
 - Pesan gagal tampil di form, dan teks yang diketik tetap ada. Pesan sukses tampil sebagai notifikasi (`toast` sonner), karena kartunya langsung pindah ke riwayat.
 - Form keputusan dikirim lewat `onSubmit` + `startTransition`, bukan `<form action>`. Action bawaan React me-reset form setelah selesai (`form.reset()`), dan radio terkontrol kembali ke pilihan awalnya, karena React hanya mengisi `defaultChecked` saat radio pertama dirender. Isian teks dan tanggal tidak terkena, karena nilai bawaannya ikut diperbarui setiap render. Form lewati di tracker (2.4) memakai cara yang sama. Form tanpa radio (`form-tanggapan.tsx`) tetap memakai `<form action>`.
+
 ### Aksi
- 
+
 | Aksi | Laporan yang diterima (status `menunggu`) | Hasil |
 | --- | --- | --- |
 | `tanggapiLaporan()` | kendala, atau lewati tanpa usulan tanggal | `ditanggapi` dan `tanggapan_admin` |
 | `putuskanPengganti()` setujui | lewati dengan usulan tanggal | `ditanggapi` dan kunjungan pengganti di tanggal usulan (dibaca dari database, bukan dari form) |
 | `putuskanPengganti()` tanggal lain | lewati dengan usulan tanggal | `ditanggapi` dan kunjungan pengganti di tanggal pilihan admin |
 | `putuskanPengganti()` tolak | lewati dengan usulan tanggal | `ditanggapi` tanpa kunjungan pengganti; kunjungan asal tetap `dilewati` |
- 
+
 - Tanggapan wajib untuk semua aksi (keputusan 2.6), paling banyak `PANJANG_PESAN_LAPORAN_MAKS` karakter, dan tampil apa adanya di tracker. Status tujuan selalu ditentukan aksi, tidak dari form.
 - Setiap aksi hanya mengubah laporan yang masih `menunggu`. Laporan yang sudah ditanggapi di tab lain tidak ditimpa; pesannya "Laporan ini sudah ditanggapi atau tidak ditemukan. Muat ulang halaman."
 - Syarat tanggal pengganti untuk setujui dan tanggal lain, dicek `syaratTanggalPengganti()` lalu `bacaBentrokTanggal()`:
@@ -207,8 +212,9 @@ Halaman bekerja seperti kotak masuk:
   - belum ada kunjungan pelanggan di tanggal itu, apa pun statusnya.
 - Isian tanggal di form dibatasi `tanggalPenggantiMin()` dan tanggal akhir langganan. Server tetap mengecek ulang semua syarat.
 - Pelanggan juga tidak bisa lagi mengusulkan tanggal setelah tanggal akhir langganannya (`mintaLewati()`, lihat bagian tracker di atas). Pemeriksaan masa langganan di sini tetap dipertahankan sebagai pengaman (keputusan 2.6), untuk usulan yang dikirim sebelum aturan itu dan untuk tanggal yang dipilih admin.
+
 ### Kunjungan pengganti
- 
+
 - Dibuat berstatus `dijadwalkan` dengan `pengganti_dari` = kunjungan yang dilewati. `pengajuan_id` dan jam disalin dari kunjungan itu (keputusan 2.6). Satu kunjungan asal paling banyak punya satu pengganti.
 - Laporan dan kunjungan ditulis dalam satu perintah (`CONTRIBUTING.md` bagian 6.2): `WITH lap AS (UPDATE laporan_kendala … WHERE status = 'menunggu' AND … RETURNING …) INSERT INTO kunjungan_pengambilan … SELECT … FROM lap`.
   - `UPDATE` di depan, jadi dua admin yang menyetujui laporan yang sama bersamaan tidak menghasilkan dua pengganti: yang kedua tidak cocok lagi dengan `status = 'menunggu'`.
