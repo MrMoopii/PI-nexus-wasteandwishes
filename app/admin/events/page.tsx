@@ -1,11 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { inArray } from "drizzle-orm";
-import { getDb } from "@/lib/db";
-import { events } from "@/lib/db/schema";
 import { getDaftarEventAdmin } from "@/features/event/queries/admin";
-import { eventSudahLewat, eventYangStatusnyaBerubah } from "@/features/event/aturan";
+import { eventSudahLewat } from "@/features/event/aturan";
 import { skemaTabEvent } from "@/features/event/validasi/admin";
 import { KartuEvent } from "./_components/kartu-event";
 
@@ -29,7 +26,7 @@ export default async function AdminEventPage({
   );
 }
 
-/** Isi halaman: membaca tab, menyegarkan status event, lalu menyusun kartu. */
+/** Isi halaman: membaca tab, lalu menyusun kartu tanpa mengubah data. */
 async function DaftarEvent({
   searchParams,
 }: {
@@ -44,36 +41,15 @@ async function DaftarEvent({
   const tab = tabParsed.tab;
 
   // 3. Ambil daftar event; query sudah memastikan pemanggil adalah admin.
-  let daftarEvent = await getDaftarEventAdmin();
+  const daftarEvent = await getDaftarEventAdmin();
   const sekarang = new Date();
 
-  // 4. Segarkan status event yang sudah lewat (aktif ke lalu, draft yang
-  //    waktunya tiba ke aktif). Satu kali saja per permintaan.
-  const { keLalu, keAktif } = eventYangStatusnyaBerubah(daftarEvent, sekarang);
-  if (keLalu.length > 0) {
-    await getDb()
-      .update(events)
-      .set({ statusEvent: "lalu" })
-      .where(inArray(events.idEvent, keLalu));
-  }
-  if (keAktif.length > 0) {
-    await getDb()
-      .update(events)
-      .set({ statusEvent: "aktif" })
-      .where(inArray(events.idEvent, keAktif));
-  }
-  if (keLalu.length > 0 || keAktif.length > 0) {
-    daftarEvent = await getDaftarEventAdmin();
-  }
-
-  // 5. Saring event sesuai tab yang dipilih.
+  // 4. Saring event sesuai tab yang dipilih.
+  // Tab "lalu" dihitung saat dibaca: event yang sudah lewat menurut WIB, apa pun statusnya.
   const dataEvents = daftarEvent.filter((event) => {
     if (tab === "draft") return event.statusEvent === "draft";
     if (tab === "lalu") {
-      return (
-        event.statusEvent === "lalu" ||
-        (event.statusEvent === "aktif" && eventSudahLewat(event, sekarang))
-      );
+      return eventSudahLewat(event, sekarang);
     }
     return event.statusEvent === "aktif" && !eventSudahLewat(event, sekarang);
   });

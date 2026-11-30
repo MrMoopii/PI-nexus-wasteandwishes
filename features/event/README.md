@@ -14,9 +14,9 @@ Kode tugas mengikuti issue Tahap 3. Satu file dipegang pemilik kode tugasnya (`C
 | `aturan.ts`                | Fungsi murni status event: `statusAkhirEvent()`, `eventYangStatusnyaBerubah()`, dan `eventSudahLewat()`                                   | 3.3        |
 | `queries/admin.ts`         | `getDaftarEventAdmin()` dan `getEventAdmin(id)` untuk halaman admin, dengan `requireAdmin()` di awal                                     | 3.3        |
 | `actions/admin.ts`         | `tambahEvent()` dan `ubahEvent()`, dipindah dari `page.tsx` admin, dengan `requireAdmin()` di awal dan `safeParse` skema Zod             | 3.3        |
-| `validasi/admin.ts`        | Skema Zod form event admin: penyelenggara dan peran WW wajib, tautan info opsional dan harus `https://`                                  | 3.3        |
+| `validasi/admin.ts`        | Skema Zod form event admin: penyelenggara dan peran WW wajib, tautan info opsional dan harus `https://`, deskripsi opsional (max 2000) | 3.3        |
 | `app/event/`               | Halaman publik daftar dan detail event, tanpa tombol daftar atau bayar. `/event/checkout/*` dan `/event/bukti/*` dialihkan ke `/event`  | 3.2        |
-| `app/admin/events/`        | Form tambah dan ubah event di `_components/form-event.tsx` dengan isian penyelenggara, peran WW, dan tautan info. Daftar event menampilkan penyelenggara dan peran WW lewat `_components/kartu-event.tsx` | 3.3        |
+| `app/admin/events/`        | Form tambah dan ubah event di `_components/form-event.tsx` dengan isian penyelenggara, peran WW, tautan info, dan deskripsi. Daftar event menampilkan penyelenggara dan peran WW lewat `_components/kartu-event.tsx` | 3.3        |
 | `app/admin/peserta-event/` | `page.tsx` dan `[id]/page.tsx` dialihkan ke `/admin/events`, dan `actions.ts` menolak setiap panggilan. Data pendaftaran lama tidak dihapus | 3.3        |
 
 `types.ts` berisi `PERAN_WW` beserta tipe, `LABEL_PERAN_WW`, dan pemeriksa `isPeranWw()` tanpa `as`. Tipe tampilannya `EventTampilan`, diturunkan dari skema: `peran_ww` menjadi `PeranWw | null`, sedangkan `kuota_peserta`, `biaya_event`, dan `gambar_file_id` tidak ikut.
@@ -24,6 +24,8 @@ Kode tugas mengikuti issue Tahap 3. Satu file dipegang pemilik kode tugasnya (`C
 `aturan.ts` berisi aturan status event yang dipakai bersama oleh daftar admin dan Server Action admin, jadi perhitungan "event sudah lewat" hanya ditulis satu kali. `queries/admin.ts` mengembalikan `EventTampilan` untuk halaman admin, dan `actions/admin.ts` mengembalikan `HasilAksiEvent` untuk `useActionState` di `app/admin/events/_components/form-event.tsx`.
 
 Kuota peserta dan biaya event tidak lagi ada di form admin (3.3). Keduanya tidak ditulis Server Action, jadi nilai lama di database tetap utuh dan ikut terbaca di halaman detail publik sebagai data lama.
+
+Deskripsi event diizinkan opsional (max 2000 karakter), dimasukkan melalui form admin, dan disimpan sebagai `null` jika kosong. Data lama tanpa deskripsi tetap terbaca dan ditampilkan.
 
 Di luar folder ini, 3.2 menghapus `/event` dari daftar halaman wajib login di `auth.config.ts` dan menampilkan menu Event serta Toko Terdekat tanpa login di `components/header/Header.tsx`. Menu admin diatur 3.10 di `app/admin/AdminNav.tsx`.
 
@@ -38,14 +40,6 @@ Didefinisikan di `lib/db/schema-event.ts` (3.1) dan diekspor ulang dari `lib/db/
 | `events`                                | `peran_ww` berisi `narasumber`, `peserta`, atau `mitra` (`events_peran_ww_valid`). `penyelenggara`, `peran_ww`, dan `tautan_info` boleh kosong. |
 | `pendaftaran_event`, `pembayaran_event` | Tidak berubah. Dibiarkan sampai rilis karena masih berisi data alur lama.                                                                    |
 
-Cara memakainya:
-
-- Database tidak mewajibkan `penyelenggara` dan `peran_ww`, dan tidak memeriksa format `tautan_info`, karena event lama tidak punya isiannya. Kewajiban untuk event baru dan syarat `https://` dicek skema Zod di `validasi/admin.ts` (3.3).
-- Daftar peran di `types.ts` harus sama dengan CHECK di skema. Mengubahnya berarti migrasi baru lewat pemilik skema.
-- `kuota_peserta` dan `biaya_event` tidak dihapus dulu, tetapi tidak dipakai lagi, jadi keduanya tidak ada di `EventTampilan`.
-- `tautan_info` dibuka di tab baru dengan `rel="noopener noreferrer"` (3.2).
-- Cabang event di webhook Midtrans tetap membaca `pembayaran_event` untuk data lama. Tabel lama dihapus di PR tersendiri setelah rilis.
-
 ## Yang dipakai dari luar fitur ini
 
 - `requireAdmin()` dari `lib/require-admin.ts` untuk aksi admin.
@@ -55,5 +49,11 @@ Cara memakainya:
 ## Catatan antar-tugas
 
 Catatan untuk tugas lain yang belum di-merge. Format entri dan cara menulisnya ada di `CONTRIBUTING.md` bagian 4.7. Hapus entri di PR yang mengerjakannya.
+
+Catatan 3.3:
+- Status event tidak lagi diubah otomatis saat penyimpanan (tambah/ubah).
+- Poster lama dihapus setelah penyimpanan berhasil menggunakan `deleteImageKitFile()`.
+- Deskripsi event opsional maksimal 2000 karakter.
+- Tab "Lalu" diadmin dihitung saat dibaca berdasarkan waktu WIB, tidak berdasarkan status di database.
 
 Belum ada.

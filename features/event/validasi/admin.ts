@@ -42,6 +42,16 @@ function teksWajib(label: string, maksimal = 200) {
     .max(maksimal, { error: `${label} paling banyak ${maksimal} karakter.` });
 }
 
+/** Teks opsional: dipangkas, boleh kosong (disimpan null). */
+function teksOpsional(label: string, maksimal = 200) {
+  return z
+    .string()
+    .trim()
+    .max(maksimal, { error: `${label} paling banyak ${maksimal} karakter.` })
+    .nullish()
+    .transform((nilai) => (nilai ? nilai : null));
+}
+
 // Jam dari <input type="time">: "JJ:MM", atau kosong. Kosong disimpan null.
 const jamOpsional = z
   .preprocess(
@@ -55,13 +65,16 @@ const tanggalWajib = z
   .string({ error: "Tanggal pelaksanaan wajib diisi." })
   .trim()
   .regex(POLA_TANGGAL, { error: "Format tanggal harus YYYY-MM-DD." })
-  .refine((nilai) => {
-    const tanggal = new Date(`${nilai}T00:00:00Z`);
-    return (
-      !Number.isNaN(tanggal.getTime()) &&
-      tanggal.toISOString().slice(0, 10) === nilai
-    );
-  }, { error: "Tanggal pelaksanaan tidak valid." });
+  .refine(
+    (nilai) => {
+      const tanggal = new Date(`${nilai}T00:00:00Z`);
+      return (
+        !Number.isNaN(tanggal.getTime()) &&
+        tanggal.toISOString().slice(0, 10) === nilai
+      );
+    },
+    { error: "Tanggal pelaksanaan tidak valid." },
+  );
 
 // Tautan info hanya boleh https:// (keputusan 3.3). Kosong disimpan null.
 const tautanInfo = z
@@ -85,7 +98,6 @@ const posterOpsional = z
 const objekEvent = z.object({
   namaEvent: teksWajib("Nama event"),
   jenisEvent: teksWajib("Jenis event"),
-  // Wajib untuk event baru; event lama yang kosong harus diisi saat diubah.
   penyelenggara: teksWajib("Penyelenggara"),
   peranWw: z.enum(PERAN_WW, { error: "Pilih peran WW." }),
   tautanInfo,
@@ -99,18 +111,13 @@ const objekEvent = z.object({
   gambarUrl: posterOpsional,
   gambarFileId: posterOpsional,
   deletedPosterFileId: posterOpsional,
+  deskripsi: teksOpsional("Deskripsi", 2000),
 });
 
 /** Isian form tambah dan ubah event admin. Gagal jika ada isian wajib kosong. */
 export const skemaEvent = objekEvent;
 
 export type InputEvent = z.infer<typeof skemaEvent>;
-
-/** Nama isian form event; sama dengan atribut name di form. */
 export type IsianEvent = keyof z.input<typeof objekEvent>;
-
-/** Teks yang diketik admin, dikembalikan ke form saat validasi gagal. */
 export type NilaiIsianEvent = Partial<Record<IsianEvent, string>>;
-
-/** Pesan error per isian, bentuk dari z.flattenError(...).fieldErrors. */
 export type GalatIsianEvent = Partial<Record<IsianEvent, string[]>>;
