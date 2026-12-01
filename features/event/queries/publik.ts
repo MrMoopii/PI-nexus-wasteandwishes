@@ -1,6 +1,6 @@
 import "server-only";
 
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { events } from "@/lib/db/schema";
 import { tanggalHariIniJakarta } from "@/lib/format-tanggal";
@@ -8,8 +8,8 @@ import type { EventTampilan } from "../types";
 import { isPeranWw } from "../types";
 
 /**
- * Daftar event aktif untuk halaman publik /event (tanpa login).
- * Hanya status "aktif" (bukan draft/hidden), yang akan datang lebih dulu.
+ * Daftar event untuk halaman publik /event (tanpa login).
+ * Menampilkan event yang status "aktif" atau "lalu", yang akan datanglebih dahulu.
  * Kolom kuota, biaya, dan fileId poster tidak dikembalikan.
  */
 export async function getEventPublik(): Promise<EventTampilan[]> {
@@ -30,7 +30,7 @@ export async function getEventPublik(): Promise<EventTampilan[]> {
       tautanInfo: events.tautanInfo,
     })
     .from(events)
-    .where(eq(events.statusEvent, "aktif"))
+    .where(inArray(events.statusEvent, ["aktif", "lalu"]))
     .orderBy(
       sql`CASE WHEN ${events.tanggalPelaksanaan} >= (now() AT TIME ZONE 'Asia/Jakarta')::date THEN 0 ELSE 1 END`,
       asc(events.tanggalPelaksanaan),
@@ -43,8 +43,8 @@ export async function getEventPublik(): Promise<EventTampilan[]> {
 }
 
 /**
- * Detail satu event aktif untuk halaman /event/detail/[id] (tanpa login).
- * Mengembalikan null jika ID tidak ditemukan atau status bukan "aktif".
+ * Detail satu event aktif atau lalu untuk halaman /event/detail/[id] (tanpa login).
+ * Mengembalikan null jika ID tidak ditemukan atau status bukan "aktif" atau "lalu".
  */
 export async function getEventDetailPublik(
   idEvent: number,
@@ -66,10 +66,10 @@ export async function getEventDetailPublik(
       tautanInfo: events.tautanInfo,
     })
     .from(events)
-    .where(eq(events.idEvent, idEvent))
+    .where(inArray(events.statusEvent, ["aktif", "lalu"]))
     .limit(1);
 
-  if (!baris || baris.statusEvent !== "aktif") return null;
+  if (!baris || !["aktif", "lalu"].includes(baris.statusEvent)) return null;
 
   return {
     ...baris,
