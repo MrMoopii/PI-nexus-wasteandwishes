@@ -5,13 +5,9 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { detailKeranjang, keranjang, produk, users } from "@/lib/db/schema";
 import { requireLogin } from "@/lib/require-login";
+import { kendalaProdukKeranjang } from "../aturan";
+import type { KendalaProduk } from "../types";
 import type { NilaiIsianCheckout } from "../validasi/checkout";
-
-/**
- * Alasan satu produk di keranjang belum bisa dibayar. Server Action checkout menolak
- * hal yang sama, jadi ini hanya supaya pelanggan tahu sebelum menekan Bayar.
- */
-export type KendalaItemCheckout = "nonaktif" | "permintaan" | "stok_kurang";
 
 /** Satu produk di ringkasan checkout, dengan harga dari database saat halaman dibuka. */
 export type ItemCheckout = {
@@ -22,7 +18,9 @@ export type ItemCheckout = {
   hargaProduk: number;
   jumlah: number;
   stok: number;
-  kendala: KendalaItemCheckout | null;
+  /** Server Action checkout menolak hal yang sama, jadi ini hanya supaya pelanggan
+      tahu sebelum menekan Bayar. */
+  kendala: KendalaProduk | null;
 };
 
 /** Data halaman checkout. Admin dan akun selain user tidak mendapat isi keranjang. */
@@ -34,19 +32,6 @@ export type DataCheckout =
       total: number;
       isianAwal: NilaiIsianCheckout;
     };
-
-/** Produk nonaktif, produk permintaan, lalu stok kurang (urutan pesan yang ditampilkan). */
-function kendalaItem(item: {
-  statusProduk: string;
-  caraBeli: string;
-  jumlah: number;
-  stok: number;
-}): KendalaItemCheckout | null {
-  if (item.statusProduk !== "aktif") return "nonaktif";
-  if (item.caraBeli !== "keranjang") return "permintaan";
-  if (item.jumlah > item.stok) return "stok_kurang";
-  return null;
-}
 
 /**
  * Isi keranjang dan isian awal penerima (dari profil) untuk pelanggan yang sedang login.
@@ -102,7 +87,7 @@ export async function getDataCheckout(): Promise<DataCheckout> {
     hargaProduk: Number(item.hargaProduk),
     jumlah: item.jumlah,
     stok: item.stok,
-    kendala: kendalaItem(item),
+    kendala: kendalaProdukKeranjang(item),
   }));
   const total = items.reduce(
     (jumlah, item) => jumlah + item.hargaProduk * item.jumlah,
