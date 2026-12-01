@@ -54,6 +54,10 @@ async function DaftarEvent({
     return event.statusEvent === "aktif" && !eventSudahLewat(event, sekarang);
   });
 
+  // Label tampilan tab; nilai URL tetap "lalu", hanya teks yang berubah menjadi "ARSIP".
+  const labelTab = (namaTab: string) =>
+    namaTab === "lalu" ? "ARSIP" : namaTab.toUpperCase();
+
   return (
     <div className="mx-auto max-w-7xl p-6 font-(family-name:--font-plus-jakarta-sans)">
       <h1 className="mb-8 text-2xl font-bold text-gray-900">Event Saya</h1>
@@ -70,7 +74,7 @@ async function DaftarEvent({
                 : "text-gray-500 hover:text-gray-700"
             }`}
           >
-            {namaTab.toUpperCase()}
+            {labelTab(namaTab)}
           </Link>
         ))}
       </div>
@@ -97,7 +101,7 @@ async function DaftarEvent({
           <div className="col-span-1 flex min-h-87.5 items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 md:col-span-1 lg:col-span-3">
             <p className="text-center font-medium text-gray-500">
               Saat ini belum ada event pada Event{" "}
-              {tab.charAt(0).toUpperCase() + tab.slice(1)},
+              {labelTab(tab)},
               silakan buat event baru!
             </p>
           </div>

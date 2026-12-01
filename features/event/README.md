@@ -54,6 +54,6 @@ Catatan 3.3:
 - Status event tidak lagi diubah otomatis saat penyimpanan (tambah/ubah).
 - Poster lama dihapus setelah penyimpanan berhasil menggunakan `deleteImageKitFile()`.
 - Deskripsi event opsional maksimal 2000 karakter.
-- Tab "Lalu" diadmin dihitung saat dibaca berdasarkan waktu WIB, tidak berdasarkan status di database.
+- Tab "ARSIP" diadmin dihitung saat dibaca berdasarkan waktu WIB, tidak berdasarkan status di database.
 
 Belum ada.

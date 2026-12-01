@@ -98,7 +98,7 @@ export function KartuEvent({ event, fromTab }: KartuEventProps) {
           }`}
         >
           {displayStatus === "lalu"
-            ? "BERAKHIR"
+            ? "ARSIP"
             : displayStatus.toUpperCase()}
         </span>
 
