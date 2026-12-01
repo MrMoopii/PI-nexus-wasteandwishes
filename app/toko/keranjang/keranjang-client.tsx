@@ -96,8 +96,6 @@ export default function KeranjangClient({
     (total, item) => total + item.harga * item.jumlah,
     0,
   );
-  const ongkir = 15000;
-  const total = subtotal + ongkir;
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-(--hx-canvas) font-(family-name:--font-plus-jakarta-sans) text-(--hx-ink)">
@@ -228,24 +226,21 @@ export default function KeranjangClient({
                 <span>Subtotal ({items.length} produk)</span>
                 <span>{rupiah(subtotal)}</span>
               </div>
-              <div className="flex justify-between">
-                <span>Ongkos Kirim</span>
-                <span>{rupiah(ongkir)}</span>
-              </div>
+              {/* Ongkir diatur WW di luar sistem (keputusan 3.8), jadi tidak dihitung di sini. */}
+              <p className="text-xs text-(--hx-ink-2)">
+                Ongkos kirim diatur langsung oleh Waste and Wishes di luar
+                sistem.
+              </p>
             </div>
             <div className="flex justify-between py-4 font-semibold">
               <span>Total</span>
               <span className="text-xl text-(--hx-accent)">
-                {rupiah(total)}
+                {rupiah(subtotal)}
               </span>
             </div>
-            <button
-              type="button"
-              className="hx-btn-primary mb-3 w-full"
-              disabled
-            >
+            <Link href="/toko/checkout" className="hx-btn-primary mb-3 w-full">
               Checkout
-            </button>
+            </Link>
             <Link href="/toko" className="hx-btn-outline w-full">
               Lanjut Belanja
             </Link>

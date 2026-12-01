@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { detailKeranjang, keranjang, produk } from "@/lib/db/schema";
 import { requireLogin } from "@/lib/require-login";
+import { isCaraBeli } from "@/features/toko/types";
 
 export type ItemKeranjang = {
   id: number;
@@ -115,6 +116,7 @@ export async function tambahKeKeranjang(input: {
       stok: produk.jumlahStok,
       berat: produk.berat,
       status: produk.statusProduk,
+      caraBeli: produk.caraBeli,
     })
     .from(produk)
     .where(eq(produk.idProduk, input.produkId))
@@ -122,6 +124,15 @@ export async function tambahKeKeranjang(input: {
 
   if (!produkDipilih || produkDipilih.status !== "aktif") {
     return { ok: false, error: "Produk tidak ditemukan.", status: 404 };
+  }
+
+  // Produk by request tidak masuk keranjang (3.6), dicek di server.
+  if (isCaraBeli(produkDipilih.caraBeli) && produkDipilih.caraBeli !== "keranjang") {
+    return {
+      ok: false,
+      error: "Produk ini diajukan lewat permintaan, bukan keranjang.",
+      status: 400,
+    };
   }
 
   if (produkDipilih.stok < input.jumlah) {

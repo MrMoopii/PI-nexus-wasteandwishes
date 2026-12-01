@@ -12,9 +12,10 @@ import {
 import { tanggalHariIniJakarta } from "@/lib/format-tanggal";
 import { getMidtransSnap } from "@/lib/midtrans";
 import { selesaikanPembayaranEvent } from "@/lib/pembayaran-event";
+import { prosesNotifikasiToko } from "@/lib/pembayaran-toko";
 
 /**
- * Notifikasi pembayaran dari Midtrans untuk pembayaran event dan langganan.
+ * Notifikasi pembayaran dari Midtrans untuk pembayaran event, toko, dan langganan.
  * Dipanggil Midtrans, bukan pengguna. Status transaksi selalu dibaca ulang dari
  * Midtrans, bukan dari body. Kontrak lengkapnya di docs/api/midtrans.md.
  */
@@ -137,7 +138,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true });
     }
 
-    // 5. Pembayaran langganan: order_id dan nominal harus cocok dengan yang dicatat
+    // 5. Pembayaran toko (3.8), diproses di lib/pembayaran-toko.ts. "tidak_ada" berarti
+    //    order_id bukan milik pembayaran_toko, jadi dicari di pembayaran langganan.
+    const hasilToko = await prosesNotifikasiToko(notification);
+    if (hasilToko === "nominal_tidak_cocok") {
+      return NextResponse.json(
+        { error: "Nominal transaksi tidak cocok." },
+        { status: 400 },
+      );
+    }
+    if (hasilToko === "diterima") return NextResponse.json({ received: true });
+
+    // 6. Pembayaran langganan: order_id dan nominal harus cocok dengan yang dicatat
     //    Server Action mulaiPembayaranLangganan().
     const [payment] = await getDb()
       .select({
@@ -173,7 +185,7 @@ export async function POST(request: Request) {
       (notification.transaction_status === "capture" &&
         notification.fraud_status === "accept");
 
-    // 6. Ubah status menurut hasil transaksi. Status lain (deny, refund, …) diabaikan.
+    // 7. Ubah status menurut hasil transaksi. Status lain (deny, refund, …) diabaikan.
     if (sukses) {
       if (payment.status === "pending") {
         const hariIniJakarta = tanggalHariIniJakarta();
