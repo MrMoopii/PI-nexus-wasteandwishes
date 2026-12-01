@@ -1,18 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import {
-  dataLangganan,
-  hariLibur,
-  pengajuanLangganan,
-} from "@/lib/db/schema";
+import { dataLangganan, pengajuanLangganan } from "@/lib/db/schema";
 import { kondisiLanggananAktif } from "@/lib/langganan";
 import { requireAdmin } from "@/lib/require-admin";
-import { tanggalKunjungan, type PetaHariLibur } from "../jadwal";
-import { isAturanHariLibur, type AturanHariLibur } from "../types";
+import { tanggalKunjungan } from "../jadwal";
+import { bacaPetaHariLibur } from "../queries/jadwal-pelanggan";
 import {
   skemaUbahPola,
   type GalatIsianUbahPola,
@@ -47,6 +43,7 @@ function nilaiIsian(formData: FormData): NilaiIsianUbahPola {
   };
   return {
     idPengajuan: teks("idPengajuan"),
+    diperbaruiPada: teks("diperbaruiPada"),
     hariPengambilan: formData
       .getAll("hariPengambilan")
       .filter((hari): hari is string => typeof hari === "string"),
@@ -55,27 +52,6 @@ function nilaiIsian(formData: FormData): NilaiIsianUbahPola {
     berlakuMulai: teks("berlakuMulai"),
     alasan: teks("alasan"),
   };
-}
-
-/**
- * Hari libur mulai tanggal `mulai`, untuk menghitung ulang kunjungan. Libur setelah
- * akhir rentang ikut dibaca karena hasil geser boleh jatuh setelahnya.
- * Aturan asing berarti data rusak, jadi dilempar ke error.tsx.
- */
-async function bacaPetaHariLibur(mulai: string): Promise<PetaHariLibur> {
-  const daftar = await getDb()
-    .select({ tanggal: hariLibur.tanggal, aturan: hariLibur.aturan })
-    .from(hariLibur)
-    .where(gte(hariLibur.tanggal, mulai));
-
-  const peta = new Map<string, AturanHariLibur>();
-  for (const { tanggal, aturan } of daftar) {
-    if (!isAturanHariLibur(aturan)) {
-      throw new Error(`Aturan hari libur tidak dikenal: ${aturan}`);
-    }
-    peta.set(tanggal, aturan);
-  }
-  return peta;
 }
 
 /** Dua pola hari dianggap sama jika isinya sama, tanpa peduli urutan. */
@@ -91,8 +67,8 @@ function polaHariSama(a: readonly number[], b: readonly number[]): boolean {
  * memperbarui pola di pengajuan, membatalkan kunjungan dijadwalkan sejak tanggal
  * berlaku, lalu membuat ulang kunjungan dari pola baru. Semua tulisan database
  * dilakukan dalam satu perintah SQL (CONTRIBUTING 6.2).
- * Hanya admin; gagal jika isian salah, pola sama, MOU tanpa jam, atau pengajuan
- * bukan lagi siap_bayar pada langganan aktif.
+ * Hanya admin; gagal jika isian salah, pola sama, MOU tanpa jam, pengajuan bukan lagi
+ * siap_bayar pada langganan aktif, atau datanya sudah diubah di tab lain.
  */
 export async function ubahPolaJadwal(
   _sebelumnya: HasilUbahPola | null,
@@ -113,8 +89,15 @@ export async function ubahPolaJadwal(
       nilai,
     };
   }
-  const { idPengajuan, hariPengambilan, jamMulai, jamSelesai, berlakuMulai, alasan } =
-    hasil.data;
+  const {
+    idPengajuan,
+    diperbaruiPada,
+    hariPengambilan,
+    jamMulai,
+    jamSelesai,
+    berlakuMulai,
+    alasan,
+  } = hasil.data;
 
   // 3. Baca pengajuan dan langganan. Hanya pelanggan aktif dengan pengajuan
   //    siap_bayar yang punya pola tetap; selain itu tidak ada yang bisa diubah.
@@ -191,6 +174,8 @@ export async function ubahPolaJadwal(
   //    kunjungan dijadwalkan yang tidak ada di pola baru, lalu buat ulang kunjungan.
   //    Tanggal pola baru dikecualikan dari pembatalan supaya baris yang sama tidak
   //    ditulis dua kali dalam satu perintah; pembuatan ulang memakai ON CONFLICT.
+  //    Syarat diperbarui_pada = versi dari form mencegah tab kedua menimpa perubahan
+  //    tab pertama (KJG-27 langkah 8); tanpa baris kembali, tidak ada yang dicatat.
   const hariSql = sql`ARRAY[${sql.join(
     hariPengambilan.map((hari) => sql`${hari}::integer`),
     sql`, `,
@@ -222,6 +207,7 @@ export async function ubahPolaJadwal(
           diperbarui_pada = now()
       WHERE id_pengajuan = ${idPengajuan}
         AND status = 'siap_bayar'
+        AND diperbarui_pada = ${diperbaruiPada}::timestamptz
         AND (jenis_pelanggan IS DISTINCT FROM 'mou'
              OR (${jamMulai}::time IS NOT NULL AND ${jamSelesai}::time IS NOT NULL))
       RETURNING id_pengajuan, id_user
@@ -271,7 +257,8 @@ export async function ubahPolaJadwal(
   `);
 
   const [ringkasan] = hasilUbah.rows;
-  // 7. Tidak ada baris berubah berarti status atau langganan sudah berubah di tab lain.
+  // 7. Tidak ada baris berubah berarti status, langganan, atau pola sudah berubah di
+  //    tab lain (syarat diperbarui_pada tidak cocok). Jangan menimpa.
   if (!ringkasan || ringkasan.jumlah_ubah === 0) {
     return {
       ok: false,

@@ -58,6 +58,12 @@ export function FormUbahPola({
   return (
     <form action={aksi} noValidate className="space-y-4">
       <input type="hidden" name="idPengajuan" value={idPengajuan} />
+      {/* Versi data saat halaman dimuat; Server Action menolak jika sudah berubah. */}
+      <input
+        type="hidden"
+        name="diperbaruiPada"
+        value={nilai.diperbaruiPada ?? ""}
+      />
       {gagal && <Alert varian="gagal">{gagal.pesan}</Alert>}
       {hasil?.ok === true && (
         <Alert varian="sukses">
