@@ -18,6 +18,10 @@ const jamOpsional = z
   )
   .transform((nilai) => nilai ?? null);
 
+// Versi baris dari query: ISO mikrodetik UTC, misalnya 2026-11-30T03:04:05.123456Z.
+// Dikirim hidden oleh form dan dicocokkan dengan diperbarui_pada di Server Action.
+const POLA_VERSI = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
+
 /**
  * Isian form ubah pola jadwal: hari pengambilan (1 = Senin sampai 5 = Jumat),
  * rentang jam, tanggal mulai berlaku, dan alasan yang tampil apa adanya ke
@@ -29,6 +33,15 @@ export const skemaUbahPola = z
       .number(ID_TIDAK_VALID)
       .int(ID_TIDAK_VALID)
       .positive(ID_TIDAK_VALID),
+    // Versi data saat form dibuka. Bukan identitas pengguna, tetapi isian teknis
+    // dari server; formatnya ketat supaya tidak bisa dipakai mengubah baris lain.
+    // Pesannya menyebut "versi data", bukan "pelanggan", karena field ini tidak
+    // punya kotak di form sehingga pesannya tampil di bawah isian hari.
+    diperbaruiPada: z
+      .string({ error: "Versi data tidak valid. Muat ulang halaman." })
+      .regex(POLA_VERSI, {
+        error: "Versi data tidak valid. Muat ulang halaman.",
+      }),
     // Dari kotak centang (formData.getAll); disimpan urut tanpa duplikat.
     hariPengambilan: z
       .array(
