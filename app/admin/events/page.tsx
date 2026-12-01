@@ -5,6 +5,7 @@ import { getDaftarEventAdmin } from "@/features/event/queries/admin";
 import { eventSudahLewat } from "@/features/event/aturan";
 import { skemaTabEvent } from "@/features/event/validasi/admin";
 import { KartuEvent } from "./_components/kartu-event";
+import { NotifikasiEvent } from "./_components/notifikasi-event";
 
 // Halaman daftar event admin /admin/events (kode tugas 3.3).
 // Data runtime ada di komponen anak di bawah <Suspense>, dengan fallback
@@ -17,11 +18,22 @@ import { KartuEvent } from "./_components/kartu-event";
 export default async function AdminEventPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; status?: string; message?: string }>;
 }) {
+  const resolved = await searchParams;
+  const status = resolved.status;
+  const message = resolved.message;
+
   return (
     <Suspense fallback={<KerangkaDaftarEvent />}>
       <DaftarEvent searchParams={searchParams} />
+      {status === "success" && message && (
+        <NotifikasiEvent
+          open
+          jenis="sukses"
+          pesan={message}
+        />
+      )}
     </Suspense>
   );
 }
@@ -87,7 +99,7 @@ async function DaftarEvent({
         {/* Tombol Buat Event Baru (Disembunyikan di tab "lalu") */}
         {tab !== "lalu" && (
           <Link
-            href={`/admin/events/tambah?t=${crypto.randomUUID()}`}
+            href={`/admin/events/tambah`}
             className="group flex min-h-87.5 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-(--hx-accent)/50 bg-white transition-colors hover:border-(--hx-accent) hover:bg-[var(--hx-accent)]/5"
           >
             <span className="mb-4 text-5xl font-light text-(--hx-accent) transition-transform group-hover:scale-110">

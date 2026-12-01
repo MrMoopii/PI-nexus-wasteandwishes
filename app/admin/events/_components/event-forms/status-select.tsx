@@ -22,7 +22,7 @@ export function StatusSelect({ error, defaultValue }: StatusSelectProps) {
       >
         <option value="draft">Simpan sebagai Draft</option>
         <option value="aktif">Langsung Tayangkan (Aktif)</option>
-        <option value="lalu">Lalu / Berakhir</option>
+        <option value="lalu">Arsip / Berakhir</option>
       </select>
       {error && <p className="text-xs font-medium text-red-600">{error}</p>}
     </div>

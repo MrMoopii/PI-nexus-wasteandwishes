@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ImageKitEventUpload, {
   type ImageKitEventUploadHandle,
@@ -58,11 +58,35 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
   });
   const [deletedFileId, setDeletedFileId] = useState<string | null>(null);
   const uploadRef = useRef<ImageKitEventUploadHandle>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [formValid, setFormValid] = useState(false);
+  const sudahRedirect = useRef(false);
+  // Key unik untuk memaksa remount form dan membersihkan semua state klien
+  // (poster ImageKit, hasil useActionState, formValid) setiap kali halaman
+  // dibuka, supaya form buat event baru selalu bersih.
+  const [formKey] = useState(() => crypto.randomUUID());
 
   const handlePosterChange = (p: PosterItem | null, d: string | null) => {
     setPoster(p);
     setDeletedFileId(d);
   };
+
+  // Perbarui state validitas form berdasarkan native constraint validation.
+  const periksaValiditas = () => {
+    setFormValid(formRef.current?.checkValidity() ?? false);
+  };
+
+  useEffect(() => {
+    periksaValiditas();
+  }, []);
+
+  // Redirect ke halaman Data Event dengan notifikasi sukses setelah simpan berhasil.
+  useEffect(() => {
+    if (hasil?.ok === true && !sudahRedirect.current) {
+      sudahRedirect.current = true;
+      router.push(`/admin/events?tab=${fromTab}&status=success&message=${encodeURIComponent(hasil.pesan)}`);
+    }
+  }, [hasil, router, fromTab]);
 
   const aksiDenganPoster = async (formData: FormData) => {
     const hasPending = uploadRef.current?.hasPending() ?? false;
@@ -76,7 +100,7 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
   };
 
   return (
-    <form action={aksiDenganPoster} noValidate className="space-y-6">
+    <form key={formKey} ref={formRef} action={aksiDenganPoster} noValidate onChange={periksaValiditas} onInput={periksaValiditas} className="space-y-6">
       {event && <input type="hidden" name="idEvent" value={event.idEvent} />}
       <div className="flex items-center gap-4 mb-2">
         <Button varian="garis" onClick={() => router.push(`/admin/events?tab=${fromTab}`)}>
@@ -88,7 +112,6 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
       </div>
 
       {gagal && <Alert varian="gagal">{gagal.pesan}</Alert>}
-      {hasil?.ok === true && <Alert varian="sukses">{hasil.pesan}</Alert>}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <InputEvent
@@ -120,6 +143,7 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
           error={gagal?.galat?.peranWw?.[0]}
           nilaiPeran={nilaiTeks("peranWw", "")}
           event={event}
+          required
         />
 
         <InputEvent
@@ -197,7 +221,7 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
           defaultValue={nilaiTeks("statusEvent", event?.statusEvent ?? "draft")}
           error={gagal?.galat?.statusEvent?.[0]}
         />
-        <Button type="submit" disabled={sedangMenyimpan}>
+        <Button type="submit" disabled={sedangMenyimpan || !formValid}>
           {sedangMenyimpan ? "Menyimpan…" : (event ? "Simpan Perubahan" : "Simpan Event")}
         </Button>
       </div>

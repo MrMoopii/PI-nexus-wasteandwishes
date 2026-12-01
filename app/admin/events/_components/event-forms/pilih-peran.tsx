@@ -5,6 +5,11 @@ import { PERAN_WW, LABEL_PERAN_WW } from "@/features/event/types";
 import type { EventTampilan } from "@/features/event/types";
 import type { IsianEvent } from "@/features/event/validasi/admin";
 
+/**
+ * Pilihan peran WW (dropdown: narasumber/peserta/mitra/lainnya) untuk form event admin.
+ * Jika memilih "Lainnya", muncul input teks untuk peran custom.
+ * TUGAS 3.3 (#191): tambah prop `required` agar dropdown wajib dipilih.
+ */
 type PilihPeranProps = {
   /** Error message dari server, jika ada. */
   error?: string;
@@ -12,13 +17,15 @@ type PilihPeranProps = {
   nilaiPeran?: string;
   /** Event yang diubah (untuk default checked). */
   event?: EventTampilan;
+  /** Apakah pilihan peran wajib diisi. */
+  required?: boolean;
 };
 
 /**
  * Pilihan peran WW (dropdown: narasumber/peserta/mitra/lainnya) untuk form event admin.
  * Jika memilih "Lainnya", muncul input teks untuk peran custom.
  */
-export function PilihPeran({ error, nilaiPeran, event }: PilihPeranProps) {
+export function PilihPeran({ error, nilaiPeran, event, required = true }: PilihPeranProps) {
   const idGalat = useId();
   const nilaiBenar = nilaiPeran ?? event?.peranWw ?? "";
   const isCustom = nilaiBenar !== "" && !PERAN_WW.includes(nilaiBenar as (typeof PERAN_WW)[number]);
@@ -40,6 +47,7 @@ export function PilihPeran({ error, nilaiPeran, event }: PilihPeranProps) {
       <div className="mt-2 flex flex-col gap-2">
         <select
           name="peranWw"
+          required={required}
           defaultValue={isCustom ? "lainnya" : nilaiBenar}
           onChange={handleChange}
           className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"

@@ -56,5 +56,7 @@ Catatan 3.3:
 - Poster lama dihapus setelah penyimpanan berhasil menggunakan `deleteImageKitFile()`.
 - Deskripsi event opsional maksimal 2000 karakter.
 - Tab "ARSIP" diadmin menampilkan event yang statusnya "lalu" (diarsipkan admin) atau event yang tanggal pelaksanaannya sudah lewat menurut WIB, agar event diarsipkan tapi masih di masa depan tidak hilang dari daftar (mengatasi issue #193, kode tugas 3.3).
+- Tombol Simpan Event di halaman tambah/ubah dinonaktifkan sampai semua isian wajib terpenuhi (native constraint validation), TUGAS 3.3 (#191).
+- Label opsi status event di form edit diubah dari "Lalu / Berakhir" menjadi "Arsip / Berakhir" (nilai `lalu` tidak berubah).
 
 Belum ada.
