@@ -138,11 +138,14 @@ export async function mulaiPembayaranLangganan(
     };
   }
 
-  // 7. Catat pembayaran pending dengan jumlah dari harga_final. Webhook nanti
-  //    mencocokkan gross_amount Midtrans dengan kolom jumlah ini.
+  // 7. Catat pembayaran pending dengan jumlah dari harga_final dan pengajuan yang
+  //    dibayar. Webhook nanti mencocokkan gross_amount Midtrans dengan kolom jumlah,
+  //    lalu menyalin pengajuan_id ke data_langganan saat pembayaran berhasil (2.8).
   const orderId = `lang-${cek.idUser}-${randomUUID()}`;
   await db.insert(pembayaranLangganan).values({
     langgananId: langganan.idLangganan,
+    // Sudah dipastikan milik akun ini dan berstatus siap_bayar di langkah 4.
+    pengajuanId: idPengajuan,
     orderId,
     jumlah: String(jumlah),
     statusPembayaran: "pending",

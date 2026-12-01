@@ -178,9 +178,11 @@ export async function POST(request: Request) {
       if (payment.status === "pending") {
         const hariIniJakarta = tanggalHariIniJakarta();
         // Satu perintah (neon-http tanpa transaksi, CONTRIBUTING 6.2): tandai pembayaran
-        // berhasil, lalu mulai atau perpanjang langganan 30 hari (9.7). Langganan yang
-        // dihentikan tidak ditimpa menjadi aktif, tetapi pembayarannya tetap dicatat
-        // berhasil karena uangnya sudah masuk.
+        // berhasil, lalu mulai atau perpanjang langganan 30 hari (9.7) dan arahkan
+        // penunjuk kesepakatan ke pengajuan yang dibayar (2.8). Pembayaran tanpa
+        // pengajuan_id (checkout sebelum 2.8) tidak mengosongkan penunjuk yang ada.
+        // Langganan yang dihentikan tidak diubah sama sekali, tetapi pembayarannya
+        // tetap dicatat berhasil karena uangnya sudah masuk.
         const hasilBayar = await getDb().execute<{
           jumlah_pembayaran: number;
           jumlah_langganan: number;
@@ -193,11 +195,12 @@ export async function POST(request: Request) {
             WHERE id_pembayaran_langganan = ${payment.idPembayaran}
               AND status_pembayaran = 'pending'
               AND jumlah = ${String(grossAmount)}::numeric
-            RETURNING langganan_id
+            RETURNING langganan_id, pengajuan_id
           ),
           langganan_diperbarui AS (
             UPDATE data_langganan AS langganan
             SET status_langganan = 'aktif',
+                pengajuan_id = COALESCE(pembayaran_berhasil.pengajuan_id, langganan.pengajuan_id),
                 tanggal_mulai_langganan = CASE
                   WHEN langganan.tanggal_akhir_langganan >= ${hariIniJakarta}::date
                     THEN COALESCE(langganan.tanggal_mulai_langganan, ${hariIniJakarta}::date)
