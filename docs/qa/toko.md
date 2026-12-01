@@ -268,3 +268,67 @@ $uji$;
 - **Hasil yang diharapkan:** langkah 1: `ok: false`, error "Produk ini diajukan lewat permintaan, bukan keranjang." Langkah 2: `0`, tidak ada baris baru di keranjang.
 - **Keadaan gagal yang dicek:** produk keranjang tetap bisa masuk keranjang seperti biasa.
 - **Hasil uji terakhir:** belum diuji
+
+## TKO-14: Admin melihat daftar permintaan produk dengan filter status
+
+- **Kode tugas:** 3.7
+- **Peran:** admin
+- **Persiapan data:** satu akun admin, minimal satu permintaan berstatus `baru` (TKO-11), dan satu permintaan berstatus `diproses` (ubah lewat SQL: `UPDATE permintaan_produk SET status='diproses' WHERE id_permintaan=<id>;`).
+- **Langkah:**
+  1. Login sebagai admin, buka `/admin/permintaan-produk`.
+  2. Klik tombol filter "Diproses".
+  3. Klik tombol filter "Semua".
+  4. Klik baris permintaan untuk membuka detail.
+- **Hasil yang diharapkan:**
+  - Langkah 1: daftar menampilkan semua permintaan, lengkap dengan nama produk, jumlah kg, nama pelanggan, status (badge warna), dan waktu update terakhir.
+  - Langkah 2: hanya permintaan berstatus `diproses` yang tampil; lainnya tidak ada.
+  - Langkah 3: semua permintaan tampil kembali.
+  - Langkah 4: halaman detail menampilkan produk, jumlah, kontak PIC, alamat, catatan pelanggan, dan catatan admin, serta form ubah status.
+- **Keadaan gagal yang dicek:**
+  - URL `?status=xyz` (nilai di luar daftar) menghasilkan 404.
+  - URL `?status=` kosong dianggap semua.
+  - Akun `user` yang membuka `/admin/permintaan-produk` dialihkan ke login atau beranda (middleware).
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-15: Admin mengubah status permintaan sesuai alur
+
+- **Kode tugas:** 3.7
+- **Peran:** admin
+- **Persiapan data:** satu permintaan berstatus `baru` yang dibuat lewat TKO-11.
+- **Langkah:**
+  1. Buka detail permintaan `baru`, pilih status `diproses`, isi catatan admin (mis. "Menunggu bahan"), simpan.
+  2. Muat ulang halaman detail.
+  3. Pilih status `selesai`, isi catatan admin "Sudah dikirim", simpan.
+  4. Muat ulang; pastikan tidak ada pilihan status tujuan dari `selesai`.
+  5. Di SQL Editor, jalankan `UPDATE permintaan_produk SET status='diproses' WHERE status='selesai';` untuk mengembalikan status ke `diproses`. Buka detail dan pilih `dibatalkan`, simpan.
+- **Hasil yang diharapkan:**
+  - Langkah 2: badge status berubah menjadi `Diproses`, catatan admin muncul di bawah "Catatan admin".
+  - Langkah 3: status berubah ke `Selesai`, catatan admin diperbarui.
+  - Langkah 4: form menampilkan pesan "Permintaan berstatus Selesai tidak bisa diubah lagi." dan tidak ada tombol simpan.
+  - Langkah 5: status `dibatalkan` berhasil.
+- **Keadaan gagal yang dicek:**
+  - Dua tab bersamaan di status `baru`: satu tab mengubah ke `diproses`, tab kedua (yang belum di-refresh) mencoba mengubah ke `selesai` → ditolak dengan pesan "Status sudah berubah di tempat lain. Muat ulang halaman."
+  - Mencoba transisi `selesai → baru` (jika form tersedia) ditolak di server karena tidak diizinkan.
+  - Akun `user` memanggil `ubahStatusPermintaan()` langsung → ditolak `requireAdmin()`.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-16: Pelanggan melihat riwayat permintaan dan membatalkan
+
+- **Kode tugas:** 3.7
+- **Peran:** pelanggan dan pelanggan lain
+- **Persiapan data:** dua akun `user` (A dan B), masing-masing membuat satu permintaan `baru` lewat TKO-11.
+- **Langkah:**
+  1. Login sebagai A, buka `/toko/permintaan`.
+  2. Login sebagai B di tab lain, buka `/toko/permintaan`.
+  3. Sebagai A, klik "Batalkan permintaan" pada permintaan miliknya.
+  4. Di SQL Editor, jalankan `SELECT status FROM permintaan_produk WHERE id_permintaan=<id permintaan B>;`.
+- **Hasil yang diharapkan:**
+  - Langkah 1: hanya permintaan milik A yang tampil (termasuk status, catatan, dan tombol batalkan). Permintaan B tidak ada.
+  - Langkah 2: hanya permintaan milik B yang tampil. Permintaan A tidak ada.
+  - Langkah 3: pesan sukses "Permintaan dibatalkan." muncul; setelah revalidate, tombol batalkan hilang dan status berubah menjadi `dibatalkan`.
+  - Langkah 4: status permintaan B tetap `baru` (tidak ikut batal).
+- **Keadaan gagal yang dicek:**
+  - Mencoba membatalkan permintaan yang statusnya sudah `diproses` (ubah lewat SQL) → ditolak dengan "Permintaan tidak bisa dibatalkan. Muat ulang halaman."
+  - Memanggil `batalkanPermintaan()` dengan `idPermintaan` milik akun lain → ditolak (baris tidak cocok dengan `id_user` dari sesi).
+  - Akun admin tidak bisa membatalkan permintaan pelanggan (aksi hanya memanggil `requireLogin()`, bukan `requireAdmin()`; admin yang memanggil tetap berhasil jika `id_user` cocok, jadi jangan gunakan akun admin untuk membatalkan).
+- **Hasil uji terakhir:** belum diuji
