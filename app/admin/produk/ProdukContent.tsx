@@ -5,8 +5,9 @@ import { ProdukForm } from "@/components/admin/ProdukForm";
 import { DeleteProdukDialog } from "@/components/admin/DeleteProdukDialog";
 import { GambarProduk } from "@/components/GambarProduk";
 import type { FotoItem } from "@/components/admin/ImageKitUpload";
+import { konversiProduk, rupiah } from "./_components/produk-bantuan";
 
-type ProdukFromDB = {
+export type ProdukFromDB = {
   idProduk: number;
   namaProduk: string;
   jenisProduk: string;
@@ -18,10 +19,11 @@ type ProdukFromDB = {
   fotoList?: FotoItem[];
   berat: string | null;
   statusProduk: string;
+  caraBeli: string;
   createdAt: Date;
 };
 
-type Produk = {
+export type Produk = {
   id: number;
   nama: string;
   harga: number;
@@ -31,10 +33,9 @@ type Produk = {
   deskripsi: string;
   stok: number;
   berat: string;
+  caraBeli: string;
   fotoList?: FotoItem[];
 };
-
-const rupiah = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 
 export function ProdukContent({ produkList }: { produkList: ProdukFromDB[] }) {
   const [searchKeyword, setSearchKeyword] = useState("");
@@ -50,18 +51,10 @@ export function ProdukContent({ produkList }: { produkList: ProdukFromDB[] }) {
   const [deletingProduk, setDeletingProduk] = useState<Produk | null>(null);
 
   // Konversi data dari database ke format yang dipakai component
-  const produkConverted: Produk[] = produkList.map((p) => ({
-    id: p.idProduk,
-    nama: p.namaProduk,
-    harga: Number(p.hargaProduk),
-    jenis: p.jenisProduk,
-    waktuDitambahkan: p.createdAt.toISOString(),
-    img: p.gambarUtama || p.gambarUrl || undefined,
-    deskripsi: p.deskripsi || "",
-    stok: p.jumlahStok,
-    berat: p.berat || "",
-    fotoList: p.fotoList || [],
-  }));
+  const produkConverted = useMemo(
+    () => konversiProduk(produkList),
+    [produkList],
+  );
 
   // Filter produk berdasarkan kriteria
   const filteredProduk = useMemo(() => {

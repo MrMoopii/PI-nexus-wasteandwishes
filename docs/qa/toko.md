@@ -350,4 +350,58 @@ WHERE k.id_user = (SELECT id_user FROM users WHERE email = '<email akun uji>');
 - **Langkah:** ulangi `LGN-20`, `LGN-29`, `LGN-30`, dan `LGN-31` di `docs/qa/langganan.md`. Untuk toko, ulangi `LGN-30` dengan mengubah `pembayaran_toko.jumlah` sebelum membayar.
 - **Hasil yang diharapkan:** hasil langganan sama dengan yang tertulis di skenario itu. Notifikasi toko dengan nominal yang diubah dijawab `400 {"error":"Nominal transaksi tidak cocok."}`, dan pesanan tetap `menunggu_bayar`.
 - **Keadaan gagal yang dicek:** cabang toko tidak mengubah kontrak webhook untuk langganan.
+## TKO-10: Admin memilih cara beli produk
+
+- **Kode tugas:** 3.6
+- **Peran:** admin
+- **Persiapan data:** satu akun admin (`CONTRIBUTING.md` bagian 6.4)
+- **Langkah:**
+  1. Buka `/admin/produk`, tambah produk baru, pilih cara beli "Permintaan", simpan.
+  2. Edit produk yang sama, ubah cara beli menjadi "Keranjang", simpan.
+  3. Di SQL Editor, jalankan `SELECT cara_beli FROM produk ORDER BY id_produk DESC LIMIT 1;`.
+- **Hasil yang diharapkan:** langkah 3: nilai `cara_beli` sesuai pilihan terakhir, bukan tetap `keranjang`.
+- **Keadaan gagal yang dicek:** cara beli di luar daftar ditolak di server dengan pesan "Cara beli tidak valid".
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-11: Pelanggan mengajukan permintaan produk by request
+
+- **Kode tugas:** 3.6
+- **Peran:** pelanggan
+- **Persiapan data:** satu akun `user` dengan profil lengkap, satu produk `cara_beli = 'permintaan'` berstatus aktif.
+- **Langkah:**
+  1. Login sebagai `user`, buka detail produk permintaan.
+  2. Pastikan nama, telepon, dan alamat terisi awal dari profil, isi jumlah kg (mis. `2.5`), lalu kirim form.
+  3. Di SQL Editor, jalankan `SELECT status, jumlah_kg FROM permintaan_produk ORDER BY id_permintaan DESC LIMIT 1;`.
+- **Hasil yang diharapkan:** langkah 3: status `baru` dan `jumlah_kg` sesuai isian.
+- **Keadaan gagal yang dicek:**
+  - Belum login: form tetap tampil kosong, submit mengembalikan pesan login.
+  - Akun admin: ditolak dengan "Hanya akun pelanggan yang dapat mengajukan permintaan."
+  - Produk `cara_beli = 'keranjang'`: ditolak dengan "Produk ini dibeli lewat keranjang, bukan permintaan."
+  - Produk tidak aktif atau tidak ada: ditolak.
+  - Jumlah kg `0`, negatif, teks, atau lebih dari dua desimal: ditolak dengan pesan per isian.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-12: Etalase dan detail menampilkan cara yang sesuai
+
+- **Kode tugas:** 3.6
+- **Peran:** publik
+- **Persiapan data:** satu produk `cara_beli = 'permintaan'` dan satu produk `cara_beli = 'keranjang'`, keduanya aktif.
+- **Langkah:**
+  1. Buka `/toko`. Pastikan produk permintaan memiliki penanda "Permintaan" dan produk keranjang tidak.
+  2. Buka detail produk permintaan: panel kanan menampilkan form permintaan, bukan stepper dan tombol "+ Keranjang".
+  3. Buka detail produk keranjang: panel kanan menampilkan stepper dan tombol "+ Keranjang".
+- **Hasil yang diharapkan:** tampilan sesuai cara beli masing-masing produk.
+- **Keadaan gagal yang dicek:** produk permintaan tetap menampilkan form permintaan walaupun stok 0 (stok tidak relevan).
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-13: Keranjang menolak produk by request
+
+- **Kode tugas:** 3.6
+- **Peran:** pelanggan
+- **Persiapan data:** satu akun `user`, satu produk `cara_beli = 'permintaan'` aktif.
+- **Langkah:**
+  1. Login sebagai `user`. Panggil `tambahKeKeranjang` dengan `produkId` produk permintaan dan `jumlah` 1.
+  2. Di SQL Editor, jalankan `SELECT count(*) FROM detail_keranjang WHERE produk_id = <id produk permintaan>;`.
+- **Hasil yang diharapkan:** langkah 1: `ok: false`, error "Produk ini diajukan lewat permintaan, bukan keranjang." Langkah 2: `0`, tidak ada baris baru di keranjang.
+- **Keadaan gagal yang dicek:** produk keranjang tetap bisa masuk keranjang seperti biasa.
 - **Hasil uji terakhir:** belum diuji
