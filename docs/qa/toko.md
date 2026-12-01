@@ -268,3 +268,142 @@ $uji$;
 - **Hasil yang diharapkan:** langkah 1: `ok: false`, error "Produk ini diajukan lewat permintaan, bukan keranjang." Langkah 2: `0`, tidak ada baris baru di keranjang.
 - **Keadaan gagal yang dicek:** produk keranjang tetap bisa masuk keranjang seperti biasa.
 - **Hasil uji terakhir:** belum diuji
+
+## Data uji bersama untuk checkout (3.8)
+
+Jalankan di SQL Editor branch Neon pribadimu (`CONTRIBUTING.md` bagian 6.5). Ganti `<email akun uji>` dengan email akun berperan `user`. Skenario yang menunggu notifikasi Midtrans memakai `pnpm build`, `pnpm start`, dan ngrok, dengan URL notifikasi di dashboard Midtrans sandbox diarahkan ke `https://<domain-ngrok>/api/midtrans/notification` (`CONTRIBUTING.md` bagian 5.1). Permintaan yang masuk dan responsnya terlihat di `http://127.0.0.1:4040`.
+
+```sql
+-- Dua produk keranjang untuk checkout: stok 5 dan stok 1 (kasus batas: dibeli sampai 0).
+INSERT INTO produk (nama_produk, jenis_produk, harga_produk, jumlah_stok)
+VALUES ('Uji 3.8 Kompos', 'Kompos', 25000, 5), ('Uji 3.8 Pupuk', 'Pupuk', 15000, 1);
+
+-- Periksa pesanan terbaru akun uji beserta pembayarannya.
+SELECT t.id_transaksi, t.status, t.total_harga, p.order_id, p.jumlah,
+       p.status_pembayaran, p.tanggal_kedaluwarsa, p.redirect_url IS NOT NULL AS ada_url
+FROM transaksi t
+JOIN pembayaran_toko p ON p.transaksi_id = t.id_transaksi
+WHERE t.id_user = (SELECT id_user FROM users WHERE email = '<email akun uji>')
+ORDER BY t.id_transaksi DESC;
+
+-- Periksa stok produk uji dan isi keranjang akun uji.
+SELECT nama_produk, jumlah_stok FROM produk WHERE nama_produk LIKE 'Uji 3.8 %';
+SELECT d.produk_id, d.jumlah_produk
+FROM detail_keranjang d
+JOIN keranjang k ON k.id_keranjang = d.keranjang_id
+WHERE k.id_user = (SELECT id_user FROM users WHERE email = '<email akun uji>');
+```
+
+## TKO-20: Checkout dan bayar di sandbox berhasil
+
+- **Kode tugas:** 3.8
+- **Peran:** pelanggan
+- **Persiapan data:** data uji bersama checkout. Profil akun uji berisi nama, telepon, dan alamat.
+- **Langkah:**
+  1. Login dengan akun uji. Dari `/toko`, masukkan 2 "Uji 3.8 Kompos" dan 1 "Uji 3.8 Pupuk" ke keranjang.
+  2. Buka `/toko/keranjang`. Periksa Total, lalu klik **Checkout**.
+  3. Di `/toko/checkout`, periksa ringkasan, keterangan ongkir, dan isian penerima. Klik **Bayar**.
+  4. Selesaikan pembayaran di halaman Snap sandbox, lalu tunggu notifikasi masuk.
+  5. Jalankan query periksa di data uji bersama.
+- **Hasil yang diharapkan:**
+  - Langkah 2: Total Rp65.000 (tanpa ongkos kirim) dan keterangan bahwa ongkir diatur di luar sistem.
+  - Langkah 3: isian penerima terisi dari profil, total Rp65.000, keterangan ongkir tampil. Setelah Bayar, browser pindah ke Snap.
+  - Langkah 4: Snap menagih Rp65.000. Notifikasi dijawab `200 {"received":true}`.
+  - Langkah 5: transaksi `dibayar`, `total_harga` dan `jumlah` 65000.00, pembayaran `berhasil`, `order_id` berawalan `toko-`, `tanggal_kedaluwarsa` 6 jam setelah Bayar, `ada_url` true. Stok Kompos 3, stok Pupuk 0. Keranjang kosong.
+- **Keadaan gagal yang dicek:** Bayar yang diklik dua kali cepat hanya membuat satu transaksi.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-21: Pembayaran kedaluwarsa atau dibatalkan mengembalikan stok satu kali
+
+- **Kode tugas:** 3.8
+- **Peran:** pelanggan
+- **Persiapan data:** data uji bersama checkout dengan stok awal, keranjang berisi 2 Kompos.
+- **Langkah:**
+  1. Checkout sampai Snap terbuka, pilih transfer bank (virtual account) supaya transaksi `pending`. Catat stok Kompos (seharusnya berkurang 2).
+  2. Di dashboard Midtrans sandbox, buka transaksi itu lalu **Cancel**. Tunggu notifikasi masuk.
+  3. Kirim ulang notifikasi yang sama dari terminal (`transaction_id` dari `http://127.0.0.1:4040`):
+     ```bash
+     curl -i -X POST https://<domain-ngrok>/api/midtrans/notification -H "Content-Type: application/json" --data "{\"transaction_id\":\"<transaction_id>\"}"
+     ```
+  4. Ulangi langkah 1, lalu biarkan sampai kedaluwarsa (6 jam), atau ubah `expiry` sementara di laptop saja untuk uji cepat tanpa di-commit.
+- **Hasil yang diharapkan:**
+  - Langkah 2: transaksi `dibatalkan`, pembayaran `dibatalkan`, stok Kompos kembali seperti awal. Keranjang tetap kosong.
+  - Langkah 3: dijawab `200 {"received":true}`, dan stok **tidak** bertambah lagi.
+  - Langkah 4: transaksi dan pembayaran `kedaluwarsa`, stok kembali satu kali.
+- **Keadaan gagal yang dicek:** notifikasi ganda tidak mengembalikan stok dua kali.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-22: Kartu ditolak (deny) membatalkan pesanan
+
+- **Kode tugas:** 3.8
+- **Peran:** pelanggan
+- **Persiapan data:** data uji bersama checkout, keranjang berisi 1 Kompos.
+- **Langkah:**
+  1. Checkout sampai Snap terbuka, bayar dengan kartu kredit uji sandbox yang hasilnya ditolak (lihat daftar kartu uji di dokumentasi sandbox Midtrans).
+  2. Tunggu notifikasi `deny`, lalu jalankan query periksa.
+  3. Jika Snap menawarkan mencoba lagi, bayar dengan kartu uji yang berhasil, tunggu notifikasi, lalu periksa log server dan query lagi.
+- **Hasil yang diharapkan:**
+  - Langkah 2: transaksi `dibatalkan`, pembayaran `ditolak`, stok Kompos kembali.
+  - Langkah 3 (jika Snap mengizinkan): notifikasi dijawab `200`, data tidak berubah, dan log server menulis "Pembayaran toko … berhasil, tetapi pembayarannya sudah berstatus ditolak." Catat hasil langkah ini di kolom hasil uji, karena menentukan apakah `deny` perlu diperlakukan berbeda.
+- **Keadaan gagal yang dicek:** pembayaran yang berhasil untuk pesanan yang sudah dibatalkan tidak menghidupkan pesanan itu diam-diam.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-23: Checkout ditolak karena isi keranjang
+
+- **Kode tugas:** 3.8
+- **Peran:** pelanggan
+- **Persiapan data:** data uji bersama checkout.
+- **Langkah:**
+  1. Keranjang kosong: buka `/toko/checkout`.
+  2. Masukkan 1 Kompos, lalu jalankan `UPDATE produk SET cara_beli = 'permintaan' WHERE nama_produk = 'Uji 3.8 Kompos';` dan muat ulang `/toko/checkout`. Kembalikan ke `'keranjang'`, lalu ulangi dengan `status_produk = 'nonaktif'`.
+  3. Kembalikan produk ke `aktif`, isi keranjang 3 Kompos, lalu jalankan `UPDATE produk SET jumlah_stok = 2 WHERE nama_produk = 'Uji 3.8 Kompos';` dan muat ulang `/toko/checkout`.
+  4. Kembalikan stok ke 5, buka `/toko/checkout` (tombol Bayar aktif). **Tanpa memuat ulang**, jalankan `UPDATE produk SET jumlah_stok = 2 …`, lalu klik **Bayar**.
+  5. Ulangi langkah 4 dengan `cara_beli = 'permintaan'` sebagai pengganti perubahan stok.
+- **Hasil yang diharapkan:**
+  - Langkah 1: "Keranjang Anda kosong…" dengan tombol Kembali ke Toko, tanpa form.
+  - Langkah 2: produk ditandai merah ("hanya bisa dibeli lewat form permintaan" atau "sudah tidak dijual") dan tombol Bayar mati.
+  - Langkah 3: produk ditandai "Stok tersisa 2…" dan tombol Bayar mati.
+  - Langkah 4: pesan "Stok tidak cukup untuk sebagian produk di keranjang…", bukan halaman error. Tidak ada transaksi baru, stok tetap 2, keranjang tetap berisi 3 Kompos.
+  - Langkah 5: pesan "Ada produk di keranjang yang sudah tidak dijual atau hanya bisa dibeli lewat permintaan…". Tidak ada transaksi baru, keranjang tidak berubah.
+- **Keadaan gagal yang dicek:** keranjang kosong, produk permintaan, produk nonaktif, stok kurang (di halaman dan di server).
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-24: Akses dan isian checkout
+
+- **Kode tugas:** 3.8
+- **Peran:** publik, pelanggan, admin
+- **Persiapan data:** data uji bersama checkout, keranjang akun uji berisi 1 Kompos. Satu akun admin (`CONTRIBUTING.md` bagian 6.4).
+- **Langkah:**
+  1. Tanpa login, buka `/toko/checkout`.
+  2. Login dengan akun uji, biarkan sesi sampai idle, lalu klik **Bayar**.
+  3. Login lagi, kosongkan nama penerima, isi telepon `123`, alamat `abc`, catatan lebih dari 500 karakter (lewat DevTools, hapus `maxLength`), lalu klik **Bayar**.
+  4. Login sebagai admin, buka `/toko/checkout`.
+- **Hasil yang diharapkan:**
+  - Langkah 1: dialihkan ke `/auth/login`.
+  - Langkah 2: pesan "Sesi Anda telah berakhir…", tidak ada transaksi baru.
+  - Langkah 3: pesan per isian ("Nama penerima wajib diisi.", "Nomor telepon 9–15 angka…", "Alamat harus memiliki 5-200 karakter!", "Catatan paling banyak 500 karakter."). Isian yang lain tetap terisi. Tidak ada transaksi baru.
+  - Langkah 4: "Hanya akun pelanggan yang dapat membeli produk.", tanpa form.
+- **Keadaan gagal yang dicek:** belum login, sesi idle, isian tidak valid, akun admin.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-25: Midtrans gagal membuat transaksi
+
+- **Kode tugas:** 3.8
+- **Peran:** pelanggan
+- **Persiapan data:** data uji bersama checkout, keranjang berisi 2 Kompos. Di laptop, ubah sementara `MIDTRANS_SERVER_KEY` di `.env.local` menjadi nilai salah, lalu jalankan ulang server.
+- **Langkah:**
+  1. Buka `/toko/checkout`, klik **Bayar**.
+  2. Jalankan query periksa. Kembalikan `MIDTRANS_SERVER_KEY` setelah selesai.
+- **Hasil yang diharapkan:** pesan "Pembayaran belum dapat dibuat. Silakan coba beberapa saat lagi." Transaksi terbaru `dibatalkan`, pembayaran `gagal`, stok Kompos kembali seperti awal, dan keranjang kembali berisi 2 Kompos.
+- **Keadaan gagal yang dicek:** stok dan keranjang tidak hilang saat Midtrans gagal.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-26: Notifikasi langganan dan event tetap jalan
+
+- **Kode tugas:** 3.8
+- **Peran:** pelanggan
+- **Persiapan data:** sesuai skenario yang diulang.
+- **Langkah:** ulangi `LGN-20`, `LGN-29`, `LGN-30`, dan `LGN-31` di `docs/qa/langganan.md`. Untuk toko, ulangi `LGN-30` dengan mengubah `pembayaran_toko.jumlah` sebelum membayar.
+- **Hasil yang diharapkan:** hasil langganan sama dengan yang tertulis di skenario itu. Notifikasi toko dengan nominal yang diubah dijawab `400 {"error":"Nominal transaksi tidak cocok."}`, dan pesanan tetap `menunggu_bayar`.
+- **Keadaan gagal yang dicek:** cabang toko tidak mengubah kontrak webhook untuk langganan.
+- **Hasil uji terakhir:** belum diuji
