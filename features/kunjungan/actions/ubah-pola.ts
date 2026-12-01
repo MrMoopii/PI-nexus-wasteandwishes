@@ -92,7 +92,7 @@ function polaHariSama(a: readonly number[], b: readonly number[]): boolean {
  * berlaku, lalu membuat ulang kunjungan dari pola baru. Semua tulisan database
  * dilakukan dalam satu perintah SQL (CONTRIBUTING 6.2).
  * Hanya admin; gagal jika isian salah, pola sama, MOU tanpa jam, atau pengajuan
- * bukan lagi siap_bayar pada langganan aktif.
+ * bukan lagi kesepakatan yang berlaku pada langganan aktif.
  */
 export async function ubahPolaJadwal(
   _sebelumnya: HasilUbahPola | null,
@@ -116,8 +116,8 @@ export async function ubahPolaJadwal(
   const { idPengajuan, hariPengambilan, jamMulai, jamSelesai, berlakuMulai, alasan } =
     hasil.data;
 
-  // 3. Baca pengajuan dan langganan. Hanya pelanggan aktif dengan pengajuan
-  //    siap_bayar yang punya pola tetap; selain itu tidak ada yang bisa diubah.
+  // 3. Baca pengajuan dan langganan. Hanya pengajuan yang ditunjuk
+  //    data_langganan.pengajuan_id pada langganan aktif yang punya pola tetap (2.8).
   const [pengajuan] = await getDb()
     .select({
       idUser: pengajuanLangganan.idUser,
@@ -135,7 +135,7 @@ export async function ubahPolaJadwal(
     .where(
       and(
         eq(pengajuanLangganan.idPengajuan, idPengajuan),
-        eq(pengajuanLangganan.status, "siap_bayar"),
+        eq(dataLangganan.pengajuanId, pengajuanLangganan.idPengajuan),
         kondisiLanggananAktif(),
       ),
     )
