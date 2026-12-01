@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { events } from "@/lib/db/schema";
@@ -68,6 +68,54 @@ export async function tambahEvent(
   // 5. Segarkan halaman admin dan publik.
   segarkanHalaman(baru.idEvent);
   return { ok: true, pesan: "Event berhasil disimpan." };
+}
+
+/**
+ * Admin menghapus satu event yang sudah diarsipkan.
+ * Hanya admin; gagal jika event belum berstatus "lalu" atau sudah tidak ada.
+ */
+export async function hapusEvent(
+  _sebelumnya: HasilAksiEvent | null,
+  formData: FormData,
+): Promise<HasilAksiEvent> {
+  // 1. Cek admin sebelum membaca isian apa pun (CONTRIBUTING 7.2).
+  const cek = await requireAdmin();
+  if (!cek.ok) return { ok: false, pesan: cek.pesan };
+
+  // 2. Validasi ID event dari form (CONTRIBUTING 9.8).
+  const id = skemaIdEvent.safeParse({
+    idEvent: formData.get("idEvent"),
+  });
+  if (!id.success) {
+    return {
+      ok: false,
+      pesan: id.error.issues[0]?.message ?? "Event tidak valid.",
+    };
+  }
+  const { idEvent } = id.data;
+
+  // 3. Hapus hanya event yang statusnya "lalu" (sudah diarsipkan).
+  const [dihapus] = await getDb()
+    .delete(events)
+    .where(
+      and(
+        eq(events.idEvent, idEvent),
+        eq(events.statusEvent, "lalu"),
+      ),
+    )
+    .returning({ idEvent: events.idEvent });
+
+  if (!dihapus) {
+    return {
+      ok: false,
+      pesan: "Event tidak ditemukan atau belum diarsipkan, tidak dapat dihapus.",
+    };
+  }
+
+  // 4. Segarkan halaman admin dan publik.
+  revalidatePath("/admin/events");
+  revalidatePath("/event");
+  return { ok: true, pesan: "Event berhasil dihapus." };
 }
 
 /**

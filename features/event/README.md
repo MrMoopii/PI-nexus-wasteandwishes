@@ -13,10 +13,11 @@ Kode tugas mengikuti issue Tahap 3. Satu file dipegang pemilik kode tugasnya (`C
 | `validasi/publik.ts`       | Skema Zod `skemaIdEventPublik` untuk ID event dari URL `/event/detail/[id]`                                                             | 3.2        |
 | `aturan.ts`                | Fungsi murni status event: `statusAkhirEvent()`, `eventYangStatusnyaBerubah()`, dan `eventSudahLewat()`                                   | 3.3        |
 | `queries/admin.ts`         | `getDaftarEventAdmin()` dan `getEventAdmin(id)` untuk halaman admin, dengan `requireAdmin()` di awal                                     | 3.3        |
-| `actions/admin.ts`         | `tambahEvent()` dan `ubahEvent()`, dipindah dari `page.tsx` admin, dengan `requireAdmin()` di awal dan `safeParse` skema Zod             | 3.3        |
+| `actions/admin.ts`         | `tambahEvent()` dan `ubahEvent()`, dengan `requireAdmin()` di awal dan `safeParse` skema Zod | 3.3        |
+| `actions/status.ts`        | `hapusEvent()` (hanya event berstatus "lalu"), `arsipEvent()` (hanya aktif/draft), `aktifkanEvent()` (hanya draft/lalu), dan `keDraftEvent()` (hanya aktif/lalu), dengan `requireAdmin()` di awal dan `safeParse` skema Zod | 3.3        |
 | `validasi/admin.ts`        | Skema Zod form event admin: penyelenggara dan peran WW wajib, tautan info opsional dan harus `https://`, deskripsi opsional (max 2000) | 3.3        |
 | `app/event/`               | Halaman publik daftar dan detail event, tanpa tombol daftar atau bayar. `/event/checkout/*` dan `/event/bukti/*` dialihkan ke `/event`  | 3.2        |
-| `app/admin/events/`        | Form tambah dan ubah event di `_components/form-event.tsx` dengan isian penyelenggara, peran WW, tautan info, dan deskripsi. Daftar event menampilkan penyelenggara dan peran WW lewat `_components/kartu-event.tsx` | 3.3        |
+| `app/admin/events/`        | Form tambah dan ubah event di `_components/form-event.tsx` dengan isian penyelenggara, peran WW, tautan info, dan deskripsi. Daftar event menampilkan penyelenggara dan peran WW lewat `_components/kartu-event.tsx`. Tombol hapus event (hanya tab ARSIP) di `_components/tombol-hapus-event.tsx`. Tombol aktifkan event (tab Draft dan ARSIP) di `_components/tombol-aktifkan-event.tsx`. Tombol ke draft event (tab Aktif) di `_components/tombol-ke-draft-event.tsx`. | 3.3        |
 | `app/admin/peserta-event/` | `page.tsx` dan `[id]/page.tsx` dialihkan ke `/admin/events`, dan `actions.ts` menolak setiap panggilan. Data pendaftaran lama tidak dihapus | 3.3        |
 
 `types.ts` berisi `PERAN_WW` beserta tipe, `LABEL_PERAN_WW`, dan pemeriksa `isPeranWw()` tanpa `as`. Tipe tampilannya `EventTampilan`, diturunkan dari skema: `peran_ww` menjadi `PeranWw | null`, sedangkan `kuota_peserta`, `biaya_event`, dan `gambar_file_id` tidak ikut.
@@ -54,6 +55,6 @@ Catatan 3.3:
 - Status event tidak lagi diubah otomatis saat penyimpanan (tambah/ubah).
 - Poster lama dihapus setelah penyimpanan berhasil menggunakan `deleteImageKitFile()`.
 - Deskripsi event opsional maksimal 2000 karakter.
-- Tab "ARSIP" diadmin dihitung saat dibaca berdasarkan waktu WIB, tidak berdasarkan status di database.
+- Tab "ARSIP" diadmin menampilkan event yang statusnya "lalu" (diarsipkan admin) atau event yang tanggal pelaksanaannya sudah lewat menurut WIB, agar event diarsipkan tapi masih di masa depan tidak hilang dari daftar (mengatasi issue #193, kode tugas 3.3).
 
 Belum ada.

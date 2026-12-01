@@ -42,17 +42,20 @@ async function DaftarEvent({
 
   // 3. Ambil daftar event; query sudah memastikan pemanggil adalah admin.
   const daftarEvent = await getDaftarEventAdmin();
-  const sekarang = new Date();
 
-  // 4. Saring event sesuai tab yang dipilih.
-  // Tab "lalu" dihitung saat dibaca: event yang sudah lewat menurut WIB, apa pun statusnya.
-  const dataEvents = daftarEvent.filter((event) => {
-    if (tab === "draft") return event.statusEvent === "draft";
-    if (tab === "lalu") {
-      return eventSudahLewat(event, sekarang);
-    }
-    return event.statusEvent === "aktif" && !eventSudahLewat(event, sekarang);
-  });
+  // 4. Tandai setiap event apakah sudah lewat tanggal pelaksanaannya menurut WIB,
+  //    lalu saring sesuai tab yang dipilih.
+  // Tab "lalu" (ARSIP) menampilkan event yang diarsipkan admin (status "lalu") atau
+  // event yang tanggal pelaksanaannya sudah lewat menurut WIB (issue #193, kode tugas 3.3).
+  const dataEvents = daftarEvent
+    .map((event) => ({ event, sudahLewat: eventSudahLewat(event) }))
+    .filter(({ event, sudahLewat }) => {
+      if (tab === "draft") return event.statusEvent === "draft";
+      if (tab === "lalu") {
+        return event.statusEvent === "lalu" || sudahLewat;
+      }
+      return event.statusEvent === "aktif" && !sudahLewat;
+    });
 
   // Label tampilan tab; nilai URL tetap "lalu", hanya teks yang berubah menjadi "ARSIP".
   const labelTab = (namaTab: string) =>
@@ -108,8 +111,8 @@ async function DaftarEvent({
         )}
 
         {/* Render Kartu Event */}
-        {dataEvents.map((event) => (
-          <KartuEvent key={event.idEvent} event={event} fromTab={tab} />
+        {dataEvents.map(({ event, sudahLewat }) => (
+          <KartuEvent key={event.idEvent} event={event} fromTab={tab} sudahLewat={sudahLewat} />
         ))}
       </div>
     </div>

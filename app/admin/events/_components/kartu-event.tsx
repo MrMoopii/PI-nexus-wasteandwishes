@@ -1,7 +1,16 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import Link from "next/link";
 import { formatWaktu } from "@/lib/format-tanggal";
 import { LABEL_PERAN_WW } from "@/features/event/types";
 import type { EventTampilan } from "@/features/event/types";
+import { TombolHapusEvent } from "./tombol-hapus-event";
+import { arsipEvent } from "@/features/event/actions/status";
+import { TombolAktifkanEvent } from "./tombol-aktifkan-event";
+import { TombolKeDraftEvent } from "./tombol-ke-draft-event";
+import { PopupNotifikasi } from "./popup-notifikasi";
 
 // Kartu event untuk daftar admin /admin/events (kode tugas 3.3).
 // Data masuk lewat props; komponen ini tidak memanggil database.
@@ -11,13 +20,31 @@ type KartuEventProps = {
   event: EventTampilan;
   /** Tab daftar asal, dipakai untuk kembali dari tombol edit. */
   fromTab: string;
+  /** Apakah event sudah lewat tanggal pelaksanaan menurut WIB. */
+  sudahLewat?: boolean;
 };
 
 /**
  * Satu kartu event di daftar admin. Menampilkan streamlined: status, tanggal,
  * venue, penyelenggara, dan peran WW.
  */
-export function KartuEvent({ event, fromTab }: KartuEventProps) {
+export function KartuEvent({ event, fromTab, sudahLewat }: KartuEventProps) {
+  const router = useRouter();
+  const [popup, setPopup] = useState<{ jenis: "sukses" | "gagal"; pesan: string } | null>(null);
+
+  const handleArsip = async () => {
+    const formData = new FormData();
+    formData.append("idEvent", String(event.idEvent));
+
+    const result = await arsipEvent(formData);
+
+    if (result.ok) {
+      setPopup({ jenis: "sukses", pesan: result.pesan });
+    } else {
+      setPopup({ jenis: "gagal", pesan: result.pesan });
+    }
+  };
+
   const displayStatus = fromTab === "lalu" ? "lalu" : event.statusEvent;
 
   return (
@@ -89,28 +116,83 @@ export function KartuEvent({ event, fromTab }: KartuEventProps) {
 
       <div className="mt-auto flex items-center justify-between border-t border-gray-100 bg-gray-50 p-4">
         <span
-          className={`rounded-full px-2 py-1 text-xs font-semibold ${
+          className={`w-6 h-2 rounded-full ${
             displayStatus === "aktif"
-              ? "bg-green-100 text-green-700"
+              ? "bg-green-500"
               : displayStatus === "draft"
-                ? "bg-gray-200 text-gray-700"
-                : "bg-red-100 text-red-700"
+                ? "bg-blue-500"
+                : "bg-red-500"
           }`}
         >
-          {displayStatus === "lalu"
-            ? "ARSIP"
-            : displayStatus.toUpperCase()}
         </span>
 
-        <Link
-          href={`/admin/events/edit/${event.idEvent}?from=${fromTab}&t=${crypto.randomUUID()}`}
-          prefetch={false}
-          className="inline-flex items-center gap-2 rounded-lg border border-(--hx-ink-6, #e5e7eb) bg-white px-4 py-2 text-xs font-semibold text-(--hx-ink-2) shadow-xs transition-all hover:bg-gray-50 hover:text-(--hx-accent)"
-        >
-          <span>Edit Event</span>
-          <span aria-hidden="true">➔</span>
-        </Link>
+        <div className="flex items-center gap-2">
+          {fromTab === "draft" && (
+            <TombolAktifkanEvent
+              eventId={event.idEvent}
+              eventNama={event.namaEvent}
+            />
+          )}
+          {fromTab === "lalu" && !sudahLewat && (
+            <TombolKeDraftEvent
+              eventId={event.idEvent}
+              eventNama={event.namaEvent}
+            />
+          )}
+          {fromTab === "lalu" && (
+            <TombolHapusEvent
+              eventId={event.idEvent}
+              eventNama={event.namaEvent}
+            />
+          )}
+          {fromTab === "aktif" && !sudahLewat && (
+            <TombolKeDraftEvent
+              eventId={event.idEvent}
+              eventNama={event.namaEvent}
+            />
+          )}
+          {fromTab !== "lalu" && (
+            <button
+              type="button"
+              onClick={handleArsip}
+              aria-label={`Arsipkan event ${event.namaEvent}`}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-(--hx-ink-6, #e5e7eb) bg-white text-(--hx-ink-2) shadow-xs transition-all hover:bg-gray-50 hover:text-(--hx-accent)"
+            >
+              {/* Ikon arsip versi inline, tanpa menambah dependensi. */}
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4 w-4"
+                aria-hidden="true"
+              >
+                <rect x="3" y="3" width="18" height="14" rx="2" ry="2" />
+                <path d="M14 2h4a2 2 0 0 1 2 2v14" />
+              </svg>
+            </button>
+          )}
+          <Link
+            href={`/admin/events/edit/${event.idEvent}?from=${fromTab}&t=${crypto.randomUUID()}`}
+            prefetch={false}
+            className="inline-flex items-center gap-2 rounded-lg border border-(--hx-ink-6, #e5e7eb) bg-white px-4 py-2 text-xs font-semibold text-(--hx-ink-2) shadow-xs transition-all hover:bg-gray-50 hover:text-(--hx-accent)"
+          >
+            <span>Edit Event</span>
+            <span aria-hidden="true">➔</span>
+          </Link>
+        </div>
       </div>
+      {popup && (
+        <PopupNotifikasi
+          open
+          jenis={popup.jenis}
+          pesan={popup.pesan}
+          onClose={() => setPopup(null)}
+        />
+      )}
     </div>
   );
 }
