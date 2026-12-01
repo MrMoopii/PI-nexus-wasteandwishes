@@ -1,9 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { PERAN_WW, LABEL_PERAN_WW } from "@/features/event/types";
+import { isPeranWw, LABEL_PERAN_WW, PERAN_WW } from "@/features/event/types";
 import type { EventTampilan } from "@/features/event/types";
-import type { IsianEvent } from "@/features/event/validasi/admin";
 
 /**
  * Pilihan peran WW (dropdown: narasumber/peserta/mitra/lainnya) untuk form event admin.
@@ -25,10 +24,15 @@ type PilihPeranProps = {
  * Pilihan peran WW (dropdown: narasumber/peserta/mitra/lainnya) untuk form event admin.
  * Jika memilih "Lainnya", muncul input teks untuk peran custom.
  */
-export function PilihPeran({ error, nilaiPeran, event, required = true }: PilihPeranProps) {
+export function PilihPeran({
+  error,
+  nilaiPeran,
+  event,
+  required = true,
+}: PilihPeranProps) {
   const idGalat = useId();
   const nilaiBenar = nilaiPeran ?? event?.peranWw ?? "";
-  const isCustom = nilaiBenar !== "" && !PERAN_WW.includes(nilaiBenar as (typeof PERAN_WW)[number]);
+  const isCustom = nilaiBenar !== "" && !isPeranWw(nilaiBenar);
   const [showCustom, setShowCustom] = useState(isCustom);
   const [customValue, setCustomValue] = useState(isCustom ? nilaiBenar : "");
 
@@ -42,7 +46,10 @@ export function PilihPeran({ error, nilaiPeran, event, required = true }: PilihP
   };
 
   return (
-    <fieldset className="md:col-span-2" aria-describedby={error ? idGalat : undefined}>
+    <fieldset
+      className="md:col-span-2"
+      aria-describedby={error ? idGalat : undefined}
+    >
       <legend className="text-sm font-medium text-waste">Peran WW</legend>
       <div className="mt-2 flex flex-col gap-2">
         <select
@@ -72,7 +79,11 @@ export function PilihPeran({ error, nilaiPeran, event, required = true }: PilihP
           />
         )}
       </div>
-      {error && <p id={idGalat} className="mt-1.5 text-xs font-medium text-red-600">{error}</p>}
+      {error && (
+        <p id={idGalat} className="mt-1.5 text-xs font-medium text-red-600">
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }

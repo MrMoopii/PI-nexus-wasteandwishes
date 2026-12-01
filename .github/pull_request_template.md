@@ -35,4 +35,8 @@ Closes #
 - [ ] Jika mengubah file milik anggota lain: pemiliknya sudah dikabari
 - [ ] Jika mengubah kode status atau bentuk respons route API: semua pemanggilnya sudah dicari dan diuji (CONTRIBUTING.md bagian 9.5)
 - [ ] Jika butuh atau menyiapkan bagian untuk tugas lain yang belum di-merge: penanda `TUGAS <kode> (#<issue>)`, entri README, dan komentar di issue tujuan sudah dibuat. Catatan untuk tugas ini yang sudah dikerjakan sudah dihapus, dan README fitur tidak lagi menyebut tugas ini sebagai "menyusul" atau "belum ada" (CONTRIBUTING.md bagian 4.7)
+- [ ] Tidak ada `as` baru selain `as const` (CONTRIBUTING.md bagian 9.1)
+- [ ] Jika ada form yang mengubah data: isian terisi nilai tersimpan, teks yang diketik kembali saat gagal, dan perubahan dari tab yang sudah lama terbuka ditolak (CONTRIBUTING.md bagian 6.2 dan 9.4)
+- [ ] Skenario QA baru memakai blok nomor tugas ini (`docs/qa/README.md`)
+- [ ] Jika menambah halaman: halaman bisa dibuka dari menu atau tautan yang disebut di issue, atau catatan antar-tugas untuk pemegang menunya sudah dibuat (CONTRIBUTING.md bagian 4.7)
 - [ ] Untuk perubahan tampilan: sertakan tangkapan layar

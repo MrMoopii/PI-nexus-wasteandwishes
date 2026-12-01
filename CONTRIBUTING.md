@@ -104,6 +104,12 @@ Setelah menyelesaikan konflik:
 5. Jalankan `pnpm build` sampai lolos, **baru** commit dan push.
 6. Jika konflik menyentuh file milik anggota lain, kabari pemiliknya dan sebutkan di deskripsi PR apa yang kamu ubah di file itu.
 
+**Konflik di dokumen** (`features/<fitur>/README.md`, `docs/qa/`, `docs/api/`) hampir selalu terjadi karena kedua sisi sama-sama menambah isi. Jangan memilih **Accept Current** atau **Accept Incoming** begitu saja, karena isi salah satu tugas akan hilang:
+
+- Simpan isi kedua sisi. Untuk baris yang sama-sama diubah, misalnya baris peta file tugas yang sudah di-merge, ambil versi dari `development`, lalu tambahkan perubahan tugasmu di atasnya.
+- Jika nomor skenario QA bentrok, nomori ulang skenariomu ke blok tugasmu (`docs/qa/README.md`), termasuk rujukan nomor itu di file lain.
+- Setelah selesai, pastikan setiap judul skenario hanya muncul sekali: `grep -n "^## " docs/qa/<fitur>.md`.
+
 Sebelum menggabungkan dua branch yang berkonflik besar, buat branch cadangan dulu. Jika macet, batalkan dengan `git merge --abort`. Daftar file berkonflik: `git diff --name-only --diff-filter=U`.
 
 **Saat merge, jangan `git add .`.** File yang berhasil digabung otomatis dari `development` sudah di-stage oleh Git (itu sebabnya banyak file bertanda "M" yang bukan buatanmu). Yang perlu kamu `git add` atau `git rm` hanya file yang kamu selesaikan sendiri. Baca `git status`:
@@ -273,6 +279,7 @@ File lama dipindahkan ke struktur 4.1 secara bertahap dengan cara ini, bukan sek
 
 - Template setiap jenis dokumen ada di `README.md` folder masing-masing. Ikuti template itu supaya semua dokumen bentuknya sama.
 - Dokumen ditulis dari kode yang sebenarnya. Jangan menulis kontrak atau skenario untuk perilaku yang belum ada.
+- Nomor skenario QA memakai blok nomor kode tugasnya sendiri, bukan nomor berikutnya di branch sendiri (aturan di `docs/qa/README.md`).
 - Rencana kerja dan keputusan mitra tetap di dokumen tim, bukan di repo.
 
 ### 4.6 Dokumentasi wajib di setiap PR
@@ -427,6 +434,29 @@ Aturan memakai `getDb()`:
 - `getDb()` hanya untuk kode server. Jangan di-import dari file `"use client"`.
 - **Driver `neon-http` tidak mendukung transaksi interaktif.** Perubahan yang bergantung pada nilai lama (perpanjangan langganan, stok, kuota, perubahan status) ditulis sebagai **satu perintah SQL**, bukan baca-hitung-tulis di JavaScript:
   - `UPDATE … SET … WHERE <syarat nilai lama> RETURNING …`, misalnya `WHERE status IN ('menunggu_review', 'negosiasi')`. Jika `RETURNING` kosong, data sudah diubah di tempat lain: tampilkan pesan, jangan menimpa.
+  - **Nilai lama adalah nilai yang dilihat pengguna di halaman**, bukan hasil `SELECT` di Server Action yang sama. Halaman mengirimnya lewat input tersembunyi (misalnya `statusAsal` atau `diperbaruiPada`), lalu nilai itu dipakai di `WHERE`. Pola `SELECT` lalu `UPDATE … WHERE status = <hasil SELECT>` tidak melindungi apa pun: tab yang sudah lama terbuka tetap menimpa perubahan dari tab lain. Ini pernah terjadi di PR #189 dan #198.
+  - Nilai lama dari form hanya syarat, bukan izin. Jika dipalsukan, `UPDATE` tidak menemukan baris. Hak akses tetap dicek dari sesi, dan transisi yang diizinkan tetap dicek di server (misalnya `bolehTransisi(statusAsal, status)`).
+  - Pakai status asal jika setiap perubahan pasti mengganti status. Pakai `diperbarui_pada` jika data bisa berubah tanpa status berganti, misalnya mengubah pola jadwal.
+
+    ```ts
+    // Form: <input type="hidden" name="statusAsal" value={baris.status} />
+    const [diubah] = await getDb()
+      .update(permintaanProduk)
+      .set({ status, catatanAdmin, diperbaruiPada: sql`now()` })
+      .where(
+        and(
+          eq(permintaanProduk.idPermintaan, idPermintaan),
+          eq(permintaanProduk.status, statusAsal),
+        ),
+      )
+      .returning({ idPermintaan: permintaanProduk.idPermintaan });
+    if (!diubah) {
+      return {
+        ok: false,
+        pesan: "Data sudah diubah di tempat lain. Muat ulang halaman.",
+      };
+    }
+    ```
   - `UPDATE … SET kolom = CASE … END` untuk nilai yang dihitung dari nilai lama, seperti tanggal akhir langganan.
   - `WITH … UPDATE … RETURNING` lalu `INSERT … SELECT` dalam perintah yang sama, jika dua tabel harus berubah bersama (misalnya status pengajuan dan pesan negosiasinya).
   - Jika tetap butuh beberapa langkah yang harus atomik, diskusikan dulu dengan tim.
@@ -547,7 +577,8 @@ Proyek ini menyalakan `cacheComponents`. Saat build, Next.js mencoba membuat ver
 
 ### 9.1 Umum
 
-- TypeScript untuk semua kode. Hindari `any`, dan jangan menambah `as` atau `// @ts-ignore` hanya supaya garis merah hilang.
+- TypeScript untuk semua kode. Hindari `any`, dan jangan memakai `// @ts-ignore` hanya supaya garis merah hilang.
+- **`as` dilarang**, kecuali `as const`. Aturan `@typescript-eslint/consistent-type-assertions` di `eslint.config.mjs` membuat Lint gagal jika ada `as`. Untuk mempersempit tipe, pakai pemeriksa `is…()` di `features/<fitur>/types.ts` (misalnya `isStatusPermintaan()`) atau skema Zod. File lama yang masih memakai `as` ada di daftar pengecualian aturan itu: di sana hanya muncul peringatan, tetapi `as` baru tetap tidak boleh ditambah, dan file baru tidak boleh dimasukkan ke daftar.
 - Letak setiap file mengikuti bagian 4. **Cek dulu `lib/`, `components/`, `hooks/`, dan `features/` sebelum menulis fungsi baru**:
 
   | Kebutuhan                          | Pakai                                                                                     |
@@ -619,6 +650,9 @@ Proyek ini menyalakan `cacheComponents`. Saat build, Next.js mencoba membuat ver
 
 - Folder yang halamannya membaca database sebaiknya punya `error.tsx` (wajib `"use client"`) supaya kegagalan server menampilkan pesan yang ramah. `error.tsx` berlaku untuk semua halaman di bawah foldernya.
 - **Pesan hasil Server Action** (misalnya `?status=…` di URL) ditampilkan di halaman yang memang bisa dibuka pengguna dalam keadaan itu. Jangan mengalihkan ke halaman yang langsung mengalihkan lagi, karena pesannya tidak akan pernah terlihat. Contoh: pesan "langganan tidak aktif" pernah dikirim ke halaman jadwal janjian, padahal halaman itu langsung mengalihkan pelanggan yang tidak aktif ke `/langganan`.
+- **Aksi dari `useActionState` dipanggil lewat `<form action={aksi}>`.** Data tambahan seperti ID dikirim lewat input tersembunyi. Jangan memanggil `aksi(formData)` langsung dari `onClick`: React memberi peringatan, status `sedangMengirim` tidak berubah, dan tombol bisa diklik dua kali (PR #198). Jika memang harus dari kode, bungkus dengan `startTransition`.
+- **Form yang mengubah data yang sudah ada diisi nilai tersimpan**, lalu diganti teks yang diketik saat gagal: `defaultValue={gagal?.nilai?.catatanAdmin ?? baris.catatanAdmin ?? ""}`. Contohnya `app/admin/events/_components/form-event.tsx`. Isian kosong dibaca server sebagai "hapus nilainya", jadi textarea tanpa `defaultValue` diam-diam menghapus data lama setiap kali form dikirim (PR #198).
+- **Form yang mengubah data yang bisa diubah orang lain** juga mengirim nilai lama lewat input tersembunyi (bagian 6.2), dan diuji dengan dua tab: ubah di tab pertama, lalu kirim dari tab kedua yang belum dimuat ulang. Tab kedua harus ditolak.
 
 ### 9.5 Respons API adalah kontrak
 
@@ -653,7 +687,10 @@ Semua input dari luar divalidasi dengan skema Zod sebelum dipakai: `FormData` di
 
 - **Letak skema:** `features/<fitur>/validasi/<nama>.ts`, berpasangan dengan `actions/<nama>.ts` (atau `queries/<nama>.ts` untuk parameter URL) yang namanya sama dan dipegang pemilik yang sama. File ini tidak memakai `"use server"` maupun `import "server-only"`, jadi form klien boleh memakai skema yang sama untuk cek awal. Cek di server tetap wajib.
 - **Urutan di Server Action:** cek sesi (bagian 7.2 no. 1), lalu `safeParse`, baru query. Pakai `safeParse`, bukan `parse`, supaya input yang salah menjadi `HasilAksi` gagal, bukan exception yang membuka halaman error.
-- **Yang tidak pernah masuk skema form:** `idUser`, peran, jumlah yang dibayar, dan status tujuan. Nilai-nilai itu selalu dari sesi atau database (bagian 7.2 no. 3 dan 9.7).
+- **Yang tidak pernah masuk skema form:** `idUser`, peran, jumlah yang dibayar, dan status tujuan. Nilai-nilai itu selalu dari sesi atau database (bagian 7.2 no. 3 dan 9.7). Dua pengecualian:
+  - Status tujuan boleh dari form jika admin memang memilih di antara beberapa status, misalnya mengubah status permintaan produk. Pakai `z.enum(...)`, lalu cek di server bahwa transisi dari status asal ke status tujuan diizinkan.
+  - Nilai lama untuk syarat `UPDATE` (status asal, `diperbaruiPada`) boleh dikirim dari halaman, karena hanya dipakai sebagai syarat, bukan izin (bagian 6.2).
+- **Skema berpasangan dengan action pemakainya.** Skema yang dipakai `actions/permintaan.ts` ditaruh di `validasi/permintaan.ts`, walaupun halaman lain juga memakainya.
 - **Pola isian:**
   - ID: `z.coerce.number(pesan).int(pesan).positive(pesan)`. Isian `"3abc"`, kosong, desimal, dan isian yang tidak dikirim semuanya ditolak, sama ketatnya dengan bagian 9.3.
   - Teks: `z.string().trim().min(1, { error: "… wajib diisi." }).max(…)`.
@@ -738,6 +775,10 @@ export async function kirimPenawaran(formData: FormData): Promise<HasilAksi> {
 - [ ] Setiap Server Action memanggil `requireLogin()` (pengguna) atau `requireAdmin()` (admin) di awal, dan setiap route `/api/admin/*` memanggil `requireAdmin()`.
 - [ ] Setiap syarat penolakan sudah ditelusuri dengan pengguna yang sah (sesi aktif, ID valid) dan pengguna yang sah lolos. Bug syarat terbalik (`!` atau De Morgan) tidak selalu ketahuan lewat pengujian biasa.
 - [ ] Tidak ada `idUser` yang dibaca dari form atau URL.
+- [ ] Tidak ada `as` baru selain `as const` (bagian 9.1).
+- [ ] Form yang mengubah data: isian terisi nilai tersimpan, teks yang diketik kembali saat gagal, aksi dipanggil lewat `<form action>`, dan kiriman dari tab yang sudah lama terbuka ditolak (bagian 6.2 dan 9.4).
+- [ ] Skenario QA baru memakai blok nomor kode tugas ini (`docs/qa/README.md`).
+- [ ] Halaman baru bisa dibuka dari menu atau tautan yang disebut di issue. Jika menu atau tautannya dipegang anggota lain, catatan antar-tugas untuknya sudah dibuat (bagian 4.7).
 - [ ] Input dari form, URL, atau body divalidasi dengan skema Zod di `features/<fitur>/validasi/`, setelah cek sesi (bagian 9.8).
 - [ ] Setiap fungsi dan komponen baru yang di-export punya komentar singkat, dan alur lebih dari dua langkah punya komentar langkah bernomor (bagian 9.9).
 - [ ] Dokumen yang terkena perubahan sudah diperbarui di PR ini sesuai tabel bagian 4.6, atau alasannya ditulis di deskripsi PR.
@@ -801,8 +842,8 @@ Agent yang bekerja di repo ini wajib:
 4. **Meletakkan setiap file sesuai peta folder di bagian 4.1** dan mengikuti aturan di bagian 4.2: `page.tsx` tipis, query di `features/<fitur>/queries/`, Server Action di `features/<fitur>/actions/`, skema validasi di `features/<fitur>/validasi/`, `"use client"` hanya untuk komponen kecil yang interaktif. Tidak membuat folder tingkat atas baru, atau folder seperti `utils/`, `helpers/`, dan `services/` di luar peta, tanpa persetujuan pengguna.
 5. **Menjaga setiap file kode maksimal 300 baris** (bagian 4.2 no. 9). Jika perubahan akan membuat file melewati batas, pecah dulu sesuai struktur. Tidak menambah panjang file lama yang sudah melebihi batas. Setelah mengubah file, menjalankan `pnpm lint` dan memastikan tidak ada error `max-lines`.
 6. **Tidak membuat kode "asal jalan".** Jangan menghilangkan error dengan cara yang menyembunyikan masalah:
-   - menambah `any`, `as`, `// @ts-ignore`, atau mematikan aturan lint;
-   - menaikkan batas `max-lines`, menambah file ke daftar pengecualiannya, atau menambah `eslint-disable` untuk aturan itu;
+   - menambah `any`, `as` (selain `as const`), `// @ts-ignore`, atau mematikan aturan lint;
+   - menaikkan batas `max-lines`, menambah file ke daftar pengecualian `max-lines` atau `consistent-type-assertions`, atau menambah `eslint-disable` untuk kedua aturan itu;
    - menambah data contoh atau nilai cadangan palsu (`|| 1`, `DEFAULT_...`) saat data tidak ditemukan;
    - menelan error dengan `catch {}` kosong;
    - menghapus pengecekan sesi, peran, atau validasi;
@@ -827,7 +868,7 @@ Agent yang bekerja di repo ini wajib:
     - Jika tugas butuh komponen, fungsi, query, atau tipe dari tugas lain yang belum ada di `development`, tidak membuatnya sendiri, tidak membuat versi sementara, dan tidak mengimpor file yang belum ada. Sebagai gantinya, menulis penanda di kode dan entri README, lalu menuliskan teks komentar untuk issue tujuan di laporan akhir supaya dikirim pengguna.
     - Tidak mengirim komentar, membuat issue, atau mengubah issue di GitHub sendiri.
     - Setelah mengerjakan catatan atau tugas yang disebut di README, memperbarui README di perubahan yang sama sesuai langkah "Saat catatan dikerjakan" di bagian 4.7: menghapus penanda dan entri catatan, mengubah baris peta file yang masih berbunyi "menyusul" atau "belum ada" menjadi yang sudah ada, dan mengubah atau menghapus petunjuk pemasangan yang sudah selesai. Lalu mencari ulang kode tugasnya di README dan kode untuk memastikan tidak ada yang masih terbaca sebagai tugas yang belum dikerjakan.
-17. Setelah selesai, melaporkan:
+18. Setelah selesai, melaporkan:
     - daftar file yang diubah, dibuat, dipindah, atau dihapus, beserta alasan masing-masing;
     - jumlah baris setiap file kode yang diubah atau dibuat;
     - cara menguji perubahannya, termasuk keadaan gagal;
