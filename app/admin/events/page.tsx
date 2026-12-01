@@ -1,13 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { inArray } from "drizzle-orm";
-import { getDb } from "@/lib/db";
-import { events } from "@/lib/db/schema";
 import { getDaftarEventAdmin } from "@/features/event/queries/admin";
-import { eventSudahLewat, eventYangStatusnyaBerubah } from "@/features/event/aturan";
+import { eventSudahLewat } from "@/features/event/aturan";
 import { skemaTabEvent } from "@/features/event/validasi/admin";
 import { KartuEvent } from "./_components/kartu-event";
+import { NotifikasiEvent } from "./_components/notifikasi-event";
 
 // Halaman daftar event admin /admin/events (kode tugas 3.3).
 // Data runtime ada di komponen anak di bawah <Suspense>, dengan fallback
@@ -20,16 +18,27 @@ import { KartuEvent } from "./_components/kartu-event";
 export default async function AdminEventPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; status?: string; message?: string }>;
 }) {
+  const resolved = await searchParams;
+  const status = resolved.status;
+  const message = resolved.message;
+
   return (
     <Suspense fallback={<KerangkaDaftarEvent />}>
       <DaftarEvent searchParams={searchParams} />
+      {status === "success" && message && (
+        <NotifikasiEvent
+          open
+          jenis="sukses"
+          pesan={message}
+        />
+      )}
     </Suspense>
   );
 }
 
-/** Isi halaman: membaca tab, menyegarkan status event, lalu menyusun kartu. */
+/** Isi halaman: membaca tab, lalu menyusun kartu tanpa mengubah data. */
 async function DaftarEvent({
   searchParams,
 }: {
@@ -44,39 +53,25 @@ async function DaftarEvent({
   const tab = tabParsed.tab;
 
   // 3. Ambil daftar event; query sudah memastikan pemanggil adalah admin.
-  let daftarEvent = await getDaftarEventAdmin();
-  const sekarang = new Date();
+  const daftarEvent = await getDaftarEventAdmin();
 
-  // 4. Segarkan status event yang sudah lewat (aktif ke lalu, draft yang
-  //    waktunya tiba ke aktif). Satu kali saja per permintaan.
-  const { keLalu, keAktif } = eventYangStatusnyaBerubah(daftarEvent, sekarang);
-  if (keLalu.length > 0) {
-    await getDb()
-      .update(events)
-      .set({ statusEvent: "lalu" })
-      .where(inArray(events.idEvent, keLalu));
-  }
-  if (keAktif.length > 0) {
-    await getDb()
-      .update(events)
-      .set({ statusEvent: "aktif" })
-      .where(inArray(events.idEvent, keAktif));
-  }
-  if (keLalu.length > 0 || keAktif.length > 0) {
-    daftarEvent = await getDaftarEventAdmin();
-  }
+  // 4. Tandai setiap event apakah sudah lewat tanggal pelaksanaannya menurut WIB,
+  //    lalu saring sesuai tab yang dipilih.
+  // Tab "lalu" (ARSIP) menampilkan event yang diarsipkan admin (status "lalu") atau
+  // event yang tanggal pelaksanaannya sudah lewat menurut WIB (issue #193, kode tugas 3.3).
+  const dataEvents = daftarEvent
+    .map((event) => ({ event, sudahLewat: eventSudahLewat(event) }))
+    .filter(({ event, sudahLewat }) => {
+      if (tab === "draft") return event.statusEvent === "draft";
+      if (tab === "lalu") {
+        return event.statusEvent === "lalu" || sudahLewat;
+      }
+      return event.statusEvent === "aktif" && !sudahLewat;
+    });
 
-  // 5. Saring event sesuai tab yang dipilih.
-  const dataEvents = daftarEvent.filter((event) => {
-    if (tab === "draft") return event.statusEvent === "draft";
-    if (tab === "lalu") {
-      return (
-        event.statusEvent === "lalu" ||
-        (event.statusEvent === "aktif" && eventSudahLewat(event, sekarang))
-      );
-    }
-    return event.statusEvent === "aktif" && !eventSudahLewat(event, sekarang);
-  });
+  // Label tampilan tab; nilai URL tetap "lalu", hanya teks yang berubah menjadi "ARSIP".
+  const labelTab = (namaTab: string) =>
+    namaTab === "lalu" ? "ARSIP" : namaTab.toUpperCase();
 
   return (
     <div className="mx-auto max-w-7xl p-6 font-(family-name:--font-plus-jakarta-sans)">
@@ -94,7 +89,7 @@ async function DaftarEvent({
                 : "text-gray-500 hover:text-gray-700"
             }`}
           >
-            {namaTab.toUpperCase()}
+            {labelTab(namaTab)}
           </Link>
         ))}
       </div>
@@ -104,7 +99,7 @@ async function DaftarEvent({
         {/* Tombol Buat Event Baru (Disembunyikan di tab "lalu") */}
         {tab !== "lalu" && (
           <Link
-            href={`/admin/events/tambah?t=${crypto.randomUUID()}`}
+            href={`/admin/events/tambah`}
             className="group flex min-h-87.5 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-(--hx-accent)/50 bg-white transition-colors hover:border-(--hx-accent) hover:bg-[var(--hx-accent)]/5"
           >
             <span className="mb-4 text-5xl font-light text-(--hx-accent) transition-transform group-hover:scale-110">
@@ -121,15 +116,15 @@ async function DaftarEvent({
           <div className="col-span-1 flex min-h-87.5 items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 md:col-span-1 lg:col-span-3">
             <p className="text-center font-medium text-gray-500">
               Saat ini belum ada event pada Event{" "}
-              {tab.charAt(0).toUpperCase() + tab.slice(1)},
+              {labelTab(tab)},
               silakan buat event baru!
             </p>
           </div>
         )}
 
         {/* Render Kartu Event */}
-        {dataEvents.map((event) => (
-          <KartuEvent key={event.idEvent} event={event} fromTab={tab} />
+        {dataEvents.map(({ event, sudahLewat }) => (
+          <KartuEvent key={event.idEvent} event={event} fromTab={tab} sudahLewat={sudahLewat} />
         ))}
       </div>
     </div>
