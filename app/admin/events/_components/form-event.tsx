@@ -17,6 +17,7 @@ import type { IsianEvent } from "@/features/event/validasi/admin";
 import { InputEvent } from "./event-forms/input-field";
 import { PilihPeran } from "./event-forms/pilih-peran";
 import { StatusSelect } from "./event-forms/status-select";
+import { Textarea } from "@/components/ui/textarea";
 
 // Form admin event (kode tugas 3.3). Terpecah ke beberapa subkomponen agar
 // tidak melebihi batas 300 baris (CONTRIBUTING 4.2 no. 9).
@@ -57,25 +58,6 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
   });
   const [deletedFileId, setDeletedFileId] = useState<string | null>(null);
   const uploadRef = useRef<ImageKitEventUploadHandle>(null);
-
-  // Hitung apakah event di masa lalu supaya status otomatis menjadi "lalu".
-  const tanggal = nilaiTeks("tanggalPelaksanaan", event?.tanggalPelaksanaan ?? "");
-  const waktuSelesai = nilaiTeks("waktuSelesai", event?.waktuSelesai ?? "");
-  let isPastEvent = false;
-  if (tanggal) {
-    const eventDate = new Date(tanggal);
-    if (waktuSelesai) {
-      const [hours, minutes] = waktuSelesai.split(":");
-      eventDate.setHours(parseInt(hours, 10), parseInt(minutes, 10), 0);
-    } else {
-      eventDate.setHours(23, 59, 59, 999);
-    }
-    isPastEvent = eventDate < new Date();
-  }
-
-  const statusBawaan = isPastEvent
-    ? "lalu"
-    : (event?.statusEvent === "lalu" ? "draft" : event?.statusEvent ?? "draft");
 
   const handlePosterChange = (p: PosterItem | null, d: string | null) => {
     setPoster(p);
@@ -174,7 +156,7 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
             tipe="time"
             required={false}
             error={gagal?.galat?.waktuSelesai?.[0]}
-            defaultValue={waktuSelesai}
+            defaultValue={nilaiTeks("waktuSelesai", event?.waktuSelesai ?? "")}
           />
         </div>
 
@@ -198,10 +180,21 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
         </div>
       </div>
 
+      <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          Deskripsi Event (opsional, maksimal 2000 karakter)
+        </label>
+        <Textarea
+          name="deskripsi"
+          defaultValue={nilaiTeks("deskripsi", event?.deskripsi ?? "")}
+          maxLength={2000}
+          placeholder="Tulis deskripsi event di sini..."
+        />
+      </div>
+
       <div className="flex items-center justify-end gap-4 border-t border-gray-200 pt-6">
         <StatusSelect
-          defaultValue={nilaiTeks("statusEvent", statusBawaan)}
-          isPastEvent={isPastEvent}
+          defaultValue={nilaiTeks("statusEvent", event?.statusEvent ?? "draft")}
           error={gagal?.galat?.statusEvent?.[0]}
         />
         <Button type="submit" disabled={sedangMenyimpan}>

@@ -1,116 +1,58 @@
 import "server-only";
+import { tanggalHariIniJakarta } from "@/lib/format-tanggal";
 
 /**
- * Titik waktu event berakhir pada hari|longgar yang sama.
- * Kalau waktu selesai tidak diisi, event dianggap berakhir sampai akhir hari.
+ * Mendapatkan jam dan menit sekarang dalam format HH:MM di zona waktu Asia/Jakarta.
  */
-function waktuSelesaiEvent(
-  tanggalPelaksanaan: string,
-  waktuSelesai: string | null,
-): Date {
-  const eventDate = new Date(tanggalPelaksanaan + "T00:00:00Z"); // Ensure UTC interpretation for date string
-  if (waktuSelesai) {
-    const [hours, minutes] = waktuSelesai.split(":");
-    // Set time to specified time on that date
-    eventDate.setUTCHours(parseInt(hours, 10), parseInt(minutes, 10), 0, 0);
-  } else {
-    // End of day (23:59:59.999) in the date's timezone (Jakarta)
-    // Since we use UTC for parsing, we set it to midnight of next day and subtract 1ms.
-    eventDate.setUTCDate(eventDate.getUTCDate() + 1);
-    eventDate.setUTCHours(0, 0, 0, 0);
-    eventDate.setUTCDate(eventDate.getUTCDate() - 1);
-    eventDate.setUTCHours(23, 59, 59, 999);
-  }
-  return eventDate;
+export function jamSekarangJakarta(): string {
+  const formatter = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const parts = formatter.formatToParts(new Date());
+  const hour = parts.find((p) => p.type === "hour")?.value.padStart(2, "0") ?? "00";
+  const minute = parts.find((p) => p.type === "minute")?.value.padStart(2, "0") ?? "00";
+  return `${hour}:${minute}`;
 }
 
 /**
- * Status akhir event setelah memperhitungkan waktu sekarang (Jakarta).
- * Event yang waktunya sudah lewat menjadi "lalu", apa pun pilihan admin.
- */
-export function statusAkhirEvent(
-  statusInput: string,
-  tanggalPelaksanaan: string,
-  waktuSelesai: string | null,
-): "draft" | "aktif" | "lalu" {
-  const nowJakarta = new Date(new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }));
-  const eventEnd = waktuSelesaiEvent(tanggalPelaksanaan, waktuSelesai);
-
-  // Check if event end time (in WIB context) is before now in WIB context.
-  // Direct Date comparison across timezones is tricky; comparing the resultant Date objects
-  // after ensuring they represent the same time point in WIB is safer.
-  if (eventEnd < nowJakarta) {
-    return "lalu";
-  }
-
-  if (statusInput === "draft" || statusInput === "aktif" || statusInput === "lalu") {
-    return statusInput;
-  }
-  return "draft";
-}
-
-/**
- * Event yang statusnya harus direstruktur karena waktu sudah lewat:
- * yang aktif jadi "lalu", dan yang draft yang waktunya sudahLewat juga jadi "lalu".
- * Event draft yang waktunya sudah tiba tapi belum selesai jadi "aktif".
- */
-export function eventYangStatusnyaBerubah(
-  daftarEvent: {
-    idEvent: number;
-    statusEvent: string; // Changed to string to match EventTampilan from DB
-    tanggalPelaksanaan: string;
-    waktuMulai: string | null;
-    waktuSelesai: string | null;
-  }[],
-  sekarang: Date,
-): { keLalu: number[]; keAktif: number[] } {
-  const keLalu: number[] = [];
-  const keAktif: number[] = [];
-
-  for (const event of daftarEvent) {
-    const eventEnd = waktuSelesaiEvent(event.tanggalPelaksanaan, event.waktuSelesai);
-
-    const eventStart = new Date(event.tanggalPelaksanaan + "T00:00:00Z");
-    if (event.waktuMulai) {
-      const [hours, minutes] = event.waktuMulai.split(":");
-      eventStart.setUTCHours(parseInt(hours, 10), parseInt(minutes, 10), 0, 0);
-    } else {
-      eventStart.setUTCHours(0, 0, 0, 0);
-    }
-
-    // Compare using Jakarta time representation for consistency
-    const nowJakarta = new Date(sekarang.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }));
-
-    // Aktif yang sudah lewat menjadi "lalu".
-    if (event.statusEvent === "aktif" && eventEnd < nowJakarta) {
-      keLalu.push(event.idEvent);
-      continue;
-    }
-    // Draft yang waktunya sudah lewat jauh juga menjadi "lalu".
-    if (event.statusEvent === "draft" && eventEnd < nowJakarta) {
-      keLalu.push(event.idEvent);
-      continue;
-    }
-    // Draft yang sudah waktunya tayang dan belum selesai menjadi "aktif".
-    if (event.statusEvent === "draft" && eventStart <= nowJakarta) {
-      keAktif.push(event.idEvent);
-    }
-  }
-
-  return { keLalu, keAktif };
-}
-
-/**
- * Apakah event sudah lewat waktu, dipakai untuk menyaring tab "lalu" di admin.
- * Event aktif yang waktunya lewat tetap tampil di tab "lalu".
+ * Memeriksa apakah suatu event sudah lewat berdasarkan tanggal pelaksanaan dan waktu selesai menurut WIB.
+ * Menggunakan perbandingan teks YYYY-MM-DD dan HH:MM murni tanpa new Date(string) atau parseInt (CONTRIBUTING 9.2).
+ * Jika waktuSelesai null, event dianggap selesai di akhir hari (23:59).
  */
 export function eventSudahLewat(event: {
-  idEvent: number;
-  statusEvent: string; // Changed to string to match EventTampilan from DB
   tanggalPelaksanaan: string;
-  waktuMulai: string | null;
   waktuSelesai: string | null;
-}, sekarang: Date): boolean {
-  const nowJakarta = new Date(sekarang.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }));
-  return waktuSelesaiEvent(event.tanggalPelaksanaan, event.waktuSelesai) < nowJakarta;
+}): boolean {
+  const tglHariIni = tanggalHariIniJakarta();
+
+  // Jika tanggal pelaksanaan di masa lalu (teks YYYY-MM-DD lebih kecil)
+  if (event.tanggalPelaksanaan < tglHariIni) {
+    return true;
+  }
+
+  // Jika tanggal pelaksanaan di masa depan
+  if (event.tanggalPelaksanaan > tglHariIni) {
+    return false;
+  }
+
+  // Jika tanggal pelaksanaan adalah hari ini
+  const jamSekarang = jamSekarangJakarta();
+  const jamSelesai = event.waktuSelesai ?? "23:59";
+
+  return jamSekarang > jamSelesai;
+}
+
+/**
+ * Status akhir event saat disimpan oleh admin.
+ * Tidak lagi memaksa menjadi "lalu" (CONTRIBUTING 3.3).
+ * Mengembalikan statusInput jika valid ("draft" atau "aktif"), default "draft".
+ */
+export function statusAkhirEvent(statusInput: string): "draft" | "aktif" {
+  if (statusInput === "aktif") {
+    return "aktif";
+  }
+  return "draft";
 }
