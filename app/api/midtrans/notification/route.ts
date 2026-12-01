@@ -12,7 +12,7 @@ import {
 import { tanggalHariIniJakarta } from "@/lib/format-tanggal";
 import { getMidtransSnap } from "@/lib/midtrans";
 import { selesaikanPembayaranEvent } from "@/lib/pembayaran-event";
-import { prosesNotifikasiToko } from "@/lib/pembayaran-toko";
+import { prosesNotifikasiToko } from "@/lib/pembayaran-toko/notifikasi";
 
 /**
  * Notifikasi pembayaran dari Midtrans untuk pembayaran event, toko, dan langganan.
@@ -138,8 +138,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true });
     }
 
-    // 5. Pembayaran toko (3.8), diproses di lib/pembayaran-toko.ts. "tidak_ada" berarti
-    //    order_id bukan milik pembayaran_toko, jadi dicari di pembayaran langganan.
+    // 5. Pembayaran toko (3.8), diproses di lib/pembayaran-toko/notifikasi.ts. "tidak_ada"
+    //    berarti order_id bukan milik pembayaran_toko, jadi dicari di pembayaran langganan.
     const hasilToko = await prosesNotifikasiToko(notification);
     if (hasilToko === "nominal_tidak_cocok") {
       return NextResponse.json(
