@@ -26,7 +26,7 @@ File dipisah per proses supaya setiap pemilik kode tugas memegang file sendiri (
 | `queries/kendala.ts`           | `getHalamanKendala()`: kotak masuk dan 20 tanggapan terakhir. `bacaLaporanPengganti()` dan `bacaBentrokTanggal()` untuk aksi. Hanya admin | 2.6 |
 | `actions/tanggapi-kendala.ts`  | `tanggapiLaporan()` (kendala, lewati tanpa pengganti), `putuskanPengganti()` (setujui, tanggal lain, tolak) | 2.6 |
 | `validasi/tanggapi-kendala.ts` | `skemaTanggapiLaporan`, `skemaPutusanPengganti`, `tanggalPenggantiMin()`, `syaratTanggalPengganti()` | 2.6 |
-| `queries/jadwal-pelanggan.ts`  | `getPelangganPolaAktif()`: pelanggan aktif dengan pengajuan siap_bayar dan polanya. Hanya admin | 2.7 |
+| `queries/jadwal-pelanggan.ts`  | `getPelangganPolaAktif()`: pelanggan aktif dengan pengajuan siap_bayar, polanya, dan versi `diperbarui_pada`. `bacaPetaHariLibur()` untuk aksi ubah pola. Hanya admin | 2.7 |
 | `actions/ubah-pola.ts`         | `ubahPolaJadwal()`: catat perubahan, perbarui pola, batalkan dan buat ulang kunjungan | 2.7        |
 | `validasi/ubah-pola.ts`        | `skemaUbahPola`, `IsianUbahPola`, `NilaiIsianUbahPola`, `GalatIsianUbahPola`            | 2.7        |
 | `app/admin/hari-libur/`        | Halaman admin hari libur: tambah, daftar mendatang, ubah, hapus                        | 2.2        |
@@ -225,14 +225,14 @@ Halaman bekerja seperti kotak masuk:
 - Untuk 2.7: kunjungan dengan `pengganti_dari` adalah kesepakatan satu kali dari admin, bukan hasil pola. Saat membuat ulang kunjungan dari pola baru, baris itu jangan diubah atau dibatalkan, dan baris `dilewati` jangan dikembalikan ke `dijadwalkan`.
 ## Ubah pola jadwal (2.7)
  
-`/admin/jadwal-pelanggan` menampilkan pelanggan dengan langganan aktif (`kondisiLanggananAktif()`) yang punya pengajuan `siap_bayar`, beserta pola jadwal tetapnya. Pola tetap ditentukan WW, jadi **hanya admin** yang bisa mengubahnya dan pelanggan tidak bisa mengajukannya.
+`/admin/jadwal-pelanggan` (menu **Ubah Jadwal**) menampilkan pelanggan dengan langganan aktif (`kondisiLanggananAktif()`) yang punya pengajuan `siap_bayar`, beserta pola jadwal tetapnya. Pola tetap ditentukan WW, jadi **hanya admin** yang bisa mengubahnya dan pelanggan tidak bisa mengajukannya.
  
 `ubahPolaJadwal()` di `actions/ubah-pola.ts` dipanggil lewat `useActionState` dari form ubah pola:
  
-1. `requireAdmin()`, lalu validasi `skemaUbahPola`: minimal satu hari Senin–Jumat, jam diisi berpasangan dan selesai setelah mulai, tanggal berlaku tidak sebelum hari ini (WIB), alasan wajib.
+1. `requireAdmin()`, lalu validasi `skemaUbahPola`: minimal satu hari Senin–Jumat, jam diisi berpasangan dan selesai setelah mulai, tanggal berlaku tidak sebelum hari ini (WIB), alasan wajib, dan `diperbaruiPada` berformat ISO mikrodetik UTC.
 2. Pelanggan harus masih berlangganan aktif dengan pengajuan `siap_bayar`. MOU wajib punya rentang jam, dan pola yang sama dengan pola sekarang ditolak supaya tracker tidak menampilkan notifikasi palsu.
-3. Tanggal kunjungan baru dihitung dengan `tanggalKunjungan()` dari 2.2, mulai `berlaku_mulai` sampai `tanggal_akhir_langganan`, memakai hari libur yang sudah ada.
-4. **Satu perintah SQL** (CONTRIBUTING 6.2): `UPDATE pengajuan_langganan` (pola dan `diperbarui_pada`), `INSERT perubahan_jadwal` dengan `pengajuan_id` itu, `UPDATE kunjungan_pengambilan` menjadi `batal` untuk baris `dijadwalkan` sejak tanggal berlaku yang tidak ada di pola baru, lalu `INSERT … ON CONFLICT (id_user, tanggal) DO UPDATE` untuk kunjungan pola baru. Semuanya dalam satu `WITH`, jadi tidak ada keadaan setengah jadi.
+3. Tanggal kunjungan baru dihitung dengan `tanggalKunjungan()` dari 2.2, mulai `berlaku_mulai` sampai `tanggal_akhir_langganan`, memakai hari libur yang sudah ada (`bacaPetaHariLibur()` di `queries/jadwal-pelanggan.ts`).
+4. **Satu perintah SQL** (CONTRIBUTING 6.2): `UPDATE pengajuan_langganan` (pola dan `diperbarui_pada`), `INSERT perubahan_jadwal` dengan `pengajuan_id` itu, `UPDATE kunjungan_pengambilan` menjadi `batal` untuk baris `dijadwalkan` sejak tanggal berlaku yang tidak ada di pola baru, lalu `INSERT … ON CONFLICT (id_user, tanggal) DO UPDATE` untuk kunjungan pola baru. Semuanya dalam satu `WITH`, jadi tidak ada keadaan setengah jadi. `WHERE` CTE `ubah` juga mensyaratkan `diperbarui_pada = <versi dari form>`, sehingga kiriman dari tab yang datanya sudah berubah tidak mengembalikan baris: tidak ada pola yang tertimpa dan tidak ada baris `perubahan_jadwal` kedua, lalu muncul "Data pelanggan sudah berubah. Muat ulang halaman lalu coba lagi." (skenario KJG-27 langkah 8).
 5. Kunjungan berstatus `diambil`, `ditimbang`, `tertunda`, dan `dilewati` tidak diubah. Kunjungan pengganti (`pengganti_dari` terisi) juga tidak dibatalkan atau ditimpa, karena tanggalnya berasal dari persetujuan lewati 2.6.
 6. Halaman `/admin/jadwal-pelanggan`, `/admin/kunjungan`, `/admin/buat-kunjungan`, dan `/tracker` disegarkan.
 Pemberitahuan pola di tracker (2.4) membaca `perubahan_jadwal` per `pengajuan_id` pengajuan `siap_bayar`; `alasan` ditampilkan apa adanya. Sesuai issue 2.7, `pengajuan_langganan.hari_pengambilan` langsung diganti walaupun `berlaku_mulai` masih beberapa hari lagi. Akibatnya pemberitahuan hari libur 2.4 yang memakai pola dari kolom itu bisa menghitung libur di antara hari ini dan `berlaku_mulai` dengan pola baru. Kasus ini jarang dan sudah dijelaskan di bagian "Tracker pelanggan (2.4)".
