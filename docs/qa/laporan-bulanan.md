@@ -139,7 +139,7 @@ Data uji diisi lewat SQL Editor Neon di branch pribadi (`CONTRIBUTING.md` bagian
 - **Langkah:**
   1. Login sebagai admin, buka `/admin`.
   2. Klik **Laporan Bulanan** di sidebar (kategori Navigation, di bawah **Pencatatan Kunjungan**). Pilih bulan, lalu klik **Tampilkan**.
-  3. Klik setiap menu sidebar satu per satu: Dashboard, Data Pengguna, Langganan, Buat Kunjungan, Hari Libur, Pencatatan Kunjungan, Laporan Bulanan, Data Event, Peserta Event, Produk, Laporan.
+  3. Klik setiap menu sidebar satu per satu: Dashboard, Data Pengguna, Langganan, Buat Kunjungan, Hari Libur, Ubah Jadwal, Pencatatan Kunjungan, Laporan Bulanan, Data Event, Peserta Event, Produk, Laporan.
   4. Buka halaman di bawah salah satu menu, misalnya `/admin/langganan/<id pengajuan>`.
 - **Hasil yang diharapkan:** di langkah 2 menu **Laporan Bulanan** aktif, juga setelah URL berisi `?bulan=` dan `?instansi=`. Di langkah 3 setiap menu membuka halamannya dan hanya menu itu yang aktif; **Laporan** (`/admin/reports`) dan **Laporan Bulanan** tidak pernah aktif bersamaan. Berpindah lewat sidebar tidak memuat ulang seluruh halaman: sidebar tetap di tempat dan layar memuat admin tidak muncul lagi. Di langkah 4 menu **Langganan** aktif.
 - **Keadaan gagal yang dicek:** menu tidak aktif karena ada query string, dua menu aktif bersamaan, menu tidak bisa diklik setelah impor diganti ke `next/link` dan `next/navigation`.

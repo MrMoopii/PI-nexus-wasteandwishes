@@ -167,8 +167,9 @@ async function bacaPermintaan(idUser: number): Promise<LaporanTracker[]> {
 
 /**
  * Pemberitahuan tracker selain kunjungan tertunda: libur di hari pola, perubahan pola
- * dari admin, dan status laporan pelanggan. Pelanggan tanpa kesepakatan siap_bayar
- * (idPengajuan null, pola kosong) tidak mendapat pemberitahuan libur dan perubahan pola.
+ * dari admin, dan status laporan pelanggan. Pelanggan tanpa penunjuk kesepakatan
+ * (data_langganan.pengajuan_id kosong, jadi idPengajuan null dan pola kosong) tidak
+ * mendapat pemberitahuan libur dan perubahan pola.
  */
 export async function bacaPemberitahuan(isi: {
   idUser: number;

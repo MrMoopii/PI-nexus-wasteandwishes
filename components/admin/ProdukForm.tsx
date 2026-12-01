@@ -10,6 +10,11 @@ import ImageKitUpload, {
   type FotoItem,
   type ImageKitUploadHandle,
 } from "./ImageKitUpload";
+import {
+  ProdukIsian,
+  type IsianProduk,
+  type GalatIsianProduk,
+} from "./produk-isian";
 
 type Produk = {
   id: number;
@@ -21,6 +26,7 @@ type Produk = {
   deskripsi: string;
   stok: number;
   berat: string;
+  caraBeli?: string;
   fotoList?: FotoItem[];
 };
 
@@ -30,21 +36,17 @@ type ProdukFormProps = {
   produk: Produk | null;
 };
 
-type FieldErrors = {
-  nama?: string;
-  harga?: string;
-  stok?: string;
-  global?: string;
-};
+type FieldErrors = GalatIsianProduk & { global?: string };
 
 export function ProdukForm({ isOpen, onClose, produk }: ProdukFormProps) {
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<IsianProduk>({
     nama: produk?.nama ?? "",
     harga: produk ? String(produk.harga) : "",
     jenis: produk?.jenis ?? "Pupuk",
     deskripsi: produk?.deskripsi ?? "",
     stok: produk ? String(produk.stok) : "",
     berat: produk?.berat ?? "",
+    caraBeli: produk?.caraBeli ?? "keranjang",
   });
 
   const [photos, setPhotos] = useState<FotoItem[]>(() => {
@@ -173,6 +175,7 @@ export function ProdukForm({ isOpen, onClose, produk }: ProdukFormProps) {
       formDataToSend.append("jumlahStok", formData.stok || "0");
       formDataToSend.append("deskripsi", formData.deskripsi);
       formDataToSend.append("berat", formData.berat);
+      formDataToSend.append("caraBeli", formData.caraBeli);
 
       // Gabungkan foto yang sudah tersimpan + yang baru diupload
       formDataToSend.append(
@@ -239,151 +242,14 @@ export function ProdukForm({ isOpen, onClose, produk }: ProdukFormProps) {
             />
           </div>
 
-          {/* Nama Produk */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
-              Nama Produk *
-            </label>
-            {fieldErrors.nama && (
-              <p className="text-xs text-red-600 mb-1">{fieldErrors.nama}</p>
-            )}
-            <input
-              type="text"
-              value={formData.nama}
-              onChange={(e) => {
-                setFormData({ ...formData, nama: e.target.value });
-                clearFieldError("nama");
-              }}
-              placeholder="Contoh: Maggot Segar"
-              disabled={isSubmitting}
-              className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 ${
-                fieldErrors.nama
-                  ? "border-red-400 ring-1 ring-red-200"
-                  : "border-slate-300"
-              }`}
-            />
-          </div>
-
-          {/* Harga */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
-              Harga (Rp) *
-            </label>
-            {fieldErrors.harga && (
-              <p className="text-xs text-red-600 mb-1">
-                {fieldErrors.harga}
-              </p>
-            )}
-            <input
-              type="number"
-              value={formData.harga}
-              onChange={(e) => {
-                setFormData({
-                  ...formData,
-                  harga: e.target.value,
-                });
-                clearFieldError("harga");
-              }}
-              placeholder="20000"
-              min="0"
-              step="1"
-              disabled={isSubmitting}
-              className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 ${
-                fieldErrors.harga
-                  ? "border-red-400 ring-1 ring-red-200"
-                  : "border-slate-300"
-              }`}
-            />
-          </div>
-
-          {/* Jenis */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
-              Jenis *
-            </label>
-            <select
-              value={formData.jenis}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  jenis: e.target.value,
-                })
-              }
-              disabled={isSubmitting}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
-            >
-              <option value="Pupuk">Pupuk</option>
-              <option value="Olahan Maggot">Olahan Maggot</option>
-              <option value="Pakan Ternak">Pakan Ternak</option>
-            </select>
-          </div>
-
-          {/* Stok & Berat */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Stok *
-              </label>
-              {fieldErrors.stok && (
-                <p className="text-xs text-red-600 mb-1">
-                  {fieldErrors.stok}
-                </p>
-              )}
-              <input
-                type="number"
-                value={formData.stok}
-                onChange={(e) => {
-                  setFormData({
-                    ...formData,
-                    stok: e.target.value,
-                  });
-                  clearFieldError("stok");
-                }}
-                placeholder="50"
-                min="0"
-                step="1"
-                disabled={isSubmitting}
-                className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 ${
-                  fieldErrors.stok
-                    ? "border-red-400 ring-1 ring-red-200"
-                    : "border-slate-300"
-                }`}
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Berat
-              </label>
-              <input
-                type="text"
-                value={formData.berat}
-                onChange={(e) =>
-                  setFormData({ ...formData, berat: e.target.value })
-                }
-                placeholder="1 Kg"
-                disabled={isSubmitting}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
-              />
-            </div>
-          </div>
-
-          {/* Deskripsi */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
-              Deskripsi
-            </label>
-            <textarea
-              value={formData.deskripsi}
-              onChange={(e) =>
-                setFormData({ ...formData, deskripsi: e.target.value })
-              }
-              placeholder="Deskripsi produk..."
-              rows={4}
-              disabled={isSubmitting}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none disabled:opacity-50"
-            />
-          </div>
+          {/* Isian produk dan cara beli, dipisah supaya file induk tetap pendek. */}
+          <ProdukIsian
+            formData={formData}
+            onChange={setFormData}
+            galat={fieldErrors}
+            onClearGalat={clearFieldError}
+            disabled={isSubmitting}
+          />
 
           {/* Actions */}
           <div className="flex gap-3 pt-4 border-t border-slate-200">

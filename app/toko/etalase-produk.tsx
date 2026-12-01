@@ -141,9 +141,16 @@ export default function EtalaseProduk({
                       )}
                     </div>
                     <div className="px-1 pb-1">
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-(--hx-accent)">
-                        {item.jenisProduk}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-(--hx-accent)">
+                          {item.jenisProduk}
+                        </span>
+                        {item.caraBeli === "permintaan" && (
+                          <span className="rounded-full border border-(--hx-pastel) bg-white/60 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-(--hx-ink-2)">
+                            Permintaan
+                          </span>
+                        )}
+                      </div>
                       <h2 className="mt-1 text-sm font-medium group-hover:text-(--hx-accent)">
                         {item.namaProduk}
                       </h2>

@@ -14,6 +14,11 @@ const adminNavigation = [
   },
   { name: "Hari Libur", href: "/admin/hari-libur", category: "NAVIGATION" },
   {
+    name: "Ubah Jadwal",
+    href: "/admin/jadwal-pelanggan",
+    category: "NAVIGATION",
+  },
+  {
     name: "Pencatatan Kunjungan",
     href: "/admin/kunjungan",
     category: "NAVIGATION",

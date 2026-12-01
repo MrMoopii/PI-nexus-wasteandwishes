@@ -211,7 +211,7 @@ docs/                         dokumen teknis: kontrak API, skenario uji, design 
 | Tipe untuk tampilan                                     | `features/<fitur>/types.ts`. Tipe tabel diambil dari skema (bagian 9.2) |
 | Hook klien yang dipakai lebih dari satu fitur           | `hooks/use-<nama>.ts`                                                   |
 | Koneksi, autentikasi, layanan luar, format umum         | `lib/`                                                                  |
-| Skema dan migrasi database                              | `lib/db/schema.ts` dan `drizzle/` (bagian 6)                            |
+| Skema dan migrasi database                              | `lib/db/schema.ts`, `lib/db/schema-<area>.ts`, `drizzle/` (bagian 6)    |
 | Fungsi bantu yang sudah ada                             | Cek tabel di bagian 9.1 sebelum menulis yang baru                       |
 | Kontrak route API, skenario uji, design token           | `docs/` (bagian 4.5)                                                    |
 
@@ -237,7 +237,8 @@ Folder fitur lama di `components/` tetap dipakai sampai dipindahkan (bagian 4.4)
 9. **Setiap file kode maksimal 300 baris** (`.ts`, `.tsx`, `.js`, `.mjs`), dihitung semua baris termasuk baris kosong dan komentar. Aturan ini dijaga `max-lines` di `eslint.config.mjs`, sehingga `pnpm lint` memberi error untuk file yang melewatinya.
    - Jika file mendekati batas, pecah **sebelum** menambah kode: JSX ke komponen anak, logika ke `aturan.ts`, `queries/`, atau `actions/`, dan tipe ke `types.ts`.
    - Jangan menaikkan batas, menambah `eslint-disable` untuk aturan ini, atau memindahkan isi ke satu file panjang lain.
-   - Pengecualian sementara (hanya peringatan): `lib/db/schema.ts` dan file lama yang sudah melebihi batas sebelum aturan ini dibuat. Daftarnya ada di `eslint.config.mjs`. File-file ini **tidak boleh bertambah panjang**. Jika tugasmu harus mengubahnya, pindahkan dulu bagian yang kamu sentuh ke file baru sesuai struktur, atau minta file itu dipecah di PR tersendiri. Setelah sebuah file dipecah, hapus namanya dari daftar pengecualian.
+   - Pengecualian sementara (hanya peringatan): file lama yang sudah melebihi batas sebelum aturan ini dibuat. Daftarnya ada di `eslint.config.mjs`. File-file ini **tidak boleh bertambah panjang**. Jika tugasmu harus mengubahnya, pindahkan dulu bagian yang kamu sentuh ke file baru sesuai struktur, atau minta file itu dipecah di PR tersendiri. Setelah sebuah file dipecah, hapus namanya dari daftar pengecualian.
+   - Skema database tidak termasuk pengecualian. Tabel ditulis per area di `lib/db/schema-<area>.ts` (bagian 6.2), jadi `lib/db/schema.ts` tidak perlu bertambah panjang.
    - File markdown (`*.md`), isi folder `drizzle/`, dan file yang dibuat alat lain tidak termasuk.
 
 ### 4.3 Pembagian kerja dan file milik anggota lain
@@ -418,6 +419,8 @@ Database pengembangan adalah satu project Neon bersama.
 | `drizzle.config.ts` | Pengaturan drizzle-kit (membaca `.env.local`, memakai `DIRECT_URL`) |
 | `drizzle/`          | File migrasi hasil `generate`. Di-commit, jangan diedit manual      |
 
+Definisi tabel dipecah per area di `lib/db/schema-<area>.ts` (`langganan`, `kunjungan`, `event`, `toko`) dan diekspor ulang dari `lib/db/schema.ts`, jadi impor tetap dari `@/lib/db/schema`. Tabel baru ditulis di file area-nya, bukan di `lib/db/schema.ts` (bagian 4.2 no. 9).
+
 Aturan memakai `getDb()`:
 
 - **Panggil `getDb()` di dalam fungsi**, bukan di tingkat atas file. `const db = getDb();` di luar fungsi dijalankan saat file di-import, termasuk saat `pnpm build` mengumpulkan data halaman. Build pernah gagal karena ini.
@@ -431,10 +434,10 @@ Aturan memakai `getDb()`:
 ### 6.3 Alur mengubah struktur tabel
 
 1. `git pull`, lalu terapkan migrasi baru dari rekan: `pnpm db:migrate`.
-2. Ubah `lib/db/schema.ts`.
+2. Ubah definisi tabel di `lib/db/schema.ts` atau `lib/db/schema-<area>.ts` yang sesuai (bagian 6.2).
 3. `pnpm db:generate` untuk membuat file migrasi, lalu baca isi file SQL-nya.
 4. `pnpm db:migrate` untuk menerapkannya ke branch Neon pribadi.
-5. Commit `lib/db/schema.ts` dan folder `drizzle/` dalam PR yang sama.
+5. Commit file skema yang diubah dan folder `drizzle/` dalam PR yang sama.
 6. Di deskripsi PR, sebutkan tabel dan kolom yang berubah, lalu ingatkan semua anggota menjalankan `pnpm db:migrate`. Database yang dipakai Preview Vercel juga harus dimigrasi. Jika tidak, query akan gagal karena kolomnya tidak ada.
 7. Jika menambah kolom yang dipakai di form admin atau halaman lain, kabari pemilik halaman itu.
 
@@ -559,6 +562,7 @@ Proyek ini menyalakan `cacheComponents`. Saat build, Next.js mencoba membuat ver
   | Cek admin                          | `requireAdmin()` di `lib/require-admin.ts`                                                |
   | Aturan sesi idle                   | `hitungIdle()` di `lib/session.ts`                                                        |
   | Midtrans Snap                      | `getMidtransSnap()` di `lib/midtrans.ts`                                                  |
+  | Pembayaran pesanan toko            | `lib/pembayaran-toko/`: `snap.ts`, `pesanan.ts`, `pembatalan.ts` (stok), `notifikasi.ts`  |
   | URL dan penghapusan file ImageKit  | `lib/imagekit.ts`                                                                         |
   | Gambar event dari URL              | `components/GambarEvent.tsx`                                                              |
   | Gambar produk                      | `GambarProduk` di `components/GambarProduk.tsx`                                           |
@@ -636,6 +640,7 @@ Kode baru mengambil data di Server Component (bagian 4.2). Halaman lama yang mas
 ### 9.7 Logika langganan
 
 - **Arti kolom:** `status_langganan` adalah izin (`tidak_aktif`, `aktif`, `dihentikan`). `tanggal_akhir_langganan` adalah masa berlaku. Keadaan (aktif, berakhir, dan seterusnya) selalu **dihitung** dengan `keadaanLangganan()`, tidak disimpan, dan tidak butuh program berkala untuk mengubah status. API mengirim `keadaan` ke tampilan, bukan status mentah.
+- **Kesepakatan yang berlaku:** `data_langganan.pengajuan_id` menunjuk pengajuan yang terakhir dibayar pelanggan (kode tugas 2.8). Pola hari, jam, jumlah ember, instansi, dan harga pelanggan aktif dibaca lewat penunjuk ini, bukan dengan mencari pengajuan `siap_bayar` per `id_user`, dan tidak disalin ke `data_langganan`. `pembayaran_langganan.pengajuan_id` adalah pengajuan yang dibayar, diisi `mulaiPembayaranLangganan()` saat checkout. Penunjuk di `data_langganan` hanya diubah webhook Midtrans saat pembayaran berhasil: checkout yang belum dibayar tidak mengubahnya, dan pembayaran tanpa `pengajuan_id` tidak mengosongkannya. Baris dari sebelum 2.8 dibiarkan kosong, jadi pelanggan aktif tanpa penunjuk diperlakukan sebagai pelanggan tanpa kesepakatan. Contoh query ada di `features/langganan/README.md`.
 - **Durasi:** 1 pembayaran = 30 hari, dengan hari bayar sebagai hari pertama dan tanggal akhir masih aktif. Membayar pada atau sebelum tanggal akhir berarti perpanjangan (tanggal mulai tetap, tanggal akhir + 30). Selain itu dihitung sebagai langganan baru: tanggal akhir = (hari bayar − 1) + 30.
 - **Siapa yang boleh berlangganan:** hanya akun `user`. Admin dan pelanggan berstatus `dihentikan` ditolak di Server Action pembayaran. Route notifikasi Midtrans tidak boleh menimpa status `dihentikan` menjadi `aktif`.
 - **Harga dan jumlah bayar selalu diambil dari database di server** (harga final hasil review admin), tidak pernah dari form atau props klien.
