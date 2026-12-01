@@ -14,14 +14,14 @@ import { requireAdmin } from "@/lib/require-admin";
 import type { PetaHariLibur } from "../jadwal";
 import { isAturanHariLibur, type AturanHariLibur } from "../types";
 
-// Query halaman admin "Jadwal Pelanggan" (kode tugas 2.7): pelanggan aktif
-// beserta pola jadwal tetap dari pengajuan siap_bayar-nya. Pola hanya bisa
-// diubah admin, jadi seluruh berkas ini hanya untuk admin.
+// Query halaman admin "Jadwal Pelanggan" (kode tugas 2.7): pelanggan aktif beserta
+// pola jadwal tetap dari kesepakatan yang ditunjuk data_langganan.pengajuan_id (2.8).
+// Pola hanya bisa diubah admin, jadi seluruh berkas ini hanya untuk admin.
 
 /** Jenis pelanggan yang dikenal, sama dengan CHECK pengajuan_langganan (2.1). */
 export type JenisPelangganPola = "mou" | "reguler" | null;
 
-/** Satu pelanggan aktif dengan pengajuan siap_bayar, untuk daftar dan form ubah pola. */
+/** Satu pelanggan aktif dengan kesepakatan yang berlaku, untuk daftar dan form ubah pola. */
 export type PelangganPolaAktif = {
   idPengajuan: number;
   namaInstansi: string;
@@ -49,7 +49,7 @@ function keJenisPelanggan(nilai: string | null): JenisPelangganPola {
 
 /**
  * Pelanggan dengan langganan aktif (kondisiLanggananAktif(), CONTRIBUTING 9.7)
- * yang punya pengajuan siap_bayar, beserta pola jadwal tetapnya.
+ * yang punya penunjuk kesepakatan (data_langganan.pengajuan_id), beserta polanya.
  * Hanya admin; belum login dialihkan ke login, bukan admin ke beranda.
  * Gagal (dilempar) jika jenis pelanggan di database tidak dikenal.
  */
@@ -79,7 +79,7 @@ export async function getPelangganPolaAktif(): Promise<PelangganPolaAktif[]> {
       pengajuanLangganan,
       and(
         eq(pengajuanLangganan.idUser, dataLangganan.userId),
-        eq(pengajuanLangganan.status, "siap_bayar"),
+        eq(pengajuanLangganan.idPengajuan, dataLangganan.pengajuanId),
       ),
     )
     .where(kondisiLanggananAktif())

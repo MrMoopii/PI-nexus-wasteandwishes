@@ -8,6 +8,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { dataLangganan } from "./schema-langganan";
 
 // Data akun pengguna. Kata sandi disimpan sebagai hash, bukan teks biasa.
 export const users = pgTable(
@@ -35,36 +36,7 @@ export const users = pgTable(
   ],
 );
 
-export const dataLangganan = pgTable("data_langganan", {
-  idLangganan: integer("id_langganan").primaryKey().generatedAlwaysAsIdentity(),
-  userId: integer("id_user")
-    .notNull()
-    .unique()
-    .references(() => users.idUser),
-  statusLangganan: text("status_langganan").notNull(),
-  tanggalMulaiLangganan: date("tanggal_mulai_langganan"),
-  tanggalAkhirLangganan: date("tanggal_akhir_langganan"),
-});
-
-export const pembayaranLangganan = pgTable(
-  "pembayaran_langganan",
-  {
-    idPembayaranLangganan: integer("id_pembayaran_langganan")
-      .primaryKey()
-      .generatedAlwaysAsIdentity(),
-    langgananId: integer("langganan_id")
-      .notNull()
-      .references(() => dataLangganan.idLangganan),
-    orderId: text("order_id").notNull().unique(),
-    midtransTransactionId: text("midtrans_transaction_id"),
-    jumlah: numeric("jumlah", { precision: 12, scale: 2 }).notNull(),
-    statusPembayaran: text("status_pembayaran").notNull(),
-    tanggalDibuat: timestamp("tanggal_dibuat", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    tanggalDibayar: timestamp("tanggal_dibayar", { withTimezone: true }),
-  },
-);
+// data_langganan dan pembayaran_langganan ada di schema-langganan.ts (dipindah di 2.8).
 
 export const jadwal = pgTable("jadwal", {
   idJadwal: integer("id_jadwal").primaryKey().generatedAlwaysAsIdentity(),

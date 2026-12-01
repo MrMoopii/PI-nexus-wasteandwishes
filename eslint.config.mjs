@@ -20,8 +20,8 @@ const eslintConfig = defineConfig([
     },
   },
   // Pengecualian sementara: hanya peringatan, bukan error.
-  // Berisi skema database dan file yang sudah melebihi 300 baris sebelum
-  // aturan ini dibuat (23 Nov 2026). File di sini TIDAK boleh bertambah panjang.
+  // Berisi file yang sudah melebihi 300 baris sebelum aturan ini dibuat
+  // (23 Nov 2026). File di sini TIDAK boleh bertambah panjang.
   // Setelah sebuah file dipecah, hapus namanya dari daftar ini.
   // Jangan menambah file baru ke daftar ini.
   {
