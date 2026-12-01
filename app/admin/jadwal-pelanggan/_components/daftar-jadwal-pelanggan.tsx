@@ -107,6 +107,7 @@ export function DaftarJadwalPelanggan({
                     hariPengambilan: pelanggan.hariPengambilan.map(String),
                     jamMulai: pelanggan.jamMulai?.slice(0, 5),
                     jamSelesai: pelanggan.jamSelesai?.slice(0, 5),
+                    diperbaruiPada: pelanggan.diperbaruiPada,
                   }}
                 />
               </div>

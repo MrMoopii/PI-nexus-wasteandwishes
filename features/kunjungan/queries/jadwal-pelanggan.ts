@@ -1,11 +1,18 @@
 import "server-only";
 
 import { redirect } from "next/navigation";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { dataLangganan, pengajuanLangganan, users } from "@/lib/db/schema";
+import {
+  dataLangganan,
+  hariLibur,
+  pengajuanLangganan,
+  users,
+} from "@/lib/db/schema";
 import { kondisiLanggananAktif } from "@/lib/langganan";
 import { requireAdmin } from "@/lib/require-admin";
+import type { PetaHariLibur } from "../jadwal";
+import { isAturanHariLibur, type AturanHariLibur } from "../types";
 
 // Query halaman admin "Jadwal Pelanggan" (kode tugas 2.7): pelanggan aktif beserta
 // pola jadwal tetap dari kesepakatan yang ditunjuk data_langganan.pengajuan_id (2.8).
@@ -25,6 +32,12 @@ export type PelangganPolaAktif = {
   jamMulai: string | null;
   jamSelesai: string | null;
   tanggalAkhir: string | null;
+  /**
+   * Versi baris pengajuan saat halaman dibuka, dalam bentuk ISO mikrodetik UTC.
+   * Dikirim balik oleh form dan dicocokkan di ubahPolaJadwal(), supaya perubahan
+   * dari tab lain tidak tertimpa (skenario KJG-27 langkah 8).
+   */
+  diperbaruiPada: string;
 };
 
 /** Jenis pelanggan dari database ke tipe sempit; nilai asing berarti data rusak. */
@@ -56,6 +69,9 @@ export async function getPelangganPolaAktif(): Promise<PelangganPolaAktif[]> {
       jamMulai: pengajuanLangganan.jamMulai,
       jamSelesai: pengajuanLangganan.jamSelesai,
       tanggalAkhir: dataLangganan.tanggalAkhirLangganan,
+      // Teks ISO mikrodetik UTC, bukan Date: timestamptz menyimpan mikrodetik,
+      // sedangkan Date di JS hanya milidetik sehingga nilainya tidak akan cocok.
+      diperbaruiPada: sql<string>`to_char(${pengajuanLangganan.diperbaruiPada} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
     })
     .from(dataLangganan)
     .innerJoin(users, eq(users.idUser, dataLangganan.userId))
@@ -76,4 +92,27 @@ export async function getPelangganPolaAktif(): Promise<PelangganPolaAktif[]> {
     jenisPelanggan: keJenisPelanggan(baris.jenisPelanggan),
     hariPengambilan: baris.hariPengambilan ?? [],
   }));
+}
+
+/**
+ * Hari libur mulai tanggal `mulai`, untuk menghitung ulang kunjungan setelah pola
+ * diubah admin (2.7). Libur setelah akhir rentang ikut dibaca karena hasil geser
+ * boleh jatuh setelahnya. Dipakai ubahPolaJadwal() setelah requireAdmin(), jadi
+ * jangan dipanggil dari tempat lain tanpa cek admin.
+ * Gagal (dilempar) jika aturan hari libur di database tidak dikenal.
+ */
+export async function bacaPetaHariLibur(mulai: string): Promise<PetaHariLibur> {
+  const daftar = await getDb()
+    .select({ tanggal: hariLibur.tanggal, aturan: hariLibur.aturan })
+    .from(hariLibur)
+    .where(gte(hariLibur.tanggal, mulai));
+
+  const peta = new Map<string, AturanHariLibur>();
+  for (const { tanggal, aturan } of daftar) {
+    if (!isAturanHariLibur(aturan)) {
+      throw new Error(`Aturan hari libur tidak dikenal: ${aturan}`);
+    }
+    peta.set(tanggal, aturan);
+  }
+  return peta;
 }

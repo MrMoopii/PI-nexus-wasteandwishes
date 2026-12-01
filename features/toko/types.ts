@@ -128,3 +128,9 @@ export type PermintaanProdukTampilan = Omit<
   status: StatusPermintaan;
   jumlahKg: number;
 };
+
+/**
+ * Alasan produk tidak bisa dibeli lewat keranjang, hasil kendalaProdukKeranjang() di
+ * aturan.ts. Halaman checkout memakainya untuk menandai produk sebelum Bayar ditekan.
+ */
+export type KendalaProduk = "nonaktif" | "permintaan" | "stok_kurang";
