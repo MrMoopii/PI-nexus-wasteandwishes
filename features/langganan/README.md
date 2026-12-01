@@ -21,17 +21,17 @@ Kode tugas mengikuti rencana kerja tim. Satu file dipegang pemilik kode tugasnya
 | `actions/admin-status.ts`                                          | Aksi admin yang hanya mengubah status: `terimaTawaran()` (`harga_final` dari tawaran pelanggan terakhir, hanya jika tawaran yang tampil masih yang terakhir), `aktifkanPembayaran()`, `tolakPengajuan()` | 1.5        |
 | `validasi/admin.ts`                                                | Filter status dan ID halaman admin (1.4). `skemaPenawaran`, `skemaTerimaTawaran`, `skemaAktifkanPembayaran`, `skemaTolak`, `skemaPesanAdmin` untuk kedua file actions admin (1.5) | 1.4, 1.5   |
 | `queries/pembayaran.ts`                                            | `getPengajuanSiapBayar()`: pengajuan `siap_bayar` milik pelanggan yang login beserta harga finalnya, untuk tombol bayar | 1.6        |
-| `actions/pembayaran.ts`                                            | `mulaiPembayaranLangganan()`: mulai pembayaran Midtrans dari harga final. Menggantikan `app/langganan/actions.ts`, yang tidak dipakai lagi dan dihapus di PR tersendiri | 1.6        |
+| `actions/pembayaran.ts`                                            | `mulaiPembayaranLangganan()`: mulai pembayaran Midtrans dari harga final, dan mencatat `pengajuan_id` (pengajuan yang dibayar) di baris pembayaran `pending` (2.8). Menggantikan `app/langganan/actions.ts`, yang tidak dipakai lagi dan dihapus di PR tersendiri | 1.6, 2.8   |
 | `validasi/pembayaran.ts`                                           | Skema Zod ID pengajuan yang dibayar, body notifikasi Midtrans, dan data transaksi hasil verifikasi Midtrans | 1.6        |
 | `app/langganan/payment-button.tsx`                                 | Tombol bayar (klien), props `idPengajuan` dan `hargaFinal`                            | 1.6        |
-| `app/api/midtrans/notification/route.ts`                           | Webhook Midtrans. Kontraknya di `docs/api/midtrans.md`                                | 1.6        |
+| `app/api/midtrans/notification/route.ts`                           | Webhook Midtrans. Saat pembayaran berhasil, juga mengisi `data_langganan.pengajuan_id` (2.8). Kontraknya di `docs/api/midtrans.md` | 1.6, 2.8   |
 | `components/`                                                      | Hanya menerima props, tanpa query atau action, dan tidak bergantung pada peran. `badge-status-pengajuan.tsx`: `BadgeStatusPengajuan({ status })`, label dari `LABEL_STATUS_PENGAJUAN`. `kartu-penawaran.tsx`: `KartuPenawaran({ harga, hariPengambilan, jamMulai, jamSelesai, jumlahEmber, aksi? })`, `harga` dipilih pemanggil (harga usulan admin terakhir atau `harga_final`), `aksi` tempat tombol Setujui dan Tawar. `riwayat-negosiasi.tsx`: `RiwayatNegosiasi({ daftarPesan, namaPengirim })`, diurutkan dari yang terlama, `namaPengirim` diisi halaman pemakai | 1.2        |
 | `app/langganan/_components/negosiasi-pelanggan.tsx`                | `NegosiasiPelanggan` (klien): tanda "Perlu tindakan Anda" saat ditawarkan, tombol Setujui dan form Tawar di kartu penawaran, form pesan tanpa harga, dan riwayat; aksi dari `actions/negosiasi.ts` (1.3) | 1.3        |
 | `app/langganan/` dan `app/langganan/_components/`                  | Halaman pelanggan: `page.tsx` (mengambil riwayat negosiasi), `error.tsx`, `form-pengajuan`, `status-pengajuan` (memasang `NegosiasiPelanggan`), `rincian-pengajuan`, `tombol-batal`, `keadaan-langganan`, `kerangka-langganan`. Tombol bayar (`payment-button.tsx`, 1.6) dipasang di `status-pengajuan.tsx` dari data `getPengajuanSaya()` | 1.1, 1.3, 1.6 |
 | `app/admin/langganan/` dan `app/admin/langganan/[id]/_components/` | Halaman admin: daftar dan detail (1.4). Di detail, `panel-aksi` menampilkan harga terakhir kedua pihak dan aksi yang diizinkan status: `form-penawaran`, `tombol-status` (terima tawaran, aktifkan pembayaran), `form-pesan`, `form-tolak` (1.5) | 1.4, 1.5   |
 | `app/langganan/buat-jadwal-rutin/` dan `app/langganan/buat-jadwal-janjian/` | Halaman lama pembuatan jadwal pelanggan: `page.tsx` langsung mengalihkan ke `/langganan` lewat `redirect()`; Server Action di `actions.ts` (`simpanJadwalRutin()`, `ajukanJadwalJanjian()`) menolak setiap panggilan dan mengalihkan ke `/langganan` (pelanggan tidak lagi membuat jadwal sendiri, jadwal hanya ditentukan WW) | 1.7        |
 
-Tabel database (`lib/db/schema.ts` dan migrasinya) hanya diubah pemilik skema (kode tugas 0.2), sesuai `CONTRIBUTING.md` bagian 6.3.
+Tabel langganan (`pengajuan_langganan`, `pesan_negosiasi`, `data_langganan`, `pembayaran_langganan`) didefinisikan di `lib/db/schema-langganan.ts` dan diekspor ulang dari `lib/db/schema.ts`, jadi impor tetap dari `@/lib/db/schema`. Tabel dan migrasinya hanya diubah pemilik skema (kode tugas 0.2 dan 2.8), sesuai `CONTRIBUTING.md` bagian 6.3.
 
 ## Memasang tombol bayar
 
@@ -54,6 +54,42 @@ const siapBayar = await getPengajuanSiapBayar();
 ```
 
 Halaman yang sudah membaca pengajuan lewat `getPengajuanSaya()` boleh memakai datanya langsung: `bolehBayar(pengajuan.status) && pengajuan.hargaFinal !== null`.
+
+## Penunjuk kesepakatan (2.8)
+
+`data_langganan.pengajuan_id` menunjuk kesepakatan yang berlaku, yaitu pengajuan yang terakhir dibayar pelanggan. Isi kesepakatan (pola hari, jam, jumlah ember, instansi, harga) tetap di `pengajuan_langganan` dan tidak disalin ke `data_langganan` (`CONTRIBUTING.md` bagian 9.7).
+
+| Kolom                               | Diisi oleh                                                              | Dijaga database                                                                                       |
+| ----------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `pembayaran_langganan.pengajuan_id` | `mulaiPembayaranLangganan()` saat checkout: pengajuan yang dibayar      | `pembayaran_langganan_pengajuan_id_fkey`: pengajuan harus ada                                         |
+| `data_langganan.pengajuan_id`       | Webhook Midtrans saat pembayaran berhasil, di perintah `WITH` yang sama | `data_langganan_pengajuan_user_fkey`: gabungan (`pengajuan_id`, `id_user`), jadi milik pelanggan yang sama |
+
+- Checkout yang belum dibayar tidak mengubah penunjuk, dan perpanjangan dengan kesepakatan yang sama tidak mengubah nilainya.
+- Pembayaran tanpa `pengajuan_id` (checkout sebelum 2.8) tidak mengosongkan penunjuk yang sudah ada, karena webhook memakai `COALESCE`.
+- Langganan `dihentikan` tidak diubah webhook, termasuk penunjuknya.
+- Baris dari sebelum 2.8 dibiarkan kosong (keputusan 26 Nov 2026). Pelanggan aktif dengan penunjuk kosong diperlakukan sebagai pelanggan tanpa kesepakatan.
+- Pengajuan yang dirujuk penunjuk atau pembayaran tidak bisa dihapus. Skrip pembersih data uji menghapus baris `data_langganan` sebelum pengajuannya.
+
+Membaca kesepakatan pelanggan aktif, misalnya pola harinya:
+
+```ts
+const daftar = await getDb()
+  .select({
+    idUser: dataLangganan.userId,
+    hariPengambilan: pengajuanLangganan.hariPengambilan,
+  })
+  .from(dataLangganan)
+  .leftJoin(
+    pengajuanLangganan,
+    and(
+      eq(pengajuanLangganan.idUser, dataLangganan.userId),
+      eq(pengajuanLangganan.idPengajuan, dataLangganan.pengajuanId),
+    ),
+  )
+  .where(kondisiLanggananAktif());
+```
+
+Pola ini dipakai `buatKunjungan()` (2.2), tracker (2.4), dan halaman jadwal pelanggan (2.7) di `features/kunjungan/`. Kunjungan menyimpan `pengajuan_id`-nya sendiri saat dibuat, jadi laporan bulanan (2.5) dan kunjungan pengganti (2.6) membaca kesepakatan dari kunjungan itu.
 
 ## Yang dipakai dari luar fitur ini
 

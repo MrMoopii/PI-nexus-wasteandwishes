@@ -11,7 +11,7 @@ File dipisah per proses supaya setiap pemilik kode tugas memegang file sendiri (
 | `types.ts`                     | Daftar status, jenis, dan aturan (label dan `is…()`), tipe tampilan tabel dan tracker  | 2.1, 2.4, 2.6 |
 | `jadwal.ts`                    | Fungsi murni: tanggal kunjungan, aturan hari libur, batas minta lewati (lihat bawah)   | 2.2        |
 | `queries/hari-libur.ts`        | `getDaftarHariLibur()`: hari libur mulai hari ini, urut naik. Hanya admin              | 2.2        |
-| `actions/jadwal.ts`            | `buatKunjungan()`: kunjungan satu rentang dari pola pelanggan aktif dan hari libur     | 2.2        |
+| `actions/jadwal.ts`            | `buatKunjungan()`: kunjungan satu rentang dari pola pelanggan aktif dan hari libur. Pola dari kesepakatan di `data_langganan.pengajuan_id` (2.8) | 2.2, 2.8   |
 | `validasi/jadwal.ts`           | `skemaRentangKunjungan`, `tanggalWajib()`, `teksIsian()`, `NilaiIsian`, `GalatIsian`   | 2.2        |
 | `actions/hari-libur.ts`        | `tambahHariLibur()`, `ubahHariLibur()`, `hapusHariLibur()`                             | 2.2        |
 | `validasi/hari-libur.ts`       | `skemaHariLibur` (tanggal, keterangan, aturan) dan `skemaIdHariLibur`                  | 2.2        |
@@ -19,19 +19,20 @@ File dipisah per proses supaya setiap pemilik kode tugas memegang file sendiri (
 | `actions/pencatatan.ts`        | `catatEmber()`, `catatBerat()`, `ubahPencatatan()`                                     | 2.3        |
 | `actions/tertunda.ts`          | `tandaiTertunda()`, `ubahTertunda()`, `batalkanTertunda()`                             | 2.3        |
 | `validasi/pencatatan.ts`       | `skemaFilterTanggal`, `skemaCatatEmber`, `skemaCatatBerat`, `skemaUbahPencatatan`, `skemaTandaiTertunda`, `skemaUbahTertunda`, `skemaBatalkanTertunda` | 2.3 |
-| `queries/pelanggan.ts`         | Status hari ini, jadwal berikutnya, riwayat, total ember dan kg milik pelanggan. `akhirLanggananAktif()` untuk batas usulan tanggal pengganti (2.6) | 2.4, 2.6 |
+| `queries/pelanggan.ts`         | Status hari ini, jadwal berikutnya, riwayat, total ember dan kg milik pelanggan. `akhirLanggananAktif()` untuk batas usulan tanggal pengganti (2.6). Jadwal tetap dari kesepakatan di `data_langganan.pengajuan_id` (2.8) | 2.4, 2.6, 2.8 |
+| `queries/pemberitahuan.ts`     | `bacaPemberitahuan()`: libur di hari pola, perubahan pola dari admin, dan 10 laporan terakhir untuk tracker. Dipanggil `getTrackerSaya()` setelah cek sesi dan langganan aktif | 2.4        |
 | `actions/lapor-kendala.ts`     | Pelanggan melaporkan kendala dan meminta lewati. Batas usulan tanggal sampai akhir langganan ditambahkan 2.6 | 2.4, 2.6 |
 | `validasi/lapor-kendala.ts`    | Skema Zod isi laporan kendala                                                          | 2.4        |
 | `components/`                  | Komponen tracker (hanya menerima props)                                                | 2.4        |
 | `queries/kendala.ts`           | `getHalamanKendala()`: kotak masuk dan 20 tanggapan terakhir. `bacaLaporanPengganti()` dan `bacaBentrokTanggal()` untuk aksi. Hanya admin | 2.6 |
 | `actions/tanggapi-kendala.ts`  | `tanggapiLaporan()` (kendala, lewati tanpa pengganti), `putuskanPengganti()` (setujui, tanggal lain, tolak) | 2.6 |
 | `validasi/tanggapi-kendala.ts` | `skemaTanggapiLaporan`, `skemaPutusanPengganti`, `tanggalPenggantiMin()`, `syaratTanggalPengganti()` | 2.6 |
-| `queries/jadwal-pelanggan.ts`  | `getPelangganPolaAktif()`: pelanggan aktif dengan pengajuan siap_bayar dan polanya. Hanya admin | 2.7 |
-| `actions/ubah-pola.ts`         | `ubahPolaJadwal()`: catat perubahan, perbarui pola, batalkan dan buat ulang kunjungan | 2.7        |
+| `queries/jadwal-pelanggan.ts`  | `getPelangganPolaAktif()`: pelanggan aktif beserta kesepakatan di `data_langganan.pengajuan_id` (2.8) dan polanya. Hanya admin | 2.7, 2.8 |
+| `actions/ubah-pola.ts`         | `ubahPolaJadwal()`: catat perubahan, perbarui pola, batalkan dan buat ulang kunjungan. Hanya untuk pengajuan yang ditunjuk `data_langganan.pengajuan_id` (2.8) | 2.7, 2.8   |
 | `validasi/ubah-pola.ts`        | `skemaUbahPola`, `IsianUbahPola`, `NilaiIsianUbahPola`, `GalatIsianUbahPola`            | 2.7        |
 | `app/admin/hari-libur/`        | Halaman admin hari libur: tambah, daftar mendatang, ubah, hapus                        | 2.2        |
-| `app/admin/buat-kunjungan/`    | Halaman admin buat kunjungan: form rentang, ringkasan hasil, hari libur dihitung       | 2.2        |
-| `app/admin/jadwal-pelanggan/`  | Halaman admin ubah pola jadwal tetap pelanggan aktif                                   | 2.7        |
+| `app/admin/buat-kunjungan/`    | Halaman admin buat kunjungan: form rentang, ringkasan hasil, hari libur dihitung       | 2.2, 2.8   |
+| `app/admin/jadwal-pelanggan/`  | Halaman admin ubah pola jadwal tetap pelanggan aktif                                   | 2.7, 2.8   |
 | `app/admin/kunjungan/`         | Halaman admin pencatatan harian: daftar per tanggal, catat ember/foto, catat berat, tandai tertunda | 2.3 |
 | `app/tracker/`                 | Halaman tracker pelanggan                                                              | 2.4        |
 | `app/admin/kendala/`           | Halaman admin laporan kendala: kotak masuk tiga kelompok dengan form tanggapan, riwayat "Terakhir ditanggapi" | 2.6 |
@@ -62,7 +63,7 @@ Fungsi murni tanpa database dan sesi, jadi bisa dipakai di server maupun klien. 
 `buatKunjungan()` di `actions/jadwal.ts` dipanggil dari `/admin/buat-kunjungan`:
  
 1. Rentang divalidasi `skemaRentangKunjungan`: mulai tidak sebelum hari ini (WIB), selesai tidak sebelum mulai, paling panjang `PANJANG_RENTANG_MAKS` (31) hari.
-2. Pelanggan diambil dari `data_langganan` yang aktif (`kondisiLanggananAktif()`), digabung dengan pengajuan `siap_bayar` miliknya. Pelanggan aktif tanpa pengajuan `siap_bayar` atau tanpa pola hari dilewati, lalu jumlahnya dilaporkan di hasil (`tanpaPola`).
+2. Pelanggan diambil dari `data_langganan` yang aktif (`kondisiLanggananAktif()`), digabung dengan kesepakatan yang ditunjuk `data_langganan.pengajuan_id` (2.8). Pelanggan aktif tanpa penunjuk (pembayaran terakhirnya sebelum 2.8, atau alur lama) atau tanpa pola hari dilewati, lalu jumlahnya dilaporkan di hasil (`tanpaPola`).
 3. Tanggal dihitung dengan `tanggalKunjungan()`. Jam diambil dari pengajuan, jadi rentang jam MOU ikut berlaku di hari pengganti. Tanggal setelah `tanggal_akhir_langganan` tidak dibuat; setelah langganan diperpanjang, admin menjalankan aksi ini lagi.
 4. Baris disisipkan per 500 dengan `ON CONFLICT (id_user, tanggal) DO NOTHING`, jadi aksi aman dijalankan ulang.
 Keputusan 2.2: kunjungan yang sudah ada tidak diubah, apa pun statusnya, termasuk saat hari libur ditambah, diubah, atau dihapus setelah kunjungan dibuat. Karena itu kedua halaman admin meminta hari libur diisi sebelum membuat kunjungan, dan `/admin/buat-kunjungan` menampilkan hari libur yang akan dihitung.
@@ -86,11 +87,11 @@ Batas tampilan disepakati di 2.4:
 - **Jadwal mendatang:** 20 kunjungan berikutnya, semua status. "Jadwal berikutnya" adalah yang pertama berstatus `dijadwalkan`.
 - **Riwayat:** 20 kunjungan terakhir sebelum hari ini.
 - **Total:** dihitung dari seluruh riwayat. Ember dari status `diambil` dan `ditimbang`, kg dari status `ditimbang`.
-- **Jadwal tetap:** pola, jam, dan nama instansi dari pengajuan `siap_bayar`. Tidak tampil untuk pelanggan aktif tanpa pengajuan `siap_bayar` (alur lama).
+- **Jadwal tetap:** pola, jam, dan nama instansi dari kesepakatan yang ditunjuk `data_langganan.pengajuan_id` (2.8). Tidak tampil untuk pelanggan aktif tanpa penunjuk (pembayaran sebelum 2.8, atau alur lama).
 - **Pemberitahuan:**
   - kunjungan `tertunda` selain hari ini ("Ditunda: alasan. Diambil paling lambat tanggal.");
   - hari libur sampai 30 hari ke depan yang jatuh di hari pola, dengan tanggal dari `hariKerjaBerikutnya()` untuk aturan `geser`;
-  - baris `perubahan_jadwal` milik pengajuan `siap_bayar` yang `berlaku_mulai`-nya 30 hari terakhir atau sesudahnya.
+  - baris `perubahan_jadwal` milik kesepakatan itu yang `berlaku_mulai`-nya 30 hari terakhir atau sesudahnya.
 - **Permintaan saya:** 10 laporan terakhir dengan status, `tanggapan_admin`, dan tanggal pengganti yang disetujui. Tanggal itu adalah kunjungan dengan `pengganti_dari` berisi kunjungan yang dilewati.
 Kunjungan yang dibuat sebelum hari liburnya ditambahkan tetap tampil di jadwal (keputusan 2.2), dan pemberitahuan liburnya tetap muncul. Admin yang memutuskan kunjungan itu.
  
@@ -114,7 +115,7 @@ Tracker hanya membaca kolom yang sudah ada sejak 2.1, jadi data dari 2.6 dan 2.7
 - `tanggapan_admin` (2.6) dan `perubahan_jadwal.alasan` (2.7) tampil apa adanya ke pelanggan.
 - Laporan tetap "Menunggu tanggapan" sampai admin menanggapinya di `/admin/kendala` (status `ditanggapi`).
 - Kunjungan pengganti dari `putuskanPengganti()` (2.6) dibuat dengan `pengganti_dari`, jadi muncul di jadwal mendatang dan di kartu laporan lewati.
-- Pemberitahuan perubahan pola (2.7) dibaca per `pengajuan_id` pengajuan `siap_bayar` pelanggan.
+- Pemberitahuan perubahan pola (2.7) dibaca per `pengajuan_id` kesepakatan yang ditunjuk `data_langganan.pengajuan_id`.
 - Pemberitahuan libur memakai pola di `pengajuan_langganan.hari_pengambilan`. Jika 2.7 mengganti kolom itu sebelum `berlaku_mulai`, libur di antara hari ini dan `berlaku_mulai` dihitung dengan pola baru.
 
 ## Tabel
@@ -136,7 +137,9 @@ Syarat lain di `kunjungan_pengambilan`:
 - `foto_bukti` dan `foto_bukti_file_id` diisi atau dikosongkan bersama (`kunjungan_pengambilan_foto_berpasangan`).
 Cara memakainya:
  
-- `pengajuan_id` menunjuk kesepakatan yang berlaku, yaitu pengajuan `siap_bayar` milik pelanggan: pola hari, jam, jumlah ember, instansi, dan harga. Keadaan aktif tidak disimpan di kunjungan, tetapi dibaca dari `data_langganan` lewat `kondisiLanggananAktif()` dan digabung lewat `id_user` (satu baris `data_langganan` per pelanggan).
+- Kesepakatan yang berlaku untuk pelanggan aktif dibaca dari `data_langganan.pengajuan_id` (2.8, `lib/db/schema-langganan.ts`): pengajuan yang terakhir dibayar, berisi pola hari, jam, jumlah ember, instansi, dan harga. Penunjuk kosong berarti pelanggan aktif tanpa kesepakatan (pembayaran sebelum 2.8, atau alur lama). Aturan dan contoh query ada di `features/langganan/README.md` bagian "Penunjuk kesepakatan (2.8)".
+- `kunjungan_pengambilan.pengajuan_id` adalah kesepakatan yang dipakai saat kunjungan itu dibuat: disalin dari penunjuk oleh "Buat kunjungan" (2.2) dan ubah pola (2.7), atau dari kunjungan asal untuk kunjungan pengganti (2.6). Laporan bulanan (2.5) membaca instansi lewat kolom ini.
+- Keadaan aktif tidak disimpan di kunjungan, tetapi dibaca dari `data_langganan` lewat `kondisiLanggananAktif()` dan digabung lewat `id_user` (satu baris `data_langganan` per pelanggan).
 - Daftar status, jenis, dan aturan di `types.ts` harus sama dengan CHECK di skema. Mengubahnya berarti migrasi baru lewat pemilik skema.
 - Unique (`id_user`, `tanggal`) berlaku untuk semua status, jadi kunjungan tidak pernah disisipkan dua kali. "Buat kunjungan" (2.2) memakai `ON CONFLICT (id_user, tanggal) DO NOTHING` dan tidak mengubah baris yang sudah ada. Membuat ulang kunjungan dari pola baru (2.7), yang perlu memperbarui baris yang belum diambil, memakai `INSERT … ON CONFLICT (id_user, tanggal) DO UPDATE … WHERE kunjungan_pengambilan.status IN (…)`, bukan menyisipkan baris kedua.
 - Lewati dengan tanggal pengganti: kunjungan asal menjadi `dilewati`, dan usulan pelanggan disimpan di `laporan_kendala.tanggal_pengganti`. Tanggal yang disetujui admin, yang boleh berbeda dari usulan, menjadi kunjungan baru dengan `pengganti_dari` berisi id kunjungan asal. Kunjungan asal harus milik pelanggan yang sama (`kunjungan_pengambilan_pengganti_dari_fkey`).
@@ -225,24 +228,24 @@ Halaman bekerja seperti kotak masuk:
 - Untuk 2.7: kunjungan dengan `pengganti_dari` adalah kesepakatan satu kali dari admin, bukan hasil pola. Saat membuat ulang kunjungan dari pola baru, baris itu jangan diubah atau dibatalkan, dan baris `dilewati` jangan dikembalikan ke `dijadwalkan`.
 ## Ubah pola jadwal (2.7)
  
-`/admin/jadwal-pelanggan` menampilkan pelanggan dengan langganan aktif (`kondisiLanggananAktif()`) yang punya pengajuan `siap_bayar`, beserta pola jadwal tetapnya. Pola tetap ditentukan WW, jadi **hanya admin** yang bisa mengubahnya dan pelanggan tidak bisa mengajukannya.
+`/admin/jadwal-pelanggan` menampilkan pelanggan dengan langganan aktif (`kondisiLanggananAktif()`) yang punya penunjuk kesepakatan (`data_langganan.pengajuan_id`, 2.8), beserta pola jadwal tetapnya. Pola tetap ditentukan WW, jadi **hanya admin** yang bisa mengubahnya dan pelanggan tidak bisa mengajukannya.
  
 `ubahPolaJadwal()` di `actions/ubah-pola.ts` dipanggil lewat `useActionState` dari form ubah pola:
  
 1. `requireAdmin()`, lalu validasi `skemaUbahPola`: minimal satu hari Senin–Jumat, jam diisi berpasangan dan selesai setelah mulai, tanggal berlaku tidak sebelum hari ini (WIB), alasan wajib.
-2. Pelanggan harus masih berlangganan aktif dengan pengajuan `siap_bayar`. MOU wajib punya rentang jam, dan pola yang sama dengan pola sekarang ditolak supaya tracker tidak menampilkan notifikasi palsu.
+2. Pengajuan harus kesepakatan yang ditunjuk `data_langganan.pengajuan_id` pelanggan yang masih berlangganan aktif (2.8). `UPDATE` di langkah 4 tetap mensyaratkan status `siap_bayar`. MOU wajib punya rentang jam, dan pola yang sama dengan pola sekarang ditolak supaya tracker tidak menampilkan notifikasi palsu.
 3. Tanggal kunjungan baru dihitung dengan `tanggalKunjungan()` dari 2.2, mulai `berlaku_mulai` sampai `tanggal_akhir_langganan`, memakai hari libur yang sudah ada.
 4. **Satu perintah SQL** (CONTRIBUTING 6.2): `UPDATE pengajuan_langganan` (pola dan `diperbarui_pada`), `INSERT perubahan_jadwal` dengan `pengajuan_id` itu, `UPDATE kunjungan_pengambilan` menjadi `batal` untuk baris `dijadwalkan` sejak tanggal berlaku yang tidak ada di pola baru, lalu `INSERT … ON CONFLICT (id_user, tanggal) DO UPDATE` untuk kunjungan pola baru. Semuanya dalam satu `WITH`, jadi tidak ada keadaan setengah jadi.
 5. Kunjungan berstatus `diambil`, `ditimbang`, `tertunda`, dan `dilewati` tidak diubah. Kunjungan pengganti (`pengganti_dari` terisi) juga tidak dibatalkan atau ditimpa, karena tanggalnya berasal dari persetujuan lewati 2.6.
 6. Halaman `/admin/jadwal-pelanggan`, `/admin/kunjungan`, `/admin/buat-kunjungan`, dan `/tracker` disegarkan.
-Pemberitahuan pola di tracker (2.4) membaca `perubahan_jadwal` per `pengajuan_id` pengajuan `siap_bayar`; `alasan` ditampilkan apa adanya. Sesuai issue 2.7, `pengajuan_langganan.hari_pengambilan` langsung diganti walaupun `berlaku_mulai` masih beberapa hari lagi. Akibatnya pemberitahuan hari libur 2.4 yang memakai pola dari kolom itu bisa menghitung libur di antara hari ini dan `berlaku_mulai` dengan pola baru. Kasus ini jarang dan sudah dijelaskan di bagian "Tracker pelanggan (2.4)".
+Pemberitahuan pola di tracker (2.4) membaca `perubahan_jadwal` per `pengajuan_id` kesepakatan yang berlaku; `alasan` ditampilkan apa adanya. Sesuai issue 2.7, `pengajuan_langganan.hari_pengambilan` langsung diganti walaupun `berlaku_mulai` masih beberapa hari lagi. Akibatnya pemberitahuan hari libur 2.4 yang memakai pola dari kolom itu bisa menghitung libur di antara hari ini dan `berlaku_mulai` dengan pola baru. Kasus ini jarang dan sudah dijelaskan di bagian "Tracker pelanggan (2.4)".
  
 ## Yang dipakai dari luar fitur ini
  
 - `kondisiLanggananAktif()` dari `lib/langganan.ts`: tracker hanya untuk pelanggan yang langganannya aktif, "Buat kunjungan" hanya membuat kunjungan untuk pelanggan aktif, dan kunjungan pengganti (2.6) hanya dibuat untuk pelanggan aktif.
 - `requireLogin()` dari `lib/require-login.ts`: query dan aksi tracker pelanggan.
 - `tanggalHariIniJakarta()` dan fungsi format dari `lib/format-tanggal.ts`.
-- Data pola hari dan rentang jam pelanggan dibaca langsung dari tabelnya lewat `lib/db/schema.ts`, bukan dengan mengimpor dari `features/langganan/`.
+- Data pola hari dan rentang jam pelanggan dibaca langsung dari tabelnya lewat `lib/db/schema.ts`, bukan dengan mengimpor dari `features/langganan/`. Pengajuannya dipilih lewat `data_langganan.pengajuan_id` (2.8).
 ## Catatan antar-tugas
  
 Catatan untuk tugas lain yang belum di-merge. Format entri dan cara menulisnya ada di `CONTRIBUTING.md` bagian 4.7. Hapus entri di PR yang mengerjakannya.
