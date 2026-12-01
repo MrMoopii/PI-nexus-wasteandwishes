@@ -12,7 +12,7 @@ Kontrak route di `app/api/midtrans/`. Pemanggilnya hanya Midtrans, jadi perubaha
   - Data hasil verifikasi Midtrans divalidasi dengan `skemaNotifikasiMidtrans` di file yang sama: `order_id`, `transaction_status`, `gross_amount` (teks desimal, misalnya `"150000.00"`), `transaction_id` dan `fraud_status` (boleh kosong).
 - **Pemrosesan** (setelah verifikasi):
   1. `order_id` dicari di `pembayaran_event`. Jika ada, diproses sebagai pembayaran event (tabel di bawah), lalu selesai.
-  2. Jika tidak ada dan `order_id` berawalan `toko-`, dicari di `pembayaran_toko` oleh `prosesNotifikasiToko()` di `lib/pembayaran-toko.ts`. Jika ada, diproses sebagai pembayaran toko (tabel kedua di bawah), lalu selesai.
+  2. Jika tidak ada dan `order_id` berawalan `toko-`, dicari di `pembayaran_toko` oleh `prosesNotifikasiToko()` di `lib/pembayaran-toko/notifikasi.ts`. Jika ada, diproses sebagai pembayaran toko (tabel kedua di bawah), lalu selesai.
   3. Jika tidak ada, dicari di `pembayaran_langganan`.
   4. `gross_amount` harus sama dengan kolom `jumlah` pembayaran itu. Untuk langganan, `jumlah` diisi `mulaiPembayaranLangganan()` dari `pengajuan_langganan.harga_final`. Untuk toko, `jumlah` diisi `checkoutToko()` dari `transaksi.total_harga`.
 
