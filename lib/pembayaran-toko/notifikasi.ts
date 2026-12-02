@@ -110,27 +110,26 @@ export async function prosesNotifikasiToko(
     if (pembayaran.status === "pending") {
       await tandaiDibayar(pembayaran.idPembayaran, notifikasi);
     } else if (pembayaran.status !== "berhasil") {
-      // Misalnya kartu ditolak (deny) lalu pelanggan berhasil membayar dengan cara lain:
-      // pesanan sudah dibatalkan dan stoknya kembali. Admin perlu mengembalikan uangnya.
+      // Misalnya notifikasi berhasil yang terlambat datang setelah pesanan dibersihkan
+      // karena lewat batas bayar (batalkanPesananLewatBatas(), 3.14): pesanan sudah batal
+      // dan stoknya kembali. Admin perlu mengembalikan uangnya.
       console.error(
         `Pembayaran toko ${notifikasi.order_id} berhasil, tetapi pembayarannya sudah berstatus ${pembayaran.status}.`,
       );
     }
-  } else if (status === "expire" || status === "cancel" || status === "deny") {
-    // Keputusan 3.8: deny juga membatalkan pesanan dan mengembalikan stok.
+  } else if (status === "expire" || status === "cancel") {
+    // Hanya expire dan cancel yang membatalkan pesanan dan mengembalikan stok (3.14).
     await batalkanTransaksiToko({
       idTransaksi: pembayaran.idTransaksi,
       statusTransaksi: status === "expire" ? "kedaluwarsa" : "dibatalkan",
-      statusPembayaran:
-        status === "expire"
-          ? "kedaluwarsa"
-          : status === "cancel"
-            ? "dibatalkan"
-            : "ditolak",
+      statusPembayaran: status === "expire" ? "kedaluwarsa" : "dibatalkan",
       midtransTransactionId: notifikasi.transaction_id ?? null,
       kembalikanKeKeranjang: false,
     });
-  } else if (status === "pending") {
+  } else if (status === "pending" || status === "deny") {
+    // deny (misalnya kartu ditolak) hanya dicatat seperti pending (keputusan 3.14):
+    // pelanggan masih bisa membayar dengan cara lain di Snap dengan order_id yang sama.
+    // Jika tidak dibayar, pesanan dibatalkan batalkanPesananLewatBatas() setelah lewat batas.
     await getDb()
       .update(pembayaranToko)
       .set({ midtransTransactionId: notifikasi.transaction_id ?? null })
