@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db";
 import { permintaanProduk } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/require-admin";
 import { bolehTransisi } from "../aturan";
+import { LABEL_STATUS_PERMINTAAN } from "../types";
 import {
   skemaUbahStatus,
   type GalatIsianUbahStatus,
@@ -73,11 +74,14 @@ export async function ubahStatusPermintaan(
 
   // 3. Cek transisi diizinkan dari status asal (aturan.ts). Status asal
   //    berasal dari form; kalau dipalsukan, tidak ada baris yang berubah
-  //    karena UPDATE-nya bersyarat status.
+  //    karena UPDATE-nya bersyarat status. Pesan memakai label status,
+  //    bukan nilai database (3.17).
   if (!bolehTransisi(statusAsal, status)) {
+    const dari = LABEL_STATUS_PERMINTAAN[statusAsal];
+    const ke = LABEL_STATUS_PERMINTAAN[status];
     return {
       ok: false,
-      pesan: `Status tidak bisa berubah dari ${statusAsal} ke ${status}.`,
+      pesan: `Status tidak bisa berubah dari ${dari} ke ${ke}.`,
       nilai,
     };
   }
@@ -110,11 +114,12 @@ export async function ubahStatusPermintaan(
     };
   }
 
-  // 5. Segarkan halaman daftar dan detail supaya langsung terlihat.
+  // 5. Segarkan halaman daftar dan detail supaya langsung terlihat. Pesan
+  //    sukses juga memakai label status (3.17).
   revalidatePath("/admin/permintaan-produk");
   revalidatePath(`/admin/permintaan-produk/${idPermintaan}`);
   return {
     ok: true,
-    pesan: `Status permintaan ${idPermintaan} diubah ke ${status}.`,
+    pesan: `Status permintaan ${idPermintaan} diubah ke ${LABEL_STATUS_PERMINTAAN[status]}.`,
   };
 }

@@ -586,6 +586,7 @@ Proyek ini menyalakan `cacheComponents`. Saat build, Next.js mencoba membuat ver
   | Format tanggal, jam, rentang waktu | `formatTanggal`, `formatBulan`, `formatJam`, `formatWaktu` di `lib/format-tanggal.ts`     |
   | Format harga Rupiah                | `formatRupiah()` di `lib/format-angka.ts`                                                 |
   | Tanggal hari ini (zona Jakarta)    | `tanggalHariIniJakarta()` di `lib/format-tanggal.ts`                                      |
+  | Tanggal dan jam `timestamp` (WIB)  | `formatWaktuJakarta()` di `lib/format-tanggal.ts`, misalnya "2 Des 2026, 20.50 WIB"       |
   | Syarat "langganan aktif" di query  | `kondisiLanggananAktif()` di `lib/langganan.ts`, dipanggil dengan kurung (lihat di bawah) |
   | Label keadaan langganan            | `keadaanLangganan()` di `lib/langganan.ts`                                                |
   | Validasi profil dan kelengkapannya | `lib/validasi-profil.ts`                                                                  |

@@ -1,29 +1,6 @@
-import { Badge } from "@/components/ui/badge";
-import type { StatusPermintaan } from "@/features/toko/types";
-import { LABEL_PERMINTAAN } from "@/features/toko/aturan";
+import { BadgeStatusPermintaan } from "@/features/toko/components/badge-status-permintaan";
 import type { BarisPermintaanAdmin } from "@/features/toko/queries/permintaan";
-
-type VarianBadge = Parameters<typeof Badge>[0]["varian"];
-const VARIAN_STATUS: Record<StatusPermintaan, VarianBadge> = {
-  baru: "peringatan",
-  diproses: "netral",
-  selesai: "sukses",
-  dibatalkan: "bahaya",
-};
-
-/** Format timestamp kolom `created_at`/`dibuat_pada`, zona Jakarta (CONTRIBUTING 9.2). */
-function waktuJakarta(waktu: Date): string {
-  return (
-    waktu.toLocaleString("id-ID", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: "Asia/Jakarta",
-    }) + " WIB"
-  );
-}
+import { formatWaktuJakarta } from "@/lib/format-tanggal";
 
 type DetailPermintaanProps = {
   baris: BarisPermintaanAdmin;
@@ -49,9 +26,7 @@ export function DetailPermintaan({ baris }: DetailPermintaanProps) {
             {baris.namaPelanggan ?? baris.emailPelanggan} ({baris.emailPelanggan})
           </p>
         </div>
-        <Badge varian={VARIAN_STATUS[baris.status]}>
-          {LABEL_PERMINTAAN[baris.status]}
-        </Badge>
+        <BadgeStatusPermintaan status={baris.status} />
       </div>
 
       <div className="grid gap-4 rounded-xl border border-gray-200 bg-white p-5 sm:grid-cols-2">
@@ -59,8 +34,11 @@ export function DetailPermintaan({ baris }: DetailPermintaanProps) {
         <Baris label="Nama PIC" nilai={baris.namaPic} />
         <Baris label="Telepon PIC" nilai={baris.telpPic} />
         <Baris label="Alamat pengiriman" nilai={baris.alamatPengiriman} />
-        <Baris label="Dibuat" nilai={waktuJakarta(baris.dibuatPada)} />
-        <Baris label="Diperbarui" nilai={waktuJakarta(baris.diperbaruiPada)} />
+        <Baris label="Dibuat" nilai={formatWaktuJakarta(baris.dibuatPada)} />
+        <Baris
+          label="Diperbarui"
+          nilai={formatWaktuJakarta(baris.diperbaruiPada)}
+        />
       </div>
 
       <KotakCatatan label="Catatan pelanggan" teks={baris.catatan} />

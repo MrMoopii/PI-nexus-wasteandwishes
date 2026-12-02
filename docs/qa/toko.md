@@ -1,6 +1,6 @@
 # Skenario uji: toko
 
-Blok nomor per kode tugas (`docs/qa/README.md`): 3.1 → `TKO-01` sampai `TKO-09` (skema tabel toko dan toko mitra), 3.6 → `TKO-10` sampai `TKO-19` (termasuk perbaikannya 3.12), 3.8 → `TKO-20` sampai `TKO-29` (termasuk lanjutannya 3.14), 3.4 → `TKO-30` sampai `TKO-39`, 3.7 → `TKO-40` sampai `TKO-49`, dan 3.9 → `TKO-50` sampai `TKO-59`. Kode tugas lain mengambil blok kosong berikutnya dan menuliskannya di paragraf ini.
+Blok nomor per kode tugas (`docs/qa/README.md`): 3.1 → `TKO-01` sampai `TKO-09` (skema tabel toko dan toko mitra), 3.6 → `TKO-10` sampai `TKO-19` (termasuk perbaikannya 3.12), 3.8 → `TKO-20` sampai `TKO-29` (termasuk lanjutannya 3.14), 3.4 → `TKO-30` sampai `TKO-39`, 3.7 → `TKO-40` sampai `TKO-49` (termasuk perbaikannya 3.17), dan 3.9 → `TKO-50` sampai `TKO-59`. Kode tugas lain mengambil blok kosong berikutnya dan menuliskannya di paragraf ini.
 
 Data uji diisi lewat SQL Editor Neon di branch `development` (`CONTRIBUTING.md` bagian 6.5).
 
@@ -616,7 +616,7 @@ WHERE t.status = 'menunggu_bayar'
 
 ## TKO-41: Admin mengubah status permintaan sesuai alur
 
-- **Kode tugas:** 3.7
+- **Kode tugas:** 3.7, 3.17
 - **Peran:** admin
 - **Persiapan data:** satu permintaan berstatus `baru` yang dibuat lewat TKO-11.
 - **Langkah:**
@@ -626,35 +626,59 @@ WHERE t.status = 'menunggu_bayar'
   4. Muat ulang; pastikan tidak ada pilihan status tujuan dari `selesai`.
   5. Di SQL Editor, jalankan `UPDATE permintaan_produk SET status = 'diproses' WHERE id_permintaan = <id permintaan uji>;` untuk mengembalikan status ke `diproses`. Muat ulang detail, pilih `dibatalkan`, lalu simpan.
 - **Hasil yang diharapkan:**
-  - Langkah 2: badge status berubah menjadi `Diproses`, catatan admin muncul di bawah "Catatan admin".
-  - Langkah 3: status berubah ke `Selesai`, catatan admin diperbarui.
+  - Langkah 1: pesan sukses "Status permintaan <id> diubah ke Diproses." tampil di atas form, memakai label status, bukan nilai database `diproses`.
+  - Langkah 2: badge status berubah menjadi `Diproses`, catatan admin muncul di bawah "Catatan admin". Pesan sukses tidak tampil lagi setelah halaman dimuat ulang.
+  - Langkah 3: status berubah ke `Selesai`, catatan admin diperbarui. Form diganti teks "Permintaan berstatus Selesai tidak bisa diubah lagi.", dan pesan sukses "Status permintaan <id> diubah ke Selesai." tetap tampil di bawahnya.
   - Langkah 4: form menampilkan pesan "Permintaan berstatus Selesai tidak bisa diubah lagi." dan tidak ada tombol simpan.
-  - Langkah 5: status `dibatalkan` berhasil.
+  - Langkah 5: status `dibatalkan` berhasil. Teks "Permintaan berstatus Dibatalkan tidak bisa diubah lagi." dan pesan sukses "Status permintaan <id> diubah ke Dibatalkan." tampil.
 - **Keadaan gagal yang dicek:**
   - Dua tab bersamaan di status `baru`: tab A mengubah ke `diproses`, tab B (yang belum di-refresh, masih menampilkan `baru`) mencoba mengubah ke `dibatalkan` → ditolak dengan pesan "Status sudah berubah di tempat lain. Muat ulang halaman." karena `statusAsal` dari form tab B adalah `baru`, bukan `diproses`.
-  - Transisi yang tidak diizinkan ditolak di server, bukan hanya disembunyikan di form: di detail permintaan `diproses`, ubah `value` salah satu opsi status menjadi `baru` lewat DevTools lalu simpan. Pesan gagal tampil dan status tetap `diproses`.
+  - Transisi yang tidak diizinkan ditolak di server, bukan hanya disembunyikan di form: di detail permintaan `diproses`, ubah `value` salah satu opsi status menjadi `baru` lewat DevTools lalu simpan. Pesan gagal "Status tidak bisa berubah dari Diproses ke Baru." tampil dengan label status (bukan `diproses` dan `baru`), catatan yang diketik tetap ada, dan status tetap `diproses`.
   - Akun `user` memanggil `ubahStatusPermintaan()` langsung → ditolak `requireAdmin()`.
 - **Hasil uji terakhir:** belum diuji
 
 ## TKO-42: Pelanggan melihat riwayat permintaan dan membatalkan
 
-- **Kode tugas:** 3.7
+- **Kode tugas:** 3.7, 3.17
 - **Peran:** pelanggan dan pelanggan lain
-- **Persiapan data:** dua akun `user` (A dan B), masing-masing membuat satu permintaan `baru` lewat TKO-11.
+- **Persiapan data:** dua akun `user` (A dan B), masing-masing membuat satu permintaan `baru` lewat TKO-11. Isi catatan admin permintaan A lewat SQL Editor: `UPDATE permintaan_produk SET catatan_admin = 'Catatan uji 3.17' WHERE id_permintaan = <id permintaan A>;`. Dari aplikasi, permintaan `baru` tidak bisa punya catatan admin, karena form admin selalu mengubah status saat menyimpan catatan.
 - **Langkah:**
   1. Login sebagai A, buka `/toko/permintaan`.
-  2. Login sebagai B di tab lain, buka `/toko/permintaan`.
+  2. Di jendela private (sesi terpisah), login sebagai B, buka `/toko/permintaan`.
   3. Sebagai A, klik "Batalkan permintaan" pada permintaan miliknya.
-  4. Di SQL Editor, jalankan `SELECT status FROM permintaan_produk WHERE id_permintaan=<id permintaan B>;`.
+  4. Di SQL Editor, jalankan `SELECT id_permintaan, status, catatan_admin FROM permintaan_produk WHERE id_permintaan IN (<id permintaan A>, <id permintaan B>);`.
 - **Hasil yang diharapkan:**
-  - Langkah 1: hanya permintaan milik A yang tampil (termasuk status, catatan, dan tombol batalkan). Permintaan B tidak ada.
+  - Langkah 1: hanya permintaan milik A yang tampil, lengkap dengan badge Baru, keterangan "Menunggu ditinjau tim WW.", catatan, catatan tim "Catatan uji 3.17", dan tombol batalkan. Permintaan B tidak ada.
   - Langkah 2: hanya permintaan milik B yang tampil. Permintaan A tidak ada.
-  - Langkah 3: pesan sukses "Permintaan dibatalkan." muncul; setelah revalidate, tombol batalkan hilang dan status berubah menjadi `dibatalkan`.
-  - Langkah 4: status permintaan B tetap `baru` (tidak ikut batal).
+  - Langkah 3: tombol batalkan hilang, badge berubah menjadi Dibatalkan dengan keterangan "Permintaan dibatalkan.", dan catatan tim "Catatan uji 3.17" tetap tampil.
+  - Langkah 4: permintaan A berstatus `dibatalkan` dengan `catatan_admin` tetap `Catatan uji 3.17`, tidak ikut kosong. Permintaan B tetap `baru` (tidak ikut batal).
 - **Keadaan gagal yang dicek:**
   - Mencoba membatalkan permintaan yang statusnya sudah `diproses` (ubah lewat SQL) → ditolak dengan "Permintaan tidak bisa dibatalkan. Muat ulang halaman."
   - Memanggil `batalkanPermintaan()` dengan `idPermintaan` milik akun lain → ditolak (baris tidak cocok dengan `id_user` dari sesi).
   - Akun admin memanggil `batalkanPermintaan()` → hanya bisa membatalkan permintaannya sendiri (kolom `id_user` dari sesi), tidak bisa membatalkan permintaan pelanggan lain.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-43: Dari form permintaan ke riwayat, dengan keterangan setiap status
+
+- **Kode tugas:** 3.17
+- **Peran:** pelanggan dan admin
+- **Persiapan data:** satu akun `user` dengan profil lengkap, satu akun admin, dan satu produk `cara_beli = 'permintaan'` berstatus aktif.
+- **Langkah:**
+  1. Login sebagai `user`, buka detail produk permintaan, lalu baca teks di atas form.
+  2. Isi jumlah kg, kirim form, lalu klik **Lihat Permintaan Saya**.
+  3. Di jendela private, login sebagai admin, buka permintaan tadi dari `/admin/permintaan-produk`, lalu ubah statusnya ke `diproses`. Sebagai pelanggan, muat ulang `/toko/permintaan`.
+  4. Sebagai admin, ubah status permintaan itu ke `selesai`. Sebagai pelanggan, muat ulang `/toko/permintaan`.
+  5. Sebagai pelanggan, kirim permintaan kedua dari detail produk yang sama, klik **Lihat Permintaan Saya**, lalu klik **Batalkan permintaan** pada permintaan kedua.
+- **Hasil yang diharapkan:**
+  - Langkah 1: teks di atas form berbunyi "Produk ini tidak dibeli lewat keranjang. Isi detail permintaan di bawah. Harga, ongkos kirim, dan pembayaran diurus tim WW lewat telepon ke PIC."
+  - Langkah 2: `/toko/permintaan` terbuka. Permintaan baru ada di urutan teratas dengan badge Baru, keterangan "Menunggu ditinjau tim WW." di bawah baris nama produk dan badge, dan waktu dibuat berbentuk seperti "2 Des 2026, 20.50 WIB".
+  - Langkah 3: badge Diproses dengan keterangan "Permintaan diterima. Tim WW akan menghubungi PIC untuk harga, ongkos kirim, dan pembayaran." Tombol batalkan tidak tampil lagi.
+  - Langkah 4: badge Selesai dengan keterangan "Pesanan sudah dikirim."
+  - Langkah 5: permintaan kedua menjadi Dibatalkan dengan keterangan "Permintaan dibatalkan.", sedangkan permintaan pertama tetap Selesai.
+- **Keadaan gagal yang dicek:**
+  - Tanpa login, buka `/toko/permintaan` → dialihkan ke `/auth/login`. Sesi idle juga dialihkan ke halaman login.
+  - Pengunjung yang belum login di detail produk permintaan melihat tombol "Masuk untuk mengajukan permintaan", bukan form (`TKO-12`), jadi teks cara bayar baru terlihat setelah masuk.
+  - Akun `user` lain tidak melihat permintaan ini di `/toko/permintaan` (`TKO-42`).
 - **Hasil uji terakhir:** belum diuji
 
 ## TKO-50: Pelanggan melihat riwayat pesanan dengan harga saat dibeli
