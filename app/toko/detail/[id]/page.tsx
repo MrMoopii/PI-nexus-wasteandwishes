@@ -8,6 +8,7 @@ import { produk, users } from "@/lib/db/schema";
 import { auth } from "@/lib/auth";
 import type { NilaiIsianPermintaan } from "@/features/toko/validasi/permintaan";
 
+/** Halaman detail produk toko, terbuka untuk publik. Produk tidak aktif atau ID salah → 404. */
 export default function DetailProdukPage({
   params,
 }: {
@@ -46,11 +47,14 @@ async function ProdukDetail({ params }: { params: Promise<{ id: string }> }) {
     notFound();
   }
 
-  // Isian awal hanya jika sudah login. Pengunjung tetap melihat halaman.
+  // Isian awal hanya jika sudah login. Pengunjung tetap melihat halaman. Status login hanya
+  // mengatur tampilan (tombol masuk atau form, 3.12); ajukanPermintaan() tetap mengecek sesi.
   const session = await auth();
   const idUser = Number(session?.user?.idUser);
+  const sudahLogin =
+    Number.isInteger(idUser) && idUser > 0 && session?.user?.isIdle === false;
   let isianAwal: NilaiIsianPermintaan = {};
-  if (Number.isInteger(idUser) && idUser > 0 && !session?.user?.isIdle) {
+  if (sudahLogin) {
     const [akun] = await getDb()
       .select({
         namaPelanggan: users.namaPelanggan,
@@ -81,6 +85,7 @@ async function ProdukDetail({ params }: { params: Promise<{ id: string }> }) {
       produkUtama={produkUtama}
       produkLainnya={produkLainnya.filter((item) => item.idProduk !== id)}
       isianAwal={isianAwal}
+      sudahLogin={sudahLogin}
     />
   );
 }

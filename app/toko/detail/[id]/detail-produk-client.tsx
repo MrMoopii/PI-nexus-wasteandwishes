@@ -16,14 +16,20 @@ function rupiah(nilai: number): string {
   return `Rp${nilai.toLocaleString("id-ID")}`;
 }
 
+/**
+ * Isi detail produk: produk keranjang menampilkan stok dan tombol keranjang, produk
+ * permintaan menampilkan panel permintaan tanpa stok (3.6, 3.12). Hanya menerima props.
+ */
 export default function DetailProdukClient({
   produkUtama,
   produkLainnya,
   isianAwal,
+  sudahLogin,
 }: {
   produkUtama: Produk;
   produkLainnya: Produk[];
   isianAwal: NilaiIsianPermintaan;
+  sudahLogin: boolean;
 }) {
   const router = useRouter();
   const [jumlah, setJumlah] = useState(1);
@@ -130,16 +136,22 @@ export default function DetailProdukClient({
               {rupiah(harga)}
             </p>
 
-            <div className="my-6 flex justify-between rounded-xl border border-(--hx-pastel)/40 bg-(--hx-sunk)/20 p-4 text-sm">
-              <span className="text-(--hx-ink-3)">Stok tersedia</span>
-              <span className="font-semibold">{produkUtama.jumlahStok}</span>
-            </div>
+            {/* Stok tidak relevan untuk produk permintaan (3.12). */}
+            {!permintaan && (
+              <div className="my-6 flex justify-between rounded-xl border border-(--hx-pastel)/40 bg-(--hx-sunk)/20 p-4 text-sm">
+                <span className="text-(--hx-ink-3)">Stok tersedia</span>
+                <span className="font-semibold">{produkUtama.jumlahStok}</span>
+              </div>
+            )}
 
             {permintaan ? (
-              <FormPermintaan
-                idProduk={produkUtama.idProduk}
-                isianAwal={isianAwal}
-              />
+              <div className="mt-6">
+                <FormPermintaan
+                  idProduk={produkUtama.idProduk}
+                  isianAwal={isianAwal}
+                  sudahLogin={sudahLogin}
+                />
+              </div>
             ) : (
               <div className="rounded-xl border border-(--hx-pastel)/60 p-5">
                 <label
