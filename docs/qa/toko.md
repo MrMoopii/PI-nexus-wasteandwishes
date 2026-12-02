@@ -1,6 +1,6 @@
 # Skenario uji: toko
 
-Blok nomor per kode tugas (`docs/qa/README.md`): 3.1 → `TKO-01` sampai `TKO-09` (skema tabel toko dan toko mitra), 3.6 → `TKO-10` sampai `TKO-19`, 3.8 → `TKO-20` sampai `TKO-29` (termasuk lanjutannya 3.14), 3.4 → `TKO-30` sampai `TKO-39`, 3.7 → `TKO-40` sampai `TKO-49`, dan 3.9 → `TKO-50` sampai `TKO-59`. Kode tugas lain mengambil blok kosong berikutnya dan menuliskannya di paragraf ini.
+Blok nomor per kode tugas (`docs/qa/README.md`): 3.1 → `TKO-01` sampai `TKO-09` (skema tabel toko dan toko mitra), 3.6 → `TKO-10` sampai `TKO-19` (termasuk perbaikannya 3.12), 3.8 → `TKO-20` sampai `TKO-29` (termasuk lanjutannya 3.14), 3.4 → `TKO-30` sampai `TKO-39`, 3.7 → `TKO-40` sampai `TKO-49`, dan 3.9 → `TKO-50` sampai `TKO-59`. Kode tugas lain mengambil blok kosong berikutnya dan menuliskannya di paragraf ini.
 
 Data uji diisi lewat SQL Editor Neon di branch `development` (`CONTRIBUTING.md` bagian 6.5).
 
@@ -215,29 +215,39 @@ $uji$;
 
 ## TKO-10: Admin memilih cara beli produk
 
-- **Kode tugas:** 3.6
+- **Kode tugas:** 3.6, 3.12
 - **Peran:** admin
 - **Persiapan data:** satu akun admin (`CONTRIBUTING.md` bagian 6.4)
 - **Langkah:**
   1. Buka `/admin/produk`, tambah produk baru, pilih cara beli "Permintaan", simpan.
   2. Edit produk yang sama, ubah cara beli menjadi "Keranjang", simpan.
   3. Di SQL Editor, jalankan `SELECT cara_beli FROM produk ORDER BY id_produk DESC LIMIT 1;`.
-- **Hasil yang diharapkan:** langkah 3: nilai `cara_beli` sesuai pilihan terakhir, bukan tetap `keranjang`.
-- **Keadaan gagal yang dicek:** cara beli di luar daftar ditolak di server dengan pesan "Cara beli tidak valid".
+  4. Edit produk yang sama lagi. Di DevTools (Elements), ubah `value="permintaan"` pada pilihan "Permintaan" menjadi `value="grosir"`, pilih "Permintaan", lalu simpan. Ulangi untuk form tambah produk.
+- **Hasil yang diharapkan:**
+  - Langkah 3: nilai `cara_beli` sesuai pilihan terakhir, bukan tetap `keranjang`.
+  - Langkah 4: form menampilkan "Cara beli tidak valid", dan `cara_beli` di database tetap `keranjang` (jalankan lagi query langkah 3). Form tambah juga menolak dan tidak membuat produk baru.
+- **Keadaan gagal yang dicek:** cara beli di luar daftar ditolak di server (`skemaCaraBeli.safeParse`, tanpa `as` sejak 3.12). Belum login atau bukan admin ditolak `requireAdmin()`.
 - **Hasil uji terakhir:** belum diuji
 
 ## TKO-11: Pelanggan mengajukan permintaan produk by request
 
-- **Kode tugas:** 3.6
+- **Kode tugas:** 3.6, 3.12
 - **Peran:** pelanggan
 - **Persiapan data:** satu akun `user` dengan profil lengkap, satu produk `cara_beli = 'permintaan'` berstatus aktif.
 - **Langkah:**
   1. Login sebagai `user`, buka detail produk permintaan.
   2. Pastikan nama, telepon, dan alamat terisi awal dari profil, isi jumlah kg (mis. `2.5`), lalu kirim form.
-  3. Di SQL Editor, jalankan `SELECT status, jumlah_kg FROM permintaan_produk ORDER BY id_permintaan DESC LIMIT 1;`.
-- **Hasil yang diharapkan:** langkah 3: status `baru` dan `jumlah_kg` sesuai isian.
+  3. Di SQL Editor, jalankan `SELECT count(*), max(jumlah_kg) FROM permintaan_produk WHERE produk_id = <id produk>;` dan catat jumlahnya.
+  4. Tanpa memuat ulang halaman, klik **Ajukan permintaan lain**.
+  5. Jalankan lagi query langkah 3.
+- **Hasil yang diharapkan:**
+  - Langkah 2: form diganti pesan "Permintaan terkirim…" dengan tautan **Lihat Permintaan Saya** (ke `/toko/permintaan`) dan tombol **Ajukan permintaan lain**. Tombol "Ajukan permintaan" tidak tampil lagi, jadi isian yang sama tidak bisa dikirim dua kali.
+  - Langkah 3: ada satu baris baru berstatus `baru` dengan `jumlah_kg` sesuai isian.
+  - Langkah 4: form tampil lagi dengan nama, telepon, dan alamat dari profil, sedangkan jumlah kg dan catatan kosong.
+  - Langkah 5: jumlah baris sama dengan langkah 3. Membuka form lagi tidak membuat baris baru.
 - **Keadaan gagal yang dicek:**
-  - Belum login: form tetap tampil kosong, submit mengembalikan pesan login.
+  - Belum login atau sesi idle: form tidak tampil, diganti tombol "Masuk untuk mengajukan permintaan". Alur kembali ke produk setelah masuk ada di `TKO-14`.
+  - Sesi berakhir saat form sudah terbuka (misalnya logout di tab lain, lalu kirim dari tab ini): ditolak dengan "Silakan login terlebih dahulu." (atau "Sesi Anda telah berakhir…" jika idle) dari `ajukanPermintaan()`, dan tidak ada baris baru. Jumlah kg dan catatan yang diketik ikut kosong, karena aksi tidak mengembalikan isian saat sesi gagal. Setelah dimuat ulang, tombol masuk tampil.
   - Akun admin: ditolak dengan "Hanya akun pelanggan yang dapat mengajukan permintaan."
   - Produk `cara_beli = 'keranjang'`: ditolak dengan "Produk ini dibeli lewat keranjang, bukan permintaan."
   - Produk tidak aktif atau tidak ada: ditolak.
@@ -246,15 +256,19 @@ $uji$;
 
 ## TKO-12: Etalase dan detail menampilkan cara yang sesuai
 
-- **Kode tugas:** 3.6
-- **Peran:** publik
-- **Persiapan data:** satu produk `cara_beli = 'permintaan'` dan satu produk `cara_beli = 'keranjang'`, keduanya aktif.
+- **Kode tugas:** 3.6, 3.12
+- **Peran:** publik dan pelanggan
+- **Persiapan data:** satu produk `cara_beli = 'permintaan'` dan satu produk `cara_beli = 'keranjang'`, keduanya aktif. Satu akun `user`.
 - **Langkah:**
   1. Buka `/toko`. Pastikan produk permintaan memiliki penanda "Permintaan" dan produk keranjang tidak.
-  2. Buka detail produk permintaan: panel kanan menampilkan form permintaan, bukan stepper dan tombol "+ Keranjang".
-  3. Buka detail produk keranjang: panel kanan menampilkan stepper dan tombol "+ Keranjang".
-- **Hasil yang diharapkan:** tampilan sesuai cara beli masing-masing produk.
-- **Keadaan gagal yang dicek:** produk permintaan tetap menampilkan form permintaan walaupun stok 0 (stok tidak relevan).
+  2. Tanpa login, buka detail produk permintaan.
+  3. Login sebagai `user`, buka lagi detail produk permintaan.
+  4. Buka detail produk keranjang.
+- **Hasil yang diharapkan:**
+  - Langkah 2: panel kanan menampilkan "Ajukan permintaan" dengan tombol "Masuk untuk mengajukan permintaan", tanpa stepper, tombol "+ Keranjang", dan baris "Stok tersedia".
+  - Langkah 3: panel kanan menampilkan form permintaan, tetap tanpa baris "Stok tersedia".
+  - Langkah 4: baris "Stok tersedia" dengan jumlah stok, stepper, dan tombol "+ Keranjang" tetap tampil seperti sebelumnya.
+- **Keadaan gagal yang dicek:** produk permintaan dengan stok 0 tetap menampilkan form permintaan tanpa baris stok (stok tidak relevan).
 - **Hasil uji terakhir:** belum diuji
 
 ## TKO-13: Keranjang menolak produk by request
@@ -267,6 +281,30 @@ $uji$;
   2. Di SQL Editor, jalankan `SELECT count(*) FROM detail_keranjang WHERE produk_id = <id produk permintaan>;`.
 - **Hasil yang diharapkan:** langkah 1: `ok: false`, error "Produk ini diajukan lewat permintaan, bukan keranjang." Langkah 2: `0`, tidak ada baris baru di keranjang.
 - **Keadaan gagal yang dicek:** produk keranjang tetap bisa masuk keranjang seperti biasa.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-14: Kembali ke produk permintaan setelah masuk
+
+- **Kode tugas:** 3.12
+- **Peran:** pengunjung, pelanggan
+- **Persiapan data:** satu produk `cara_beli = 'permintaan'` aktif (catat ID-nya). Akun A berperan `user` dengan email dan password serta profil lengkap. Akun Google B yang sudah pernah login dengan profil lengkap. Akun Google C yang belum pernah login (test user di Google Cloud Console). Login Google diuji di `pnpm dev` (localhost) atau lewat ngrok (`CONTRIBUTING.md` bagian 5.1).
+- **Langkah:**
+  1. Tanpa login, buka `/toko/detail/<id>`, klik **Masuk untuk mengajukan permintaan**, lalu masuk sebagai A dengan email dan password.
+  2. Logout. Ulangi langkah 1, tetapi klik **Lanjutkan dengan Google** dan pilih akun B.
+  3. Logout. Ulangi langkah 1 dengan akun Google C, lalu isi form lengkapi profil dan simpan.
+  4. Logout. Ulangi langkah 1, klik **Daftar sekarang**, daftar akun baru, lalu masuk dengan akun itu.
+  5. Login sebagai A, biarkan sampai sesi idle (30 menit), lalu buka lagi `/toko/detail/<id>` dan klik tombol masuk.
+- **Hasil yang diharapkan:**
+  - Langkah 1: URL halaman login berisi `callbackUrl=%2Ftoko%2Fdetail%2F<id>`. Setelah masuk, kembali ke `/toko/detail/<id>` dengan form terisi nama, telepon, dan alamat A.
+  - Langkah 2: setelah Google, kembali ke `/toko/detail/<id>` (lewat `/lengkapi-profil` tanpa menampilkan form) dengan form terisi dari profil B.
+  - Langkah 3: form lengkapi profil tampil. Setelah disimpan, kembali ke `/toko/detail/<id>` dengan form terisi dari profil yang baru diisi.
+  - Langkah 4: URL halaman daftar dan halaman login sesudahnya tetap berisi `callbackUrl`. Setelah masuk, kembali ke produk yang sama.
+  - Langkah 5: tombol masuk tampil, bukan form. Setelah masuk lagi, kembali ke produk yang sama.
+- **Keadaan gagal yang dicek:**
+  - Buka `/auth/login?callbackUrl=//example.com`, `/auth/login?callbackUrl=https://example.com`, dan `/auth/login?callbackUrl=%2F%5Cexample.com`, lalu masuk sebagai A: semuanya ke beranda, tidak ke `example.com`.
+  - Buka `/lengkapi-profil?callbackUrl=//example.com` saat login sebagai B: dialihkan ke beranda.
+  - Tanpa `callbackUrl`, login tetap seperti sebelumnya: admin ke `/admin`, akun lain ke beranda, dan Google ke `/lengkapi-profil` lalu beranda.
+  - Login admin dari tombol masuk kembali ke produk dan form tampil, tetapi pengiriman ditolak "Hanya akun pelanggan yang dapat mengajukan permintaan." (`TKO-11`).
 - **Hasil uji terakhir:** belum diuji
 
 ## Data uji bersama untuk checkout (3.8)
