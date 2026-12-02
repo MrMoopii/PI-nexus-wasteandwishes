@@ -6,7 +6,10 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { pembayaranToko, users } from "@/lib/db/schema";
-import { batalkanTransaksiToko } from "@/lib/pembayaran-toko/pembatalan";
+import {
+  batalkanPesananLewatBatas,
+  batalkanTransaksiToko,
+} from "@/lib/pembayaran-toko/pembatalan";
 import {
   buatPesanan,
   isStokTidakCukup,
@@ -70,6 +73,7 @@ async function batalkanPesananBaru(idTransaksi: number): Promise<void> {
  * Pelanggan membayar seluruh isi keranjang lewat Midtrans. Hanya akun berperan user.
  * Gagal jika isian salah, keranjang kosong, ada produk nonaktif atau permintaan, stok
  * tidak cukup, atau Midtrans gagal (pesanan lalu dibatalkan dan stok dikembalikan).
+ * Sebelum membuat pesanan, pesanan siapa pun yang lewat batas bayar dibatalkan lebih dulu.
  */
 export async function checkoutToko(
   _sebelumnya: HasilCheckout | null,
@@ -119,7 +123,19 @@ export async function checkoutToko(
     };
   }
 
-  // 5. Buat pesanan. Stok kurang menggagalkan seluruh perintah, jadi keranjang tetap utuh.
+  // 5. Pesanan siapa pun yang belum dibayar sampai lewat batas waktu + tenggang dibatalkan
+  //    dulu, supaya stoknya bisa dibeli di checkout ini (3.14). Kegagalan di sini hanya
+  //    dicatat: checkout tetap berjalan dengan stok yang ada.
+  try {
+    await batalkanPesananLewatBatas();
+  } catch (galat) {
+    console.error(
+      "Gagal membatalkan pesanan toko yang lewat batas waktu:",
+      galat,
+    );
+  }
+
+  // 6. Buat pesanan. Stok kurang menggagalkan seluruh perintah, jadi keranjang tetap utuh.
   const orderId = `${AWALAN_ORDER_TOKO}${cek.idUser}-${randomUUID()}`;
   let pesanan: HasilBuatPesanan | undefined;
   try {
@@ -139,7 +155,7 @@ export async function checkoutToko(
   const idTransaksi = pesanan.id_transaksi;
   revalidatePath("/toko/keranjang");
 
-  // 6. Midtrans menerima Rupiah tanpa sen. Total yang tidak bulat berarti data harga
+  // 7. Midtrans menerima Rupiah tanpa sen. Total yang tidak bulat berarti data harga
   //    rusak: pesanan dibatalkan, jangan dibulatkan.
   const total = Number(pesanan.total_harga);
   if (!(Number.isInteger(total) && total > 0)) {
@@ -155,7 +171,7 @@ export async function checkoutToko(
     };
   }
 
-  // 7. Buat transaksi Snap dengan nominal = total di database.
+  // 8. Buat transaksi Snap dengan nominal = total di database.
   let redirectUrl: string;
   try {
     redirectUrl = await buatPembayaranSnapToko({
@@ -178,7 +194,7 @@ export async function checkoutToko(
     };
   }
 
-  // 8. Simpan URL pembayaran supaya pesanan yang belum dibayar bisa dibuka lagi (3.9).
+  // 9. Simpan URL pembayaran supaya pesanan yang belum dibayar bisa dibuka lagi (3.9).
   await getDb()
     .update(pembayaranToko)
     .set({ redirectUrl })
