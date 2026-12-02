@@ -31,7 +31,7 @@ function ringkasanHasil(hasil: HasilBerhasil): string[] {
   }
   if (hasil.tanpaPola > 0) {
     kalimat.push(
-      `${hasil.tanpaPola} pelanggan aktif dilewati karena belum punya pengajuan siap bayar dengan pola hari.`,
+      `${hasil.tanpaPola} pelanggan aktif dilewati karena belum punya kesepakatan yang sudah dibayar dengan pola hari.`,
     );
   }
   return kalimat;

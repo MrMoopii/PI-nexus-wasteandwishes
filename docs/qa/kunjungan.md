@@ -1,6 +1,6 @@
 # Skenario uji: kunjungan
 
-Nomor `KJG-01` sampai `KJG-09` disediakan untuk skema tabel kunjungan (kode tugas 2.1). Skenario halaman dan aksi ditambahkan oleh kode tugas 2.2–2.7 di PR masing-masing.
+Nomor `KJG-01` sampai `KJG-09` disediakan untuk skema tabel kunjungan (kode tugas 2.1). Skenario halaman dan aksi ditambahkan oleh kode tugas 2.2–2.7 di PR masing-masing. Sejak kode tugas 2.8, kesepakatan pelanggan aktif dibaca dari `data_langganan.pengajuan_id`, jadi skrip data uji yang membuat langganan aktif juga mengisi kolom itu.
 
 Data uji diisi lewat SQL Editor Neon di branch `development` (`CONTRIBUTING.md` bagian 6.5).
 
@@ -172,33 +172,42 @@ pnpm exec tsx -e "import('./features/kunjungan/jadwal.ts').then((j) => { const l
 
 ## KJG-11: Admin membuat kunjungan dari pola dan hari libur
 
-- **Kode tugas:** 2.2
+- **Kode tugas:** 2.2, 2.8
 - **Peran:** admin
 - **Persiapan data:** satu akun admin dan satu akun `user` biasa (`CONTRIBUTING.md` bagian 6.4). Skenario ini memakai Natal 25 Des 2026, jadi jalankan sebelum 21 Des 2026, atau geser semua tanggal ke minggu yang masih akan datang. Jalankan skrip ini sekali di SQL Editor Neon branch pribadimu:
 
 ```sql
--- KJG-11: tiga pelanggan uji (kode tugas 2.2). Hapus lagi dengan skrip di langkah 7.
+-- KJG-11: empat pelanggan uji (kode tugas 2.2, 2.8). Hapus lagi dengan skrip di langkah 7.
 DO $uji$
-DECLARE a integer; b integer; c integer;
+DECLARE a integer; b integer; c integer; d integer; pa integer; pb integer;
 BEGIN
   INSERT INTO users (email, nama_pelanggan) VALUES ('uji-2-2-a@contoh.invalid', 'Uji 2.2 A') RETURNING id_user INTO a;
   INSERT INTO users (email, nama_pelanggan) VALUES ('uji-2-2-b@contoh.invalid', 'Uji 2.2 B') RETURNING id_user INTO b;
   INSERT INTO users (email, nama_pelanggan) VALUES ('uji-2-2-c@contoh.invalid', 'Uji 2.2 C') RETURNING id_user INTO c;
-  -- A: MOU Senin-Rabu-Jumat 08.00-10.00, aktif sampai 31 Des 2026.
+  INSERT INTO users (email, nama_pelanggan) VALUES ('uji-2-2-d@contoh.invalid', 'Uji 2.2 D') RETURNING id_user INTO d;
+  -- A: MOU Senin-Rabu-Jumat 08.00-10.00, aktif sampai 31 Des 2026, menunjuk pengajuannya (2.8).
   INSERT INTO pengajuan_langganan (id_user, nama_instansi, jenis_instansi, alamat_pengambilan, nama_pic, telp_pic, estimasi_ember,
     jenis_pelanggan, hari_pengambilan, jam_mulai, jam_selesai, jumlah_ember, harga_final, status)
-    VALUES (a, 'Uji 2.2 A', 'hotel', 'Alamat A', 'PIC A', '0800000001', 2, 'mou', '{1,3,5}', '08:00', '10:00', 2, 500000, 'siap_bayar');
-  INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan)
-    VALUES (a, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, '2026-12-31');
-  -- B: reguler Senin-Rabu-Jumat tanpa jam, aktif hanya sampai 23 Des 2026.
+    VALUES (a, 'Uji 2.2 A', 'hotel', 'Alamat A', 'PIC A', '0800000001', 2, 'mou', '{1,3,5}', '08:00', '10:00', 2, 500000, 'siap_bayar')
+    RETURNING id_pengajuan INTO pa;
+  INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan, pengajuan_id)
+    VALUES (a, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, '2026-12-31', pa);
+  -- B: reguler Senin-Rabu-Jumat tanpa jam, aktif hanya sampai 23 Des 2026, menunjuk pengajuannya.
   INSERT INTO pengajuan_langganan (id_user, nama_instansi, jenis_instansi, alamat_pengambilan, nama_pic, telp_pic, estimasi_ember,
     jenis_pelanggan, hari_pengambilan, jumlah_ember, harga_final, status)
-    VALUES (b, 'Uji 2.2 B', 'restoran', 'Alamat B', 'PIC B', '0800000002', 3, 'reguler', '{1,3,5}', 3, 400000, 'siap_bayar');
-  INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan)
-    VALUES (b, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, '2026-12-23');
-  -- C: langganan aktif tanpa pengajuan siap_bayar, seperti pelanggan dari alur lama.
+    VALUES (b, 'Uji 2.2 B', 'restoran', 'Alamat B', 'PIC B', '0800000002', 3, 'reguler', '{1,3,5}', 3, 400000, 'siap_bayar')
+    RETURNING id_pengajuan INTO pb;
+  INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan, pengajuan_id)
+    VALUES (b, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, '2026-12-23', pb);
+  -- C: langganan aktif tanpa pengajuan, seperti pelanggan dari alur lama.
   INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan)
     VALUES (c, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, '2026-12-31');
+  -- D: punya pengajuan siap_bayar, tetapi penunjuknya kosong, seperti pelanggan yang membayar sebelum 2.8.
+  INSERT INTO pengajuan_langganan (id_user, nama_instansi, jenis_instansi, alamat_pengambilan, nama_pic, telp_pic, estimasi_ember,
+    jenis_pelanggan, hari_pengambilan, jumlah_ember, harga_final, status)
+    VALUES (d, 'Uji 2.2 D', 'umkm', 'Alamat D', 'PIC D', '0800000004', 1, 'reguler', '{1,3,5}', 1, 300000, 'siap_bayar');
+  INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan)
+    VALUES (d, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, '2026-12-31');
 END
 $uji$;
 ```
@@ -229,18 +238,19 @@ DELETE FROM hari_libur WHERE tanggal = '2026-12-25' AND keterangan = 'Hari Raya 
 ```
 
 - **Hasil yang diharapkan:**
-  - Langkah 3: pesan hijau "Rentang 21 Desember 2026 – 31 Desember 2026: … kunjungan baru dibuat …", ditambah kalimat bahwa minimal satu pelanggan aktif dilewati karena belum punya pengajuan siap bayar (pelanggan C). Angkanya bisa lebih besar jika branch Neon-mu punya pelanggan aktif lain, jadi yang dicocokkan adalah hasil query langkah 4 (`CONTRIBUTING.md` bagian 6.5).
+  - Langkah 3: pesan hijau "Rentang 21 Desember 2026 – 31 Desember 2026: … kunjungan baru dibuat …", ditambah kalimat bahwa minimal dua pelanggan aktif dilewati karena belum punya kesepakatan yang sudah dibayar dengan pola hari (pelanggan C dan D). Angkanya bisa lebih besar jika branch Neon-mu punya pelanggan aktif lain, jadi yang dicocokkan adalah hasil query langkah 4 (`CONTRIBUTING.md` bagian 6.5).
   - Langkah 4: tepat 6 baris, semuanya `dijadwalkan`:
     - A: 21, 23, 28, 30 Des, jam 08.00–10.00. Tidak ada 25 Des, dan 28 Des hanya satu baris.
     - B: 21 dan 23 Des, jam kosong. Tidak ada 28 dan 30 Des karena langganannya berakhir 23 Des.
     - C: tidak ada baris.
+    - D: tidak ada baris, walaupun punya pengajuan `siap_bayar`, karena penunjuk kesepakatannya kosong (2.8).
   - Langkah 5: pesan "0 kunjungan baru dibuat …" beserta jumlah tanggal yang sudah punya kunjungan. Query langkah 4 tetap 6 baris yang sama.
   - Langkah 6: pesan di bawah isian, berturut-turut "Tanggal mulai tidak boleh sebelum hari ini.", "Tanggal selesai tidak boleh sebelum tanggal mulai.", "Rentang paling panjang 31 hari.", dan "… wajib diisi." di kedua isian. Tanggal yang diketik tetap ada di form.
 - **Keadaan gagal yang dicek:**
   - Belum login: membuka `/admin/buat-kunjungan` dialihkan ke halaman login.
   - Akun `user` biasa: membuka halaman dialihkan ke beranda. Buka halaman sebagai admin, logout di tab lain, login sebagai `user`, lalu kirim form di tab pertama: muncul "Akses khusus admin." dan tidak ada baris baru.
   - Sesi idle: kirim form setelah sesi idle, muncul "Sesi Anda telah berakhir. Silakan untuk login ulang."
-  - Pelanggan tanpa pengajuan `siap_bayar` dan langganan yang berakhir di tengah rentang (langkah 4).
+  - Pelanggan tanpa kesepakatan (C), pelanggan dengan pengajuan `siap_bayar` tetapi penunjuk kosong (D), dan langganan yang berakhir di tengah rentang (langkah 4).
 - **Hasil uji terakhir:** belum diuji
 
 ## KJG-12: Admin mengelola hari libur
@@ -377,7 +387,7 @@ WHERE u.email LIKE 'uji-2-3-%@contoh.invalid' ORDER BY u.email;
 
 Skenario tracker (kode tugas 2.4) memakai **akun user uji khusus** yang dibuat lewat halaman Daftar, belum pernah membayar, dan tidak punya pengajuan berjalan. Pelanggan uji harus login, jadi akunnya dibuat lewat aplikasi, bukan lewat SQL. Siapkan juga satu akun admin (`CONTRIBUTING.md` bagian 6.4).
 
-Skrip di bawah memberi akun itu pengajuan `siap_bayar` (pola Senin–Jumat, 08.00–10.00), langganan aktif sampai 30 hari lagi, dan data berikut:
+Skrip di bawah memberi akun itu pengajuan `siap_bayar` (pola Senin–Jumat, 08.00–10.00), langganan aktif sampai 30 hari lagi yang menunjuk pengajuan itu (`data_langganan.pengajuan_id`, 2.8), dan data berikut:
 
 - **Riwayat**, 4 hari kerja terakhir:
   - terbaru `ditimbang` (4 ember, 12,5 kg);
@@ -425,11 +435,12 @@ BEGIN
     VALUES (u, 'Uji 2.4', 'hotel', 'Alamat uji 2.4', 'PIC uji', '0800000024', 3, 'mou', '{1,2,3,4,5}',
       '08:00', '10:00', 3, 500000, 'siap_bayar')
     RETURNING id_pengajuan INTO p;
-  INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan)
-    VALUES (u, 'aktif', hari_ini - 14, hari_ini + 30)
+  INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan, pengajuan_id)
+    VALUES (u, 'aktif', hari_ini - 14, hari_ini + 30, p)
     ON CONFLICT (id_user) DO UPDATE SET status_langganan = 'aktif',
       tanggal_mulai_langganan = EXCLUDED.tanggal_mulai_langganan,
-      tanggal_akhir_langganan = EXCLUDED.tanggal_akhir_langganan;
+      tanggal_akhir_langganan = EXCLUDED.tanggal_akhir_langganan,
+      pengajuan_id = EXCLUDED.pengajuan_id;
   INSERT INTO kunjungan_pengambilan (id_user, pengajuan_id, tanggal, jam_mulai, jam_selesai, status,
     jumlah_ember, berat_kg, ditimbang_pada, alasan_kendala, tanggal_paling_lambat) VALUES
     (u, p, mundur[1], '08:00', '10:00', 'ditimbang', 4, 12.5, now(), NULL, NULL),
@@ -493,7 +504,7 @@ Catatan hari libur:
 
 ## KJG-21: Isi tracker
 
-- **Kode tugas:** 2.4
+- **Kode tugas:** 2.4, 2.8
 - **Peran:** pelanggan
 - **Persiapan data:** skrip "Data uji tracker" sudah dijalankan. Belum ada aksi lapor atau lewati.
 - **Langkah:**
@@ -501,6 +512,7 @@ Catatan hari libur:
   2. Cocokkan setiap bagian dengan hasil query tanggal di atas.
   3. Muat ulang dengan DevTools → Network → Regular 4G (centang Disable Cache), lalu perhatikan kerangka sebelum isi muncul.
   4. Ulangi di lebar layar HP (DevTools, 375 px).
+  5. Kosongkan penunjuk kesepakatan akun uji dengan `UPDATE data_langganan SET pengajuan_id = NULL WHERE id_user = (SELECT id_user FROM users WHERE email = 'email-akun-uji@contoh.com');`, lalu muat ulang `/tracker`. Setelah dicek, kembalikan dengan `UPDATE data_langganan SET pengajuan_id = (SELECT id_pengajuan FROM pengajuan_langganan WHERE nama_instansi = 'Uji 2.4' AND status = 'siap_bayar' AND id_user = data_langganan.id_user) WHERE id_user = (SELECT id_user FROM users WHERE email = 'email-akun-uji@contoh.com');`.
 - **Hasil yang diharapkan:**
   - **Kartu hari ini:**
     - Hari kerja: "Dijadwalkan", "Sampah Anda dijadwalkan diambil hari ini.", dan "08.00 – 10.00 WIB".
@@ -524,7 +536,8 @@ Catatan hari libur:
   - **Langkah 4:**
     - Satu kolom: kartu hari ini, pemberitahuan, jadwal, riwayat, lalu form dan permintaan.
     - Menu header terbagi beberapa baris tanpa saling menimpa.
-- **Keadaan gagal yang dicek:** data kosong.
+  - **Langkah 5:** baris jadwal tetap, pemberitahuan perubahan pola, dan pemberitahuan libur tidak tampil, sama seperti pelanggan yang membayar sebelum 2.8. Kunjungan, riwayat, total, pemberitahuan tertunda, dan form tetap tampil. Setelah penunjuk dikembalikan, semuanya tampil lagi.
+- **Keadaan gagal yang dicek:** penunjuk kesepakatan kosong (langkah 5) dan data kosong. Untuk data kosong:
   1. Setelah KJG-25 langkah 8 (pembersihan), beri akun uji langganan aktif saja dengan `INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan) SELECT id_user, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, (now() AT TIME ZONE 'Asia/Jakarta')::date + 30 FROM users WHERE email = 'email-akun-uji@contoh.com';`.
   2. Buka `/tracker`. Yang diharapkan:
      - kartu hari ini "Tidak ada pengambilan";
@@ -763,7 +776,7 @@ ORDER BY p.tanggal;
 
 ## KJG-27: Admin mengubah pola jadwal pelanggan
 
-- **Kode tugas:** 2.7
+- **Kode tugas:** 2.7, 2.8
 - **Peran:** admin
 - **Persiapan data:** akun admin dan akun `user` biasa (`CONTRIBUTING.md` bagian 6.4). Jalankan skrip ini sekali di SQL Editor Neon branch pribadimu; tanggal memakai Senin minggu depan supaya tetap bermakna.
 
@@ -781,15 +794,15 @@ ORDER BY p.tanggal;
       estimasi_ember, jenis_pelanggan, hari_pengambilan, jam_mulai, jam_selesai, jumlah_ember, harga_final, status)
       VALUES (a, 'Uji 2.7 A', 'hotel', 'Alamat A', 'PIC A', '0800000027', 2, 'mou', '{1,3,5}', '08:00', '10:00', 2, 500000, 'siap_bayar')
       RETURNING id_pengajuan INTO pa;
-    INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan)
-      VALUES (a, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, (now() AT TIME ZONE 'Asia/Jakarta')::date + 30);
+    INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan, pengajuan_id)
+      VALUES (a, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, (now() AT TIME ZONE 'Asia/Jakarta')::date + 30, pa);
     -- B: reguler Selasa-Kamis tanpa jam, langganan aktif 30 hari lagi.
     INSERT INTO pengajuan_langganan (id_user, nama_instansi, jenis_instansi, alamat_pengambilan, nama_pic, telp_pic,
       estimasi_ember, jenis_pelanggan, hari_pengambilan, jumlah_ember, harga_final, status)
       VALUES (b, 'Uji 2.7 B', 'restoran', 'Alamat B', 'PIC B', '0800000028', 3, 'reguler', '{2,4}', 3, 400000, 'siap_bayar')
       RETURNING id_pengajuan INTO pb;
-    INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan)
-      VALUES (b, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, (now() AT TIME ZONE 'Asia/Jakarta')::date + 30);
+    INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan, pengajuan_id)
+      VALUES (b, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, (now() AT TIME ZONE 'Asia/Jakarta')::date + 30, pb);
     -- Kunjungan lama: A di Senin dan Rabu, B di Selasa dan Kamis.
     INSERT INTO kunjungan_pengambilan (id_user, pengajuan_id, tanggal, jam_mulai, jam_selesai)
       VALUES (a, pa, senin, '08:00', '10:00'), (a, pa, senin + 2, '08:00', '10:00'),
@@ -820,7 +833,8 @@ ORDER BY p.tanggal;
   7. Di DevTools, ubah `<input type="hidden" name="idPengajuan">` menjadi `abc`, lalu `999999`, dan kirim.
   8. Buka halaman di dua tab. Di tab pertama ubah pola A menjadi Senin saja. Di tab kedua, yang belum dimuat ulang, ubah pola A menjadi Kamis saja.
   9. Jalankan query tanggal dan perubahan pola dari langkah 3 lagi.
-  10. Hapus data uji:
+  10. Dengan halaman masih terbuka, kosongkan penunjuk kesepakatan B lewat SQL: `UPDATE data_langganan SET pengajuan_id = NULL WHERE id_user = (SELECT id_user FROM users WHERE email = 'uji-2-7-b@contoh.invalid');`. Tanpa memuat ulang, kirim form **Ubah pola** B (misalnya tambah Jumat, dengan tanggal berlaku dan alasan terisi), lalu muat ulang halaman.
+  11. Hapus data uji:
 
       ```sql
       DELETE FROM perubahan_jadwal WHERE pengajuan_id IN (
@@ -833,7 +847,7 @@ ORDER BY p.tanggal;
       ```
 
 - **Hasil yang diharapkan:**
-  - Langkah 1: dua baris pelanggan uji dengan pola dan badge seperti di atas. Pelanggan aktif tanpa pengajuan `siap_bayar` tidak tampil.
+  - Langkah 1: dua baris pelanggan uji dengan pola dan badge seperti di atas. Pelanggan aktif tanpa penunjuk kesepakatan tidak tampil.
   - Langkah 2: pesan "Pola jadwal disimpan." Baris A berubah menjadi "Senin, Selasa, Rabu · 08.00 – 10.00 WIB".
   - Langkah 3: kunjungan A di hari yang tidak ada di pola baru (Jumat) menjadi `batal`, dan muncul kunjungan baru di Selasa. Kunjungan Senin dan Rabu tetap satu baris dan berstatus `dijadwalkan` (ditimpa lewat `ON CONFLICT`). B tidak berubah. Query kedua menghasilkan satu baris: pola lama `{1,3,5}`, pola baru `{1,2,3}`, alasan "Rute kurir berubah".
   - Langkah 4: pesan "Pola jadwal disimpan.", B menjadi "Selasa, Kamis · 13.00 – 15.00 WIB", dan kunjungan B yang `dijadwalkan` ditimpa jam barunya.
@@ -842,12 +856,13 @@ ORDER BY p.tanggal;
   - Langkah 7: `abc` menampilkan "Pelanggan tidak valid."; `999999` menampilkan "Pelanggan tidak ditemukan atau langganannya tidak aktif." Tidak ada data berubah.
   - Langkah 8: tab kedua menampilkan "Data pelanggan sudah berubah. Muat ulang halaman lalu coba lagi." Perubahan tab pertama tidak tertimpa.
   - Langkah 9: hanya satu baris `perubahan_jadwal` untuk A dari langkah 2, dan pola A sesuai hasil tab pertama.
+  - Langkah 10: kiriman ditolak dengan "Pelanggan tidak ditemukan atau langganannya tidak aktif." tanpa data yang berubah. Setelah dimuat ulang, B tidak tampil karena belum punya kesepakatan yang sudah dibayar.
 - **Keadaan gagal yang dicek:**
   - Belum login: membuka `/admin/jadwal-pelanggan` dialihkan ke halaman login.
   - Akun `user` biasa: dialihkan ke beranda. Mengirim form dari tab admin yang sesinya sudah diganti `user` menampilkan "Akses khusus admin."
   - Sesi idle: pesan "Sesi Anda telah berakhir. Silakan untuk login ulang."
   - MOU tanpa rentang jam, pola sama, tanggal berlaku kemarin, isian kosong, ID salah, dan data yang berubah di tab lain.
-  - Pelanggan tanpa pengajuan `siap_bayar` atau langganan berakhir tidak tampil dan tidak bisa diubah lewat form.
+  - Pelanggan tanpa penunjuk kesepakatan (langkah 10) atau langganan berakhir tidak tampil dan tidak bisa diubah lewat form.
 - **Hasil uji terakhir:** belum diuji
 
 Skenario KJG-32 sampai KJG-36 saling berurutan, karena setiap laporan hanya bisa ditanggapi sekali. Hapus semua data uji dengan skrip di KJG-25 langkah 8. Kunjungan pengganti ikut terhapus karena milik akun uji yang sama.

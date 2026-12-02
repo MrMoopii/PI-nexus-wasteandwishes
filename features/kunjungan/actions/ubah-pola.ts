@@ -1,5 +1,5 @@
 "use server";
-
+ 
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -14,12 +14,12 @@ import {
   type GalatIsianUbahPola,
   type NilaiIsianUbahPola,
 } from "../validasi/ubah-pola";
-
+ 
 // Aksi admin mengubah pola jadwal tetap pelanggan (kode tugas 2.7), dipanggil lewat
 // useActionState dari /admin/jadwal-pelanggan. Pola tetap hanya ditentukan WW, jadi
 // pelanggan tidak bisa mengajukannya. Kunjungan yang sudah diambil, ditimbang,
 // tertunda, atau dilewati tidak diubah (keputusan issue 2.7).
-
+ 
 /** Hasil ubahPolaJadwal(): jumlah kunjungan yang dibatalkan dan dibuat ulang, atau pesan gagal. */
 export type HasilUbahPola =
   | {
@@ -34,7 +34,7 @@ export type HasilUbahPola =
       galat?: GalatIsianUbahPola;
       nilai?: NilaiIsianUbahPola;
     };
-
+ 
 /** Teks isian form apa adanya, untuk divalidasi lalu dikembalikan ke form saat gagal. */
 function nilaiIsian(formData: FormData): NilaiIsianUbahPola {
   const teks = (nama: string) => {
@@ -53,7 +53,7 @@ function nilaiIsian(formData: FormData): NilaiIsianUbahPola {
     alasan: teks("alasan"),
   };
 }
-
+ 
 /** Dua pola hari dianggap sama jika isinya sama, tanpa peduli urutan. */
 function polaHariSama(a: readonly number[], b: readonly number[]): boolean {
   if (a.length !== b.length) return false;
@@ -61,14 +61,14 @@ function polaHariSama(a: readonly number[], b: readonly number[]): boolean {
   const urutB = [...b].sort((x, y) => x - y);
   return urutA.every((hari, i) => hari === urutB[i]);
 }
-
+ 
 /**
  * Admin mengubah pola jadwal tetap satu pelanggan aktif: mencatat perubahan,
  * memperbarui pola di pengajuan, membatalkan kunjungan dijadwalkan sejak tanggal
  * berlaku, lalu membuat ulang kunjungan dari pola baru. Semua tulisan database
  * dilakukan dalam satu perintah SQL (CONTRIBUTING 6.2).
  * Hanya admin; gagal jika isian salah, pola sama, MOU tanpa jam, pengajuan bukan lagi
- * siap_bayar pada langganan aktif, atau datanya sudah diubah di tab lain.
+ * kesepakatan yang berlaku pada langganan aktif, atau datanya sudah diubah di tab lain.
  */
 export async function ubahPolaJadwal(
   _sebelumnya: HasilUbahPola | null,
@@ -77,7 +77,7 @@ export async function ubahPolaJadwal(
   // 1. Cek admin sebelum membaca isian apa pun (CONTRIBUTING 7.2).
   const cek = await requireAdmin();
   if (!cek.ok) return { ok: false, pesan: cek.pesan };
-
+ 
   // 2. Validasi isian (CONTRIBUTING 9.8); teks yang diketik ikut dikembalikan.
   const nilai = nilaiIsian(formData);
   const hasil = skemaUbahPola.safeParse(nilai);
@@ -98,9 +98,9 @@ export async function ubahPolaJadwal(
     berlakuMulai,
     alasan,
   } = hasil.data;
-
-  // 3. Baca pengajuan dan langganan. Hanya pelanggan aktif dengan pengajuan
-  //    siap_bayar yang punya pola tetap; selain itu tidak ada yang bisa diubah.
+ 
+  // 3. Baca pengajuan dan langganan. Hanya pengajuan yang ditunjuk
+  //    data_langganan.pengajuan_id pada langganan aktif yang punya pola tetap (2.8).
   const [pengajuan] = await getDb()
     .select({
       idUser: pengajuanLangganan.idUser,
@@ -118,7 +118,7 @@ export async function ubahPolaJadwal(
     .where(
       and(
         eq(pengajuanLangganan.idPengajuan, idPengajuan),
-        eq(pengajuanLangganan.status, "siap_bayar"),
+        eq(dataLangganan.pengajuanId, pengajuanLangganan.idPengajuan),
         kondisiLanggananAktif(),
       ),
     )
@@ -130,7 +130,7 @@ export async function ubahPolaJadwal(
       nilai,
     };
   }
-
+ 
   // 4. Syarat bisnis: MOU wajib punya rentang jam, dan perubahan yang tidak mengubah
   //    apa pun tidak dicatat supaya tracker tidak menampilkan notifikasi palsu.
   if (pengajuan.jenisPelanggan === "mou" && jamMulai === null) {
@@ -149,7 +149,7 @@ export async function ubahPolaJadwal(
   ) {
     return { ok: false, pesan: "Pola baru sama dengan pola yang sekarang.", nilai };
   }
-
+ 
   // 5. Hitung tanggal kunjungan baru dari pola baru mulai tanggal berlaku, memakai
   //    fungsi 2.2. Kunjungan hanya sampai tanggal akhir langganan (keputusan 2.2).
   const tanggalAkhir = pengajuan.tanggalAkhir;
@@ -169,7 +169,7 @@ export async function ubahPolaJadwal(
     selesai: tanggalAkhir,
     hariLibur: libur,
   }).filter((tanggal) => tanggal <= tanggalAkhir);
-
+ 
   // 6. Satu perintah SQL (CONTRIBUTING 6.2): ubah pengajuan, catat perubahan, batalkan
   //    kunjungan dijadwalkan yang tidak ada di pola baru, lalu buat ulang kunjungan.
   //    Tanggal pola baru dikecualikan dari pembatalan supaya baris yang sama tidak
@@ -187,7 +187,7 @@ export async function ubahPolaJadwal(
           daftarTanggal.map((tanggal) => sql`(${tanggal}::date)`),
           sql`, `,
         )}`;
-
+ 
   const hasilUbah = await getDb().execute<{
     jumlah_ubah: number;
     jumlah_catat: number;
@@ -255,7 +255,7 @@ export async function ubahPolaJadwal(
       (SELECT count(*) FROM batal)::int AS jumlah_batal,
       (SELECT count(*) FROM buat)::int AS jumlah_buat
   `);
-
+ 
   const [ringkasan] = hasilUbah.rows;
   // 7. Tidak ada baris berubah berarti status, langganan, atau pola sudah berubah di
   //    tab lain (syarat diperbarui_pada tidak cocok). Jangan menimpa.
@@ -266,7 +266,7 @@ export async function ubahPolaJadwal(
       nilai,
     };
   }
-
+ 
   // 8. Segarkan halaman admin dan halaman yang menampilkan kunjungan/pola pelanggan.
   revalidatePath("/admin/jadwal-pelanggan");
   revalidatePath("/admin/kunjungan");
@@ -279,3 +279,4 @@ export async function ubahPolaJadwal(
     dibuat: ringkasan.jumlah_buat,
   };
 }
+ 

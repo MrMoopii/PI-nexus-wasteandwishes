@@ -48,9 +48,9 @@ const BARIS_PER_INSERT = 500;
 
 /**
  * Pelanggan dengan langganan aktif (lib/langganan.ts, CONTRIBUTING 9.7) beserta
- * pengajuan siap_bayar-nya, yaitu kesepakatan pola yang berlaku. Pengajuan kosong
- * berarti pelanggan aktif tanpa kesepakatan, misalnya dari alur langganan lama.
- * Status ditulis langsung karena fitur tidak saling impor (CONTRIBUTING 4.2 no. 6).
+ * kesepakatan yang berlaku, yaitu pengajuan yang ditunjuk data_langganan.pengajuan_id
+ * (2.8). Pengajuan kosong berarti pelanggan aktif tanpa kesepakatan yang tercatat
+ * dibayar: pembayaran terakhirnya sebelum 2.8, atau dari alur langganan lama.
  */
 async function bacaPelangganAktif() {
   return getDb()
@@ -67,7 +67,7 @@ async function bacaPelangganAktif() {
       pengajuanLangganan,
       and(
         eq(pengajuanLangganan.idUser, dataLangganan.userId),
-        eq(pengajuanLangganan.status, "siap_bayar"),
+        eq(pengajuanLangganan.idPengajuan, dataLangganan.pengajuanId),
       ),
     )
     .where(kondisiLanggananAktif());

@@ -61,8 +61,8 @@ const KOLOM_KUNJUNGAN = {
 
 /**
  * Langganan aktif akun ini (lib/langganan.ts, CONTRIBUTING 9.7) beserta tanggal akhir
- * dan kesepakatan siap_bayar-nya, atau null jika tidak aktif. `kesepakatan` null untuk
- * pelanggan aktif tanpa pengajuan siap_bayar, misalnya dari alur langganan lama.
+ * dan kesepakatan yang ditunjuk data_langganan.pengajuan_id (2.8), atau null jika tidak
+ * aktif. `kesepakatan` null jika penunjuknya kosong: bayar sebelum 2.8 atau alur lama.
  */
 async function bacaLanggananAktif(idUser: number) {
   const [baris] = await getDb()
@@ -81,7 +81,7 @@ async function bacaLanggananAktif(idUser: number) {
       pengajuanLangganan,
       and(
         eq(pengajuanLangganan.idUser, dataLangganan.userId),
-        eq(pengajuanLangganan.status, "siap_bayar"),
+        eq(pengajuanLangganan.idPengajuan, dataLangganan.pengajuanId),
       ),
     )
     .where(and(eq(dataLangganan.userId, idUser), kondisiLanggananAktif()))
