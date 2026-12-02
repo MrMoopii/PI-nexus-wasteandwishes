@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { detailKeranjang, keranjang, produk } from "@/lib/db/schema";
 import { requireLogin } from "@/lib/require-login";
-import { isCaraBeli } from "@/features/toko/types";
+import { kendalaProdukKeranjang } from "@/features/toko/aturan";
 
 export type ItemKeranjang = {
   id: number;
@@ -32,6 +32,18 @@ type HasilBerhasil = {
 export type HasilKeranjang = { ok: true; items: ItemKeranjang[] } | HasilGagal;
 
 export type HasilAksiKeranjang = HasilGagal | HasilBerhasil;
+
+/** Memetakan kendala produk ke respons keranjang yang sudah dipakai pelanggan. */
+function hasilKendala(
+  kendala: ReturnType<typeof kendalaProdukKeranjang>,
+): HasilGagal | null {
+  if (kendala === "nonaktif") return { ok: false, error: "Produk tidak ditemukan.", status: 404 };
+  if (kendala === "permintaan") {
+    return { ok: false, error: "Produk ini diajukan lewat permintaan, bukan keranjang.", status: 400 };
+  }
+  if (kendala === "stok_kurang") return { ok: false, error: "Jumlah melebihi stok yang tersedia.", status: 409 };
+  return null;
+}
 
 async function cariKeranjang(idUser: number): Promise<number | null> {
   const [hasil] = await getDb()
@@ -122,26 +134,18 @@ export async function tambahKeKeranjang(input: {
     .where(eq(produk.idProduk, input.produkId))
     .limit(1);
 
-  if (!produkDipilih || produkDipilih.status !== "aktif") {
+  if (!produkDipilih) {
     return { ok: false, error: "Produk tidak ditemukan.", status: 404 };
   }
 
-  // Produk by request tidak masuk keranjang (3.6), dicek di server.
-  if (isCaraBeli(produkDipilih.caraBeli) && produkDipilih.caraBeli !== "keranjang") {
-    return {
-      ok: false,
-      error: "Produk ini diajukan lewat permintaan, bukan keranjang.",
-      status: 400,
-    };
-  }
-
-  if (produkDipilih.stok < input.jumlah) {
-    return {
-      ok: false,
-      error: "Jumlah melebihi stok yang tersedia.",
-      status: 409,
-    };
-  }
+  const kendala = kendalaProdukKeranjang({
+    statusProduk: produkDipilih.status,
+    caraBeli: produkDipilih.caraBeli,
+    jumlah: input.jumlah,
+    stok: produkDipilih.stok,
+  });
+  const gagal = hasilKendala(kendala);
+  if (gagal) return gagal;
 
   const idKeranjang = await buatAtauAmbilKeranjang(cek.idUser);
   const itemLama = await getDb()
@@ -224,21 +228,23 @@ export async function ubahJumlahKeranjang(
       id: produk.idProduk,
       stok: produk.jumlahStok,
       status: produk.statusProduk,
+      caraBeli: produk.caraBeli,
     })
     .from(produk)
     .where(eq(produk.idProduk, produkId))
     .limit(1);
 
-  if (!produkDipilih || produkDipilih.status !== "aktif") {
+  if (!produkDipilih) {
     return { ok: false, error: "Produk tidak ditemukan.", status: 404 };
   }
-  if (jumlah > produkDipilih.stok) {
-    return {
-      ok: false,
-      error: "Jumlah melebihi stok yang tersedia.",
-      status: 409,
-    };
-  }
+  const kendala = kendalaProdukKeranjang({
+    statusProduk: produkDipilih.status,
+    caraBeli: produkDipilih.caraBeli,
+    jumlah,
+    stok: produkDipilih.stok,
+  });
+  const gagal = hasilKendala(kendala);
+  if (gagal) return gagal;
 
   const hasil = await getDb()
     .update(detailKeranjang)
@@ -272,7 +278,9 @@ export async function hapusDariKeranjang(
   }
 
   const idKeranjang = await cariKeranjang(cek.idUser);
-  if (idKeranjang === null) return { ok: true };
+  if (idKeranjang === null) {
+    return { ok: true };
+  }
 
   await getDb()
     .delete(detailKeranjang)

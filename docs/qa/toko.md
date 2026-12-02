@@ -1,6 +1,6 @@
 # Skenario uji: toko
 
-Blok nomor per kode tugas (`docs/qa/README.md`): 3.1 → `TKO-01` sampai `TKO-09` (skema tabel toko dan toko mitra), 3.6 → `TKO-10` sampai `TKO-19` (termasuk perbaikannya 3.12), 3.8 → `TKO-20` sampai `TKO-29` (termasuk lanjutannya 3.14), 3.4 → `TKO-30` sampai `TKO-39`, 3.7 → `TKO-40` sampai `TKO-49`, dan 3.9 → `TKO-50` sampai `TKO-59`. Kode tugas lain mengambil blok kosong berikutnya dan menuliskannya di paragraf ini.
+Blok nomor per kode tugas (`docs/qa/README.md`): 3.1 → `TKO-01` sampai `TKO-09` (skema tabel toko dan toko mitra), 3.6 → `TKO-10` sampai `TKO-19` (termasuk perbaikannya 3.12), 3.8 → `TKO-20` sampai `TKO-29` (termasuk lanjutannya 3.14), 3.4 → `TKO-30` sampai `TKO-39`, 3.7 → `TKO-40` sampai `TKO-49`, 3.9 → `TKO-50` sampai `TKO-59`, dan 3.15 → `TKO-60` sampai `TKO-69`. Kode tugas lain mengambil blok kosong berikutnya dan menuliskannya di paragraf ini.
 
 Data uji diisi lewat SQL Editor Neon di branch `development` (`CONTRIBUTING.md` bagian 6.5).
 
@@ -305,6 +305,19 @@ $uji$;
   - Buka `/lengkapi-profil?callbackUrl=//example.com` saat login sebagai B: dialihkan ke beranda.
   - Tanpa `callbackUrl`, login tetap seperti sebelumnya: admin ke `/admin`, akun lain ke beranda, dan Google ke `/lengkapi-profil` lalu beranda.
   - Login admin dari tombol masuk kembali ke produk dan form tampil, tetapi pengiriman ditolak "Hanya akun pelanggan yang dapat mengajukan permintaan." (`TKO-11`).
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-60: Keranjang menolak produk yang cara belinya diubah admin
+
+- **Kode tugas:** 3.15
+- **Peran:** pelanggan dan admin
+- **Persiapan data:** satu akun `user`, satu akun `admin`, dan satu produk aktif `cara_beli = 'keranjang'` dengan stok cukup. Masukkan produk ke keranjang pelanggan.
+- **Langkah:**
+  1. Sebagai admin, ubah cara beli produk tersebut menjadi `permintaan` di `/admin/produk`.
+  2. Sebagai pelanggan, buka `/toko/keranjang` lalu ubah jumlah produk itu.
+  3. Periksa isi keranjang di halaman dan jalankan `SELECT jumlah_produk FROM detail_keranjang WHERE produk_id = <id produk>;`.
+- **Hasil yang diharapkan:** langkah 2 ditolak dengan status 400 dan pesan "Produk ini diajukan lewat permintaan, bukan keranjang." Langkah 3 jumlah tersimpan tidak berubah.
+- **Keadaan gagal yang dicek:** produk nonaktif menghasilkan 404 "Produk tidak ditemukan."; jumlah melebihi stok menghasilkan 409 "Jumlah melebihi stok yang tersedia."; produk aktif dengan cara beli keranjang tetap dapat diubah. Server tetap menolak meskipun aksi dipanggil langsung tanpa UI.
 - **Hasil uji terakhir:** belum diuji
 
 ## Data uji bersama untuk checkout (3.8)
