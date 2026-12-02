@@ -1,29 +1,9 @@
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
+import { BadgeStatusPermintaan } from "@/features/toko/components/badge-status-permintaan";
 import type { StatusPermintaan } from "@/features/toko/types";
 import { LABEL_STATUS_PERMINTAAN } from "@/features/toko/types";
 import type { BarisPermintaanAdmin } from "@/features/toko/queries/permintaan";
-
-type VarianBadge = Parameters<typeof Badge>[0]["varian"];
-const VARIAN_STATUS: Record<StatusPermintaan, VarianBadge> = {
-  baru: "peringatan",
-  diproses: "netral",
-  selesai: "sukses",
-  dibatalkan: "bahaya",
-};
-
-/** Waktu update terakhir, zona Jakarta (CONTRIBUTING 9.2). */
-function waktuUpdate(waktu: Date): string {
-  const teks = waktu.toLocaleString("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Jakarta",
-  });
-  return `${teks} WIB`;
-}
+import { formatWaktuJakarta } from "@/lib/format-tanggal";
 
 type DaftarPermintaanProps = {
   daftar: BarisPermintaanAdmin[];
@@ -69,10 +49,8 @@ export function DaftarPermintaan({ daftar, statusAktif }: DaftarPermintaanProps)
               </p>
             </div>
             <div className="flex items-center gap-3 text-xs text-gray-500">
-              <span>{waktuUpdate(baris.diperbaruiPada)}</span>
-              <Badge varian={VARIAN_STATUS[baris.status]}>
-                {LABEL_STATUS_PERMINTAAN[baris.status]}
-              </Badge>
+              <span>{formatWaktuJakarta(baris.diperbaruiPada)}</span>
+              <BadgeStatusPermintaan status={baris.status} />
             </div>
           </Link>
         </li>
