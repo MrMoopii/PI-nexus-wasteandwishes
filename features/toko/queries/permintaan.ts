@@ -37,49 +37,47 @@ export type RiwayatPermintaan = {
   daftar: BarisPermintaanPelanggan[];
 };
 
-// Tipe mentah Drizzle: status masih string, jumlah kg masih string.
-type KolomMentah = {
-  idPermintaan: number;
-  produkId: number;
-  jumlahKg: string;
-  namaPic: string;
-  telpPic: string;
-  alamatPengiriman: string;
-  catatan: string | null;
-  status: string;
-  catatanAdmin: string | null;
-  dibuatPada: Date;
-  diperbaruiPada: Date;
+// Satu daftar kolom untuk ketiga query (3.17): semua kolom permintaan kecuali
+// id_user (CONTRIBUTING 7.2 no. 7), ditambah nama produk dari join produk.
+const kolomPermintaan = {
+  idPermintaan: permintaanProduk.idPermintaan,
+  produkId: permintaanProduk.produkId,
+  jumlahKg: permintaanProduk.jumlahKg,
+  namaPic: permintaanProduk.namaPic,
+  telpPic: permintaanProduk.telpPic,
+  alamatPengiriman: permintaanProduk.alamatPengiriman,
+  catatan: permintaanProduk.catatan,
+  status: permintaanProduk.status,
+  catatanAdmin: permintaanProduk.catatanAdmin,
+  dibuatPada: permintaanProduk.dibuatPada,
+  diperbaruiPada: permintaanProduk.diperbaruiPada,
+  namaProduk: produk.namaProduk,
+};
+
+// Admin juga melihat siapa yang meminta, dari join users.
+const kolomPermintaanAdmin = {
+  ...kolomPermintaan,
+  namaPelanggan: users.namaPelanggan,
+  emailPelanggan: users.email,
 };
 
 /**
- * Ubah baris mentah ke bentuk tampilan: status dicek tipe sempitnya,
- * jumlah kg dikonversi ke number (CONTRIBUTING 9.2). Nilai status asing
- * dilempar sebagai data rusak, supaya tidak diam-diam ditampilkan.
+ * Ubah baris hasil query ke bentuk tampilan: status dicek tipe sempitnya dan
+ * jumlah kg (numeric) menjadi number (CONTRIBUTING 9.2). Kolom lain diteruskan
+ * apa adanya. Status asing dilempar sebagai data rusak, supaya tidak diam-diam
+ * ditampilkan.
  */
-function keTampilan<TTambahan>(
-  baris: KolomMentah,
-  tambahan: TTambahan,
-): (Omit<PermintaanProdukTampilan, "jumlahKg"> & {
+function keTampilan<T extends { status: string; jumlahKg: string }>(
+  baris: T,
+): Omit<T, "status" | "jumlahKg"> & {
+  status: StatusPermintaan;
   jumlahKg: number;
-} & TTambahan) {
-  if (!isStatusPermintaan(baris.status)) {
-    throw new Error(`Status permintaan tidak dikenal: ${baris.status}`);
+} {
+  const { status, jumlahKg, ...lainnya } = baris;
+  if (!isStatusPermintaan(status)) {
+    throw new Error(`Status permintaan tidak dikenal: ${status}`);
   }
-  return {
-    ...tambahan,
-    idPermintaan: baris.idPermintaan,
-    produkId: baris.produkId,
-    namaPic: baris.namaPic,
-    telpPic: baris.telpPic,
-    alamatPengiriman: baris.alamatPengiriman,
-    catatan: baris.catatan,
-    catatanAdmin: baris.catatanAdmin,
-    dibuatPada: baris.dibuatPada,
-    diperbaruiPada: baris.diperbaruiPada,
-    status: baris.status,
-    jumlahKg: Number(baris.jumlahKg),
-  };
+  return { ...lainnya, status, jumlahKg: Number(jumlahKg) };
 }
 
 /**
@@ -104,46 +102,14 @@ export async function getRiwayatPermintaanSaya(): Promise<RiwayatPermintaan> {
 
   // 2. Ambil hanya milik akun ini, urut dari yang terbaru.
   const daftar = await getDb()
-    .select({
-      idPermintaan: permintaanProduk.idPermintaan,
-      produkId: permintaanProduk.produkId,
-      jumlahKg: permintaanProduk.jumlahKg,
-      namaPic: permintaanProduk.namaPic,
-      telpPic: permintaanProduk.telpPic,
-      alamatPengiriman: permintaanProduk.alamatPengiriman,
-      catatan: permintaanProduk.catatan,
-      status: permintaanProduk.status,
-      catatanAdmin: permintaanProduk.catatanAdmin,
-      dibuatPada: permintaanProduk.dibuatPada,
-      diperbaruiPada: permintaanProduk.diperbaruiPada,
-      namaProduk: produk.namaProduk,
-    })
+    .select(kolomPermintaan)
     .from(permintaanProduk)
     .innerJoin(produk, eq(produk.idProduk, permintaanProduk.produkId))
     .where(eq(permintaanProduk.idUser, idUser))
     .orderBy(desc(permintaanProduk.dibuatPada));
 
   // 3. Kolom status dan numeric diubah ke bentuk tampilan.
-  return {
-    daftar: daftar.map((baris) =>
-      keTampilan(
-        {
-          idPermintaan: baris.idPermintaan,
-          produkId: baris.produkId,
-          jumlahKg: baris.jumlahKg,
-          namaPic: baris.namaPic,
-          telpPic: baris.telpPic,
-          alamatPengiriman: baris.alamatPengiriman,
-          catatan: baris.catatan,
-          status: baris.status,
-          catatanAdmin: baris.catatanAdmin,
-          dibuatPada: baris.dibuatPada,
-          diperbaruiPada: baris.diperbaruiPada,
-        },
-        { namaProduk: baris.namaProduk },
-      ),
-    ),
-  };
+  return { daftar: daftar.map(keTampilan) };
 }
 
 /**
@@ -158,22 +124,7 @@ export async function getDaftarPermintaanAdmin(
 
   // 2. Filter hanya dipasang jika ada, karena kosong berarti semua (9.3).
   const daftar = await getDb()
-    .select({
-      idPermintaan: permintaanProduk.idPermintaan,
-      produkId: permintaanProduk.produkId,
-      jumlahKg: permintaanProduk.jumlahKg,
-      namaPic: permintaanProduk.namaPic,
-      telpPic: permintaanProduk.telpPic,
-      alamatPengiriman: permintaanProduk.alamatPengiriman,
-      catatan: permintaanProduk.catatan,
-      status: permintaanProduk.status,
-      catatanAdmin: permintaanProduk.catatanAdmin,
-      dibuatPada: permintaanProduk.dibuatPada,
-      diperbaruiPada: permintaanProduk.diperbaruiPada,
-      namaProduk: produk.namaProduk,
-      namaPelanggan: users.namaPelanggan,
-      emailPelanggan: users.email,
-    })
+    .select(kolomPermintaanAdmin)
     .from(permintaanProduk)
     .innerJoin(produk, eq(produk.idProduk, permintaanProduk.produkId))
     .innerJoin(users, eq(users.idUser, permintaanProduk.idUser))
@@ -181,30 +132,7 @@ export async function getDaftarPermintaanAdmin(
     .orderBy(desc(permintaanProduk.dibuatPada));
 
   // 3. Kolom status dan numeric diubah ke bentuk tampilan.
-  return {
-    daftar: daftar.map((baris) =>
-      keTampilan(
-        {
-          idPermintaan: baris.idPermintaan,
-          produkId: baris.produkId,
-          jumlahKg: baris.jumlahKg,
-          namaPic: baris.namaPic,
-          telpPic: baris.telpPic,
-          alamatPengiriman: baris.alamatPengiriman,
-          catatan: baris.catatan,
-          status: baris.status,
-          catatanAdmin: baris.catatanAdmin,
-          dibuatPada: baris.dibuatPada,
-          diperbaruiPada: baris.diperbaruiPada,
-        },
-        {
-          namaProduk: baris.namaProduk,
-          namaPelanggan: baris.namaPelanggan,
-          emailPelanggan: baris.emailPelanggan,
-        },
-      ),
-    ),
-  };
+  return { daftar: daftar.map(keTampilan) };
 }
 
 /**
@@ -219,22 +147,7 @@ export async function getDetailPermintaanAdmin(
 
   // 2. Ambil satu baris lengkap dengan nama produk dan data akun pelanggan.
   const [baris] = await getDb()
-    .select({
-      idPermintaan: permintaanProduk.idPermintaan,
-      produkId: permintaanProduk.produkId,
-      jumlahKg: permintaanProduk.jumlahKg,
-      namaPic: permintaanProduk.namaPic,
-      telpPic: permintaanProduk.telpPic,
-      alamatPengiriman: permintaanProduk.alamatPengiriman,
-      catatan: permintaanProduk.catatan,
-      status: permintaanProduk.status,
-      catatanAdmin: permintaanProduk.catatanAdmin,
-      dibuatPada: permintaanProduk.dibuatPada,
-      diperbaruiPada: permintaanProduk.diperbaruiPada,
-      namaProduk: produk.namaProduk,
-      namaPelanggan: users.namaPelanggan,
-      emailPelanggan: users.email,
-    })
+    .select(kolomPermintaanAdmin)
     .from(permintaanProduk)
     .innerJoin(produk, eq(produk.idProduk, permintaanProduk.produkId))
     .innerJoin(users, eq(users.idUser, permintaanProduk.idUser))
@@ -244,24 +157,5 @@ export async function getDetailPermintaanAdmin(
   if (!baris) return null;
 
   // 3. Kolom status dan numeric diubah ke bentuk tampilan.
-  return keTampilan(
-    {
-      idPermintaan: baris.idPermintaan,
-      produkId: baris.produkId,
-      jumlahKg: baris.jumlahKg,
-      namaPic: baris.namaPic,
-      telpPic: baris.telpPic,
-      alamatPengiriman: baris.alamatPengiriman,
-      catatan: baris.catatan,
-      status: baris.status,
-      catatanAdmin: baris.catatanAdmin,
-      dibuatPada: baris.dibuatPada,
-      diperbaruiPada: baris.diperbaruiPada,
-    },
-    {
-      namaProduk: baris.namaProduk,
-      namaPelanggan: baris.namaPelanggan,
-      emailPelanggan: baris.emailPelanggan,
-    },
-  );
+  return keTampilan(baris);
 }
