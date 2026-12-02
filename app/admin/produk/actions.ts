@@ -39,6 +39,7 @@ export async function getFotoProduk(productId: number): Promise<FotoData[]> {
   }));
 }
 
+/** Admin menambah produk toko beserta fotonya. Hanya admin; gagal jika isian tidak valid. */
 export async function tambahProduk(formData: FormData) {
   const cek = await requireAdmin();
   if (!cek.ok) {
@@ -51,7 +52,6 @@ export async function tambahProduk(formData: FormData) {
   const jumlahStok = formData.get("jumlahStok") as string;
   const deskripsi = formData.get("deskripsi") as string;
   const berat = formData.get("berat") as string;
-  const caraBeliText = formData.get("caraBeli") as string;
   const fotoListRaw = formData.get("fotoList") as string;
   const deletedFileIdsRaw = formData.get("deletedFileIds") as string;
 
@@ -92,7 +92,10 @@ export async function tambahProduk(formData: FormData) {
     return { error: "Stok harus berupa angka tidak negatif" };
   }
 
-  const hasilCaraBeli = skemaCaraBeli.safeParse(caraBeliText ?? "keranjang");
+  // Isian tidak dikirim berarti keranjang (bawaan kolom). Nilai lain, termasuk File, ditolak.
+  const hasilCaraBeli = skemaCaraBeli.safeParse(
+    formData.get("caraBeli") ?? "keranjang",
+  );
   if (!hasilCaraBeli.success) {
     return { error: "Cara beli tidak valid" };
   }
@@ -136,6 +139,7 @@ export async function tambahProduk(formData: FormData) {
   return { success: true };
 }
 
+/** Admin mengubah produk toko dan mengganti daftar fotonya. Hanya admin; gagal jika isian tidak valid. */
 export async function updateProduk(formData: FormData) {
   const cek = await requireAdmin();
   if (!cek.ok) {
@@ -149,7 +153,6 @@ export async function updateProduk(formData: FormData) {
   const jumlahStok = formData.get("jumlahStok") as string;
   const deskripsi = formData.get("deskripsi") as string;
   const berat = formData.get("berat") as string;
-  const caraBeliText = formData.get("caraBeli") as string;
   const fotoListRaw = formData.get("fotoList") as string;
   const deletedFileIdsRaw = formData.get("deletedFileIds") as string;
 
@@ -176,7 +179,10 @@ export async function updateProduk(formData: FormData) {
     return { error: "Stok harus berupa angka tidak negatif" };
   }
 
-  const hasilCaraBeli = skemaCaraBeli.safeParse(caraBeliText ?? "keranjang");
+  // Isian tidak dikirim berarti keranjang (bawaan kolom). Nilai lain, termasuk File, ditolak.
+  const hasilCaraBeli = skemaCaraBeli.safeParse(
+    formData.get("caraBeli") ?? "keranjang",
+  );
   if (!hasilCaraBeli.success) {
     return { error: "Cara beli tidak valid" };
   }
