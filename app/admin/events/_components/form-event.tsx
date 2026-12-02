@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ImageKitEventUpload, {
   type ImageKitEventUploadHandle,
@@ -17,6 +17,7 @@ import type { IsianEvent } from "@/features/event/validasi/admin";
 import { InputEvent } from "./event-forms/input-field";
 import { PilihPeran } from "./event-forms/pilih-peran";
 import { StatusSelect } from "./event-forms/status-select";
+import { Textarea } from "@/components/ui/textarea";
 
 // Form admin event (kode tugas 3.3). Terpecah ke beberapa subkomponen agar
 // tidak melebihi batas 300 baris (CONTRIBUTING 4.2 no. 9).
@@ -57,30 +58,35 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
   });
   const [deletedFileId, setDeletedFileId] = useState<string | null>(null);
   const uploadRef = useRef<ImageKitEventUploadHandle>(null);
-
-  // Hitung apakah event di masa lalu supaya status otomatis menjadi "lalu".
-  const tanggal = nilaiTeks("tanggalPelaksanaan", event?.tanggalPelaksanaan ?? "");
-  const waktuSelesai = nilaiTeks("waktuSelesai", event?.waktuSelesai ?? "");
-  let isPastEvent = false;
-  if (tanggal) {
-    const eventDate = new Date(tanggal);
-    if (waktuSelesai) {
-      const [hours, minutes] = waktuSelesai.split(":");
-      eventDate.setHours(parseInt(hours, 10), parseInt(minutes, 10), 0);
-    } else {
-      eventDate.setHours(23, 59, 59, 999);
-    }
-    isPastEvent = eventDate < new Date();
-  }
-
-  const statusBawaan = isPastEvent
-    ? "lalu"
-    : (event?.statusEvent === "lalu" ? "draft" : event?.statusEvent ?? "draft");
+  const formRef = useRef<HTMLFormElement>(null);
+  const [formValid, setFormValid] = useState(false);
+  const sudahRedirect = useRef(false);
+  // Key unik untuk memaksa remount form dan membersihkan semua state klien
+  // (poster ImageKit, hasil useActionState, formValid) setiap kali halaman
+  // dibuka, supaya form buat event baru selalu bersih.
+  const [formKey] = useState(() => crypto.randomUUID());
 
   const handlePosterChange = (p: PosterItem | null, d: string | null) => {
     setPoster(p);
     setDeletedFileId(d);
   };
+
+  // Perbarui state validitas form berdasarkan native constraint validation.
+  const periksaValiditas = () => {
+    setFormValid(formRef.current?.checkValidity() ?? false);
+  };
+
+  useEffect(() => {
+    periksaValiditas();
+  }, []);
+
+  // Redirect ke halaman Data Event dengan notifikasi sukses setelah simpan berhasil.
+  useEffect(() => {
+    if (hasil?.ok === true && !sudahRedirect.current) {
+      sudahRedirect.current = true;
+      router.push(`/admin/events?tab=${fromTab}&status=success&message=${encodeURIComponent(hasil.pesan)}`);
+    }
+  }, [hasil, router, fromTab]);
 
   const aksiDenganPoster = async (formData: FormData) => {
     const hasPending = uploadRef.current?.hasPending() ?? false;
@@ -94,7 +100,7 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
   };
 
   return (
-    <form action={aksiDenganPoster} noValidate className="space-y-6">
+    <form key={formKey} ref={formRef} action={aksiDenganPoster} noValidate onChange={periksaValiditas} onInput={periksaValiditas} className="space-y-6">
       {event && <input type="hidden" name="idEvent" value={event.idEvent} />}
       <div className="flex items-center gap-4 mb-2">
         <Button varian="garis" onClick={() => router.push(`/admin/events?tab=${fromTab}`)}>
@@ -106,7 +112,6 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
       </div>
 
       {gagal && <Alert varian="gagal">{gagal.pesan}</Alert>}
-      {hasil?.ok === true && <Alert varian="sukses">{hasil.pesan}</Alert>}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <InputEvent
@@ -138,6 +143,7 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
           error={gagal?.galat?.peranWw?.[0]}
           nilaiPeran={nilaiTeks("peranWw", "")}
           event={event}
+          required
         />
 
         <InputEvent
@@ -174,7 +180,7 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
             tipe="time"
             required={false}
             error={gagal?.galat?.waktuSelesai?.[0]}
-            defaultValue={waktuSelesai}
+            defaultValue={nilaiTeks("waktuSelesai", event?.waktuSelesai ?? "")}
           />
         </div>
 
@@ -198,13 +204,24 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
         </div>
       </div>
 
+      <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          Deskripsi Event (opsional, maksimal 2000 karakter)
+        </label>
+        <Textarea
+          name="deskripsi"
+          defaultValue={nilaiTeks("deskripsi", event?.deskripsi ?? "")}
+          maxLength={2000}
+          placeholder="Tulis deskripsi event di sini..."
+        />
+      </div>
+
       <div className="flex items-center justify-end gap-4 border-t border-gray-200 pt-6">
         <StatusSelect
-          defaultValue={nilaiTeks("statusEvent", statusBawaan)}
-          isPastEvent={isPastEvent}
+          defaultValue={nilaiTeks("statusEvent", event?.statusEvent ?? "draft")}
           error={gagal?.galat?.statusEvent?.[0]}
         />
-        <Button type="submit" disabled={sedangMenyimpan}>
+        <Button type="submit" disabled={sedangMenyimpan || !formValid}>
           {sedangMenyimpan ? "Menyimpan…" : (event ? "Simpan Perubahan" : "Simpan Event")}
         </Button>
       </div>

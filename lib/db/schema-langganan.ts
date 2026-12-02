@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  date,
+  foreignKey,
   index,
   integer,
   numeric,
@@ -13,7 +15,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { users } from "./schema";
 
-/** Tabel alur pengajuan langganan baru (kode tugas 0.2).
+/** Tabel langganan: pengajuan dan pesan negosiasi (kode tugas 0.2), serta data_langganan
+    dan pembayaran_langganan yang dipindah dari schema.ts di 2.8 tanpa mengubah database.
     Dipisah dari schema.ts supaya file itu tidak bertambah panjang (CONTRIBUTING 4.2 no. 9),
     lalu diekspor ulang dari schema.ts sehingga impor tetap dari "@/lib/db/schema".
 
@@ -22,7 +25,10 @@ import { users } from "./schema";
     jadi daftarnya ditulis dua kali. Mengubah daftar berarti migrasi baru.
 
     diperbarui_pada tidak diisi otomatis: setiap UPDATE (termasuk WITH … UPDATE lewat sql)
-    wajib menulis diperbarui_pada = now() sendiri. 
+    wajib menulis diperbarui_pada = now() sendiri.
+
+    Foreign key penunjuk kesepakatan (2.8) ditulis dengan foreignKey() bernama, karena nama
+    otomatis yang lebih dari 63 karakter diganti nama acak oleh drizzle-kit.
 */
 
 /** Pengajuan langganan dari pelanggan, beserta syarat yang ditetapkan admin. */
@@ -130,5 +136,69 @@ export const pesanNegosiasi = pgTable(
       "pesan_negosiasi_harga_usulan_positif",
       sql`${table.hargaUsulan} > 0`,
     ),
+  ],
+);
+
+/** Izin dan masa berlaku langganan, satu baris per pelanggan. Keadaan (aktif, berakhir,
+    dan seterusnya) dihitung lib/langganan.ts, tidak disimpan (CONTRIBUTING 9.7). */
+export const dataLangganan = pgTable(
+  "data_langganan",
+  {
+    idLangganan: integer("id_langganan")
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    userId: integer("id_user")
+      .notNull()
+      .unique()
+      .references(() => users.idUser),
+    statusLangganan: text("status_langganan").notNull(),
+    tanggalMulaiLangganan: date("tanggal_mulai_langganan"),
+    tanggalAkhirLangganan: date("tanggal_akhir_langganan"),
+    // Kesepakatan yang berlaku (2.8): pengajuan yang terakhir dibayar. Hanya diubah webhook
+    // Midtrans saat pembayaran berhasil. Kosong untuk pembayaran sebelum 2.8 dan alur lama.
+    pengajuanId: integer("pengajuan_id"),
+  },
+  (table) => [
+    // Gabungan: kesepakatan harus milik pelanggan yang sama, memakai unique
+    // pengajuan_langganan_pengajuan_user_unique (2.1). Dilewati jika pengajuan_id kosong.
+    foreignKey({
+      name: "data_langganan_pengajuan_user_fkey",
+      columns: [table.pengajuanId, table.userId],
+      foreignColumns: [
+        pengajuanLangganan.idPengajuan,
+        pengajuanLangganan.idUser,
+      ],
+    }),
+  ],
+);
+
+/** Pembayaran langganan lewat Midtrans, satu baris per checkout (order_id). */
+export const pembayaranLangganan = pgTable(
+  "pembayaran_langganan",
+  {
+    idPembayaranLangganan: integer("id_pembayaran_langganan")
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    langgananId: integer("langganan_id")
+      .notNull()
+      .references(() => dataLangganan.idLangganan),
+    orderId: text("order_id").notNull().unique(),
+    midtransTransactionId: text("midtrans_transaction_id"),
+    jumlah: numeric("jumlah", { precision: 12, scale: 2 }).notNull(),
+    statusPembayaran: text("status_pembayaran").notNull(),
+    tanggalDibuat: timestamp("tanggal_dibuat", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    tanggalDibayar: timestamp("tanggal_dibayar", { withTimezone: true }),
+    // Pengajuan yang dibayar (2.8), diisi mulaiPembayaranLangganan() saat checkout karena
+    // webhook hanya tahu order_id. Kosong untuk pembayaran sebelum 2.8.
+    pengajuanId: integer("pengajuan_id"),
+  },
+  (table) => [
+    foreignKey({
+      name: "pembayaran_langganan_pengajuan_id_fkey",
+      columns: [table.pengajuanId],
+      foreignColumns: [pengajuanLangganan.idPengajuan],
+    }),
   ],
 );

@@ -1,95 +1,58 @@
-import type { EventTampilan } from "./types";
-
-// Aturan status event: fungsi murni tanpa database dan tanpa sesi.
-// Dipakai daftar admin (3.3) untuk menyegarkan status event yang sudah lewat,
-// dan Server Action admin untuk menentukan status akhir saat event disimpan.
-
-/** Status event yang bisa dipilih admin. */
-export type StatusEvent = "draft" | "aktif" | "lalu";
+import "server-only";
+import { tanggalHariIniJakarta } from "@/lib/format-tanggal";
 
 /**
- * Titik waktu event berakhir pada hari|longgar yang sama.
- * Kalau waktu selesai tidak diisi, event dianggap berakhir sampai akhir hari.
+ * Mendapatkan jam dan menit sekarang dalam format HH:MM di zona waktu Asia/Jakarta.
  */
-function waktuSelesaiEvent(
-  tanggalPelaksanaan: string,
-  waktuSelesai: string | null,
-): Date {
-  const eventDate = new Date(tanggalPelaksanaan);
-  if (waktuSelesai) {
-    const [hours, minutes] = waktuSelesai.split(":");
-    eventDate.setHours(parseInt(hours, 10), parseInt(minutes, 10), 0);
-  } else {
-    eventDate.setHours(23, 59, 59, 999);
-  }
-  return eventDate;
+export function jamSekarangJakarta(): string {
+  const formatter = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const parts = formatter.formatToParts(new Date());
+  const hour = parts.find((p) => p.type === "hour")?.value.padStart(2, "0") ?? "00";
+  const minute = parts.find((p) => p.type === "minute")?.value.padStart(2, "0") ?? "00";
+  return `${hour}:${minute}`;
 }
 
 /**
- * Status akhir event setelah memperhitungkan waktu sekarang.
- * Event yang waktunya sudah lewat menjadi "lalu", apa pun pilihan admin.
+ * Memeriksa apakah suatu event sudah lewat berdasarkan tanggal pelaksanaan dan waktu selesai menurut WIB.
+ * Menggunakan perbandingan teks YYYY-MM-DD dan HH:MM murni tanpa new Date(string) atau parseInt (CONTRIBUTING 9.2).
+ * Jika waktuSelesai null, event dianggap selesai di akhir hari (23:59).
  */
-export function statusAkhirEvent(
-  statusInput: string,
-  tanggalPelaksanaan: string,
-  waktuSelesai: string | null,
-): StatusEvent {
-  if (waktuSelesaiEvent(tanggalPelaksanaan, waktuSelesai) < new Date()) {
-    return "lalu";
+export function eventSudahLewat(event: {
+  tanggalPelaksanaan: string;
+  waktuSelesai: string | null;
+}): boolean {
+  const tglHariIni = tanggalHariIniJakarta();
+
+  // Jika tanggal pelaksanaan di masa lalu (teks YYYY-MM-DD lebih kecil)
+  if (event.tanggalPelaksanaan < tglHariIni) {
+    return true;
   }
-  if (statusInput === "draft" || statusInput === "aktif" || statusInput === "lalu") {
-    return statusInput;
+
+  // Jika tanggal pelaksanaan di masa depan
+  if (event.tanggalPelaksanaan > tglHariIni) {
+    return false;
+  }
+
+  // Jika tanggal pelaksanaan adalah hari ini
+  const jamSekarang = jamSekarangJakarta();
+  const jamSelesai = event.waktuSelesai ?? "23:59";
+
+  return jamSekarang > jamSelesai;
+}
+
+/**
+ * Status akhir event saat disimpan oleh admin.
+ * Tidak lagi memaksa menjadi "lalu" (CONTRIBUTING 3.3).
+ * Mengembalikan statusInput jika valid ("draft" atau "aktif"), default "draft".
+ */
+export function statusAkhirEvent(statusInput: string): "draft" | "aktif" {
+  if (statusInput === "aktif") {
+    return "aktif";
   }
   return "draft";
-}
-
-/**
- * Event yang statusnya harus disegarkan karena waktu sudah lewat:
- * yang aktif jadi "lalu", dan yang draft yang waktunya sudahLewat juga jadi "lalu".
- * Event draft yang waktunya sudah tiba tapi belum selesai jadi "aktif".
- */
-export function eventYangStatusnyaBerubah(
-  daftarEvent: EventTampilan[],
-  sekarang: Date,
-): { keLalu: number[]; keAktif: number[] } {
-  const keLalu: number[] = [];
-  const keAktif: number[] = [];
-
-  for (const event of daftarEvent) {
-    const eventEnd = waktuSelesaiEvent(event.tanggalPelaksanaan, event.waktuSelesai);
-    const eventStart = new Date(event.tanggalPelaksanaan);
-    if (event.waktuMulai) {
-      const [hours, minutes] = event.waktuMulai.split(":");
-      eventStart.setHours(parseInt(hours, 10), parseInt(minutes, 10), 0);
-    } else {
-      eventStart.setHours(0, 0, 0, 0);
-    }
-
-    // Aktif yang sudah lewat menjadi "lalu".
-    if (event.statusEvent === "aktif" && eventEnd < sekarang) {
-      keLalu.push(event.idEvent);
-      continue;
-    }
-    // Draft yang waktunya sudah lewat jauh juga menjadi "lalu".
-    if (event.statusEvent === "draft" && eventEnd < sekarang) {
-      keLalu.push(event.idEvent);
-      continue;
-    }
-    // Draft yang sudah waktunya tayang dan belum selesai menjadi "aktif".
-    if (event.statusEvent === "draft" && eventStart <= sekarang) {
-      keAktif.push(event.idEvent);
-    }
-  }
-
-  return { keLalu, keAktif };
-}
-
-/**
- * Apakah event sudah lewat waktu, dipakai untuk menyaring tab "lalu".
- * Event aktif yang waktunya lewat tetap tampil di tab "lalu".
- */
-export function eventSudahLewat(event: EventTampilan, sekarang: Date): boolean {
-  return (
-    waktuSelesaiEvent(event.tanggalPelaksanaan, event.waktuSelesai) < sekarang
-  );
 }

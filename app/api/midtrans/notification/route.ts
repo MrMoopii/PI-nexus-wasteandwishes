@@ -12,9 +12,10 @@ import {
 import { tanggalHariIniJakarta } from "@/lib/format-tanggal";
 import { getMidtransSnap } from "@/lib/midtrans";
 import { selesaikanPembayaranEvent } from "@/lib/pembayaran-event";
+import { prosesNotifikasiToko } from "@/lib/pembayaran-toko/notifikasi";
 
 /**
- * Notifikasi pembayaran dari Midtrans untuk pembayaran event dan langganan.
+ * Notifikasi pembayaran dari Midtrans untuk pembayaran event, toko, dan langganan.
  * Dipanggil Midtrans, bukan pengguna. Status transaksi selalu dibaca ulang dari
  * Midtrans, bukan dari body. Kontrak lengkapnya di docs/api/midtrans.md.
  */
@@ -137,7 +138,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true });
     }
 
-    // 5. Pembayaran langganan: order_id dan nominal harus cocok dengan yang dicatat
+    // 5. Pembayaran toko (3.8), diproses di lib/pembayaran-toko/notifikasi.ts. "tidak_ada"
+    //    berarti order_id bukan milik pembayaran_toko, jadi dicari di pembayaran langganan.
+    const hasilToko = await prosesNotifikasiToko(notification);
+    if (hasilToko === "nominal_tidak_cocok") {
+      return NextResponse.json(
+        { error: "Nominal transaksi tidak cocok." },
+        { status: 400 },
+      );
+    }
+    if (hasilToko === "diterima") return NextResponse.json({ received: true });
+
+    // 6. Pembayaran langganan: order_id dan nominal harus cocok dengan yang dicatat
     //    Server Action mulaiPembayaranLangganan().
     const [payment] = await getDb()
       .select({
@@ -173,14 +185,16 @@ export async function POST(request: Request) {
       (notification.transaction_status === "capture" &&
         notification.fraud_status === "accept");
 
-    // 6. Ubah status menurut hasil transaksi. Status lain (deny, refund, …) diabaikan.
+    // 7. Ubah status menurut hasil transaksi. Status lain (deny, refund, …) diabaikan.
     if (sukses) {
       if (payment.status === "pending") {
         const hariIniJakarta = tanggalHariIniJakarta();
         // Satu perintah (neon-http tanpa transaksi, CONTRIBUTING 6.2): tandai pembayaran
-        // berhasil, lalu mulai atau perpanjang langganan 30 hari (9.7). Langganan yang
-        // dihentikan tidak ditimpa menjadi aktif, tetapi pembayarannya tetap dicatat
-        // berhasil karena uangnya sudah masuk.
+        // berhasil, lalu mulai atau perpanjang langganan 30 hari (9.7) dan arahkan
+        // penunjuk kesepakatan ke pengajuan yang dibayar (2.8). Pembayaran tanpa
+        // pengajuan_id (checkout sebelum 2.8) tidak mengosongkan penunjuk yang ada.
+        // Langganan yang dihentikan tidak diubah sama sekali, tetapi pembayarannya
+        // tetap dicatat berhasil karena uangnya sudah masuk.
         const hasilBayar = await getDb().execute<{
           jumlah_pembayaran: number;
           jumlah_langganan: number;
@@ -193,11 +207,12 @@ export async function POST(request: Request) {
             WHERE id_pembayaran_langganan = ${payment.idPembayaran}
               AND status_pembayaran = 'pending'
               AND jumlah = ${String(grossAmount)}::numeric
-            RETURNING langganan_id
+            RETURNING langganan_id, pengajuan_id
           ),
           langganan_diperbarui AS (
             UPDATE data_langganan AS langganan
             SET status_langganan = 'aktif',
+                pengajuan_id = COALESCE(pembayaran_berhasil.pengajuan_id, langganan.pengajuan_id),
                 tanggal_mulai_langganan = CASE
                   WHEN langganan.tanggal_akhir_langganan >= ${hariIniJakarta}::date
                     THEN COALESCE(langganan.tanggal_mulai_langganan, ${hariIniJakarta}::date)

@@ -54,7 +54,7 @@ export function DaftarJadwalPelanggan({
     return (
       <div className="flex min-h-64 items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50">
         <p className="text-center font-medium text-gray-500">
-          Belum ada pelanggan aktif dengan pengajuan siap bayar.
+          Belum ada pelanggan aktif dengan kesepakatan yang sudah dibayar.
         </p>
       </div>
     );
@@ -107,6 +107,7 @@ export function DaftarJadwalPelanggan({
                     hariPengambilan: pelanggan.hariPengambilan.map(String),
                     jamMulai: pelanggan.jamMulai?.slice(0, 5),
                     jamSelesai: pelanggan.jamSelesai?.slice(0, 5),
+                    diperbaruiPada: pelanggan.diperbaruiPada,
                   }}
                 />
               </div>
