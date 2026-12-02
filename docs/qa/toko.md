@@ -1,6 +1,6 @@
 # Skenario uji: toko
 
-Blok nomor per kode tugas (`docs/qa/README.md`): 3.1 → `TKO-01` sampai `TKO-09` (skema tabel toko dan toko mitra), 3.6 → `TKO-10` sampai `TKO-19`, 3.8 → `TKO-20` sampai `TKO-29` (termasuk lanjutannya 3.14), 3.4 → `TKO-30` sampai `TKO-39`, dan 3.7 → `TKO-40` sampai `TKO-49`. Kode tugas lain mengambil blok kosong berikutnya dan menuliskannya di paragraf ini.
+Blok nomor per kode tugas (`docs/qa/README.md`): 3.1 → `TKO-01` sampai `TKO-09` (skema tabel toko dan toko mitra), 3.6 → `TKO-10` sampai `TKO-19`, 3.8 → `TKO-20` sampai `TKO-29` (termasuk lanjutannya 3.14), 3.4 → `TKO-30` sampai `TKO-39`, 3.7 → `TKO-40` sampai `TKO-49`, dan 3.9 → `TKO-50` sampai `TKO-59`. Kode tugas lain mengambil blok kosong berikutnya dan menuliskannya di paragraf ini.
 
 Data uji diisi lewat SQL Editor Neon di branch `development` (`CONTRIBUTING.md` bagian 6.5).
 
@@ -617,4 +617,129 @@ WHERE t.status = 'menunggu_bayar'
   - Mencoba membatalkan permintaan yang statusnya sudah `diproses` (ubah lewat SQL) → ditolak dengan "Permintaan tidak bisa dibatalkan. Muat ulang halaman."
   - Memanggil `batalkanPermintaan()` dengan `idPermintaan` milik akun lain → ditolak (baris tidak cocok dengan `id_user` dari sesi).
   - Akun admin memanggil `batalkanPermintaan()` → hanya bisa membatalkan permintaannya sendiri (kolom `id_user` dari sesi), tidak bisa membatalkan permintaan pelanggan lain.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-50: Pelanggan melihat riwayat pesanan dengan harga saat dibeli
+
+- **Kode tugas:** 3.9
+- **Peran:** pelanggan dan pelanggan lain
+- **Persiapan data:** data uji bersama checkout (3.8). Akun A punya satu pesanan `dibayar` dari TKO-20 (2 "Uji 3.8 Kompos" dan 1 "Uji 3.8 Pupuk", Rp65.000). Akun B berperan `user`.
+- **Langkah:**
+  1. Login sebagai A, buka `/toko`, lalu klik **Pesanan Saya** di kanan atas (di samping keranjang).
+  2. Di SQL Editor, jalankan `UPDATE produk SET harga_produk = 99000 WHERE nama_produk = 'Uji 3.8 Kompos';`, lalu muat ulang `/toko/pesanan`.
+  3. Kembalikan harga: `UPDATE produk SET harga_produk = 25000 WHERE nama_produk = 'Uji 3.8 Kompos';`.
+  4. Di jendela private, login sebagai B dan buka `/toko/pesanan`.
+  5. Sebagai A, kembali ke `/toko`, lalu klik **Permintaan Saya**.
+- **Hasil yang diharapkan:**
+  - Langkah 1: `/toko/pesanan` terbuka. Pesanan A tampil dengan nomor, tanggal (WIB), badge Dibayar, isi "Uji 3.8 Kompos" 2 × Rp25.000 = Rp50.000 dan "Uji 3.8 Pupuk" 1 × Rp15.000 = Rp15.000, serta Total Rp65.000. Ada tombol "Lihat nota", tidak ada tombol "Lanjutkan pembayaran". Kolom tabel isi sejajar di setiap kartu pesanan.
+  - Langkah 2: harga satuan Kompos tetap Rp25.000 dan total tetap Rp65.000, karena riwayat memakai `harga_beli`.
+  - Langkah 4: pesanan A tidak tampil. B melihat pesanannya sendiri, atau "Belum ada pesanan." dengan tautan "Lihat produk di toko".
+  - Langkah 5: `/toko/permintaan` terbuka dengan riwayat permintaan A.
+- **Keadaan gagal yang dicek:**
+  - Tanpa login, buka `/toko/pesanan` → dialihkan ke `/auth/login`. Sesi idle juga dialihkan ke halaman login.
+  - Akun admin membuka `/toko/pesanan` → "Belum ada pesanan." (admin tidak bisa checkout).
+  - Pelanggan tidak punya URL detail pesanan, jadi tidak ada ID yang bisa diganti di URL. Pesanan disaring `id_user` dari sesi di query.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-51: Kembali dari Snap dan lanjutkan pembayaran
+
+- **Kode tugas:** 3.9
+- **Peran:** pelanggan
+- **Persiapan data:** data uji bersama checkout (3.8), dijalankan dengan `pnpm build`, `pnpm start`, dan ngrok. Keranjang akun A berisi 1 "Uji 3.8 Kompos".
+- **Langkah:**
+  1. Checkout dan klik **Bayar**. Di Snap, jangan membayar: kembali ke situs lewat tombol kembali di Snap, atau buka `https://<domain-ngrok>/toko/pesanan`.
+  2. Di `/toko/pesanan`, klik **Lanjutkan pembayaran** pada pesanan baru.
+  3. Selesaikan pembayaran di Snap sandbox.
+  4. Tunggu notifikasi masuk di `http://127.0.0.1:4040`, lalu muat ulang `/toko/pesanan`.
+  5. Ulangi langkah 1 dengan 1 Kompos lagi. Jalankan `UPDATE pembayaran_toko SET tanggal_kedaluwarsa = now() - interval '1 minute' WHERE transaksi_id = <id pesanan baru>;`, lalu muat ulang `/toko/pesanan` dan jalankan query periksa di data uji bersama.
+- **Hasil yang diharapkan:**
+  - Langkah 1: dari tombol kembali Snap, browser pindah ke `/toko/pesanan`, bukan `/toko`. Pesanan baru berbadge "Menunggu pembayaran", dengan tombol "Lanjutkan pembayaran" dan "Bayar sebelum <6 jam setelah Bayar> WIB".
+  - Langkah 2: Snap terbuka untuk pesanan yang sama, menagih Rp25.000.
+  - Langkah 3: setelah membayar, Snap kembali ke `/toko/pesanan`.
+  - Langkah 4: badge Dibayar, tombol "Lanjutkan pembayaran" hilang.
+  - Langkah 5: badge Kedaluwarsa dan tombol hilang. Di query periksa, transaksi itu masih `menunggu_bayar` dan pembayarannya `pending`. Status tampilan tidak mengubah database, dan stoknya baru kembali saat dibersihkan (TKO-27).
+- **Keadaan gagal yang dicek:** pesanan yang batas bayarnya lewat tidak mengirim URL Snap ke halaman. View Page Source tidak memuat `redirect_url` pesanan itu.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-52: Admin melihat daftar pesanan dengan filter status dan detailnya
+
+- **Kode tugas:** 3.9
+- **Peran:** admin
+- **Persiapan data:** satu akun admin, pesanan dari TKO-50 dan TKO-51 (`dibayar` dan satu `menunggu_bayar` yang batas bayarnya sudah lewat). Menu admin ditambahkan 3.10, jadi halaman dibuka lewat URL.
+- **Langkah:**
+  1. Login sebagai admin, buka `/admin/pesanan-toko`.
+  2. Klik filter "Dibayar", lalu "Kedaluwarsa", lalu "Menunggu pembayaran", lalu "Semua".
+  3. Klik pesanan A dari TKO-50.
+  4. Kembali ke daftar, lalu buka pesanan yang kedaluwarsa dari TKO-51 langkah 5.
+- **Hasil yang diharapkan:**
+  - Langkah 1: semua pesanan tampil, terbaru dulu, dengan nomor, total, nama pelanggan (atau email), nama penerima, waktu, dan badge status.
+  - Langkah 2: "Dibayar" hanya menampilkan pesanan dibayar. "Kedaluwarsa" ikut menampilkan pesanan dari TKO-51 langkah 5 walaupun di database masih `menunggu_bayar`, dan pesanan itu tidak muncul di "Menunggu pembayaran". "Semua" menampilkan semuanya lagi.
+  - Langkah 3: detail menampilkan nama, telepon, dan alamat penerima, catatan (atau "Tidak ada catatan."), waktu dipesan dan dibayar, Order ID Midtrans berawalan `toko-`, isi pesanan dengan harga beli dan total, serta kotak "Proses pesanan" dengan tombol **Tandai selesai**.
+  - Langkah 4: badge Kedaluwarsa, ada "Batas bayar", dan tidak ada tombol **Tandai selesai**.
+- **Keadaan gagal yang dicek:**
+  - `?status=xyz` → 404. `?status=` kosong → semua status.
+  - `/admin/pesanan-toko/abc`, `/admin/pesanan-toko/0`, dan `/admin/pesanan-toko/999999` → 404.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-53: Admin menandai pesanan dibayar sebagai selesai
+
+- **Kode tugas:** 3.9
+- **Peran:** admin dan pelanggan
+- **Persiapan data:** pesanan A `dibayar` dari TKO-50 dan pesanan kedaluwarsa dari TKO-51 langkah 5. Catat ID keduanya.
+- **Langkah:**
+  1. Buka detail pesanan A di dua tab admin (tab 1 dan tab 2).
+  2. Di tab 1, klik **Tandai selesai**, lalu **Batal** di dialog.
+  3. Di tab 1, klik **Tandai selesai**, lalu **Ya, tandai selesai**.
+  4. Di tab 2 (tanpa muat ulang), klik **Tandai selesai**, lalu **Ya, tandai selesai**.
+  5. Di tab 2, buka DevTools, ubah `value` input tersembunyi `idTransaksi` menjadi ID pesanan kedaluwarsa, lalu klik **Tandai selesai** dan **Ya, tandai selesai**.
+  6. Login sebagai A, buka `/toko/pesanan`.
+  7. Jalankan `SELECT id_transaksi, status FROM transaksi WHERE id_transaksi IN (<id pesanan A>, <id pesanan kedaluwarsa>);`.
+- **Hasil yang diharapkan:**
+  - Langkah 2: dialog tertutup, status tetap Dibayar.
+  - Langkah 3: badge berubah menjadi Selesai dan kotak "Proses pesanan" hilang. Di daftar, pesanan A muncul di filter "Selesai".
+  - Langkah 4: pesan "Pesanan tidak ditemukan atau statusnya bukan Dibayar lagi. Muat ulang halaman."
+  - Langkah 5: pesan yang sama. Pesanan yang belum dibayar tidak berubah.
+  - Langkah 6: pesanan A berbadge Selesai.
+  - Langkah 7: pesanan A `selesai`, pesanan kedaluwarsa tetap `menunggu_bayar` (atau `kedaluwarsa` jika sudah dibersihkan).
+- **Keadaan gagal yang dicek:**
+  - `idTransaksi` diubah menjadi `abc` lewat DevTools → "Pesanan tidak valid."
+  - Logout di tab lain, lalu klik **Tandai selesai** di tab detail yang masih terbuka → "Silakan login terlebih dahulu.", status tidak berubah.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-54: Akses halaman pesanan toko admin
+
+- **Kode tugas:** 3.9
+- **Peran:** publik, pelanggan, admin
+- **Persiapan data:** satu akun `user`, satu akun admin, dan satu ID pesanan yang ada.
+- **Langkah:**
+  1. Tanpa login, buka `/admin/pesanan-toko` dan `/admin/pesanan-toko/<id>`.
+  2. Login sebagai `user`, buka kedua URL itu.
+  3. Login sebagai admin, biarkan sampai sesi idle, lalu muat ulang `/admin/pesanan-toko`.
+- **Hasil yang diharapkan:**
+  - Langkah 1: dialihkan ke halaman login.
+  - Langkah 2: dialihkan ke beranda.
+  - Langkah 3: dialihkan ke `/auth/login?reason=idle`.
+- **Keadaan gagal yang dicek:** belum login, bukan admin, sesi idle.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-55: Pelanggan melihat dan mencetak nota pesanan yang sudah dibayar
+
+- **Kode tugas:** 3.9
+- **Peran:** pelanggan dan pelanggan lain
+- **Persiapan data:** pesanan A `dibayar` dari TKO-50 dan pesanan kedaluwarsa dari TKO-51 langkah 5. Akun B berperan `user`. Catat ID kedua pesanan A.
+- **Langkah:**
+  1. Login sebagai A, buka `/toko/pesanan`, lalu klik **Lihat nota** pada pesanan yang Dibayar.
+  2. Klik **Cetak / simpan PDF**, lalu lihat pratinjau cetak dan pilih "Save as PDF".
+  3. Setelah admin menandai pesanan itu selesai (TKO-53), buka lagi notanya.
+  4. Sebagai A, buka `/toko/pesanan/<id pesanan kedaluwarsa>/nota`.
+  5. Di jendela private, login sebagai B dan buka `/toko/pesanan/<id pesanan A yang dibayar>/nota`.
+- **Hasil yang diharapkan:**
+  - Langkah 1: nota terbuka di `/toko/pesanan/<id>/nota` dengan "Waste & Wishes", alamat dan Instagram WW, "Nota pembelian", nomor pesanan, tanda LUNAS, tanggal pesan dan bayar (WIB), nama dan email pembeli, nama dan telepon penerima, alamat pengiriman, "Midtrans" dengan Order ID berawalan `toko-`, isi dengan harga beli, dan Total Rp65.000.
+  - Langkah 2: pratinjau cetak hanya berisi nota. Header, footer situs, tombol cetak, dan tautan kembali tidak ikut tercetak. PDF tersimpan.
+  - Langkah 3: nota tetap bisa dibuka untuk pesanan Selesai.
+  - Langkah 4: 404. Pesanan kedaluwarsa juga tidak punya tombol "Lihat nota" di riwayat.
+  - Langkah 5: 404. Nota pesanan akun lain tidak bisa dibuka lewat URL.
+- **Keadaan gagal yang dicek:**
+  - `/toko/pesanan/abc/nota`, `/toko/pesanan/0/nota`, dan `/toko/pesanan/999999/nota` → 404.
+  - Tanpa login, buka URL nota pesanan yang ada → dialihkan ke `/auth/login`.
 - **Hasil uji terakhir:** belum diuji

@@ -52,12 +52,12 @@ export async function buatPembayaranSnapToko(
         name: `Pesanan toko WW #${pesanan.idTransaksi}`,
       },
     ],
-    // TUGAS 3.9 (#178): ganti tujuan kembali ke /toko/pesanan setelah halaman riwayat
-    // pesanan ada. URL Snap yang belum dibayar tersimpan di pembayaran_toko.redirect_url.
+    // Kembali ke riwayat pesanan (3.9). Pesanan yang belum dibayar bisa dibuka lagi dari
+    // sana lewat pembayaran_toko.redirect_url selama batas bayarnya belum lewat.
     callbacks: {
-      finish: `${pesanan.appBaseUrl}/toko`,
-      unfinish: `${pesanan.appBaseUrl}/toko`,
-      error: `${pesanan.appBaseUrl}/toko`,
+      finish: `${pesanan.appBaseUrl}/toko/pesanan`,
+      unfinish: `${pesanan.appBaseUrl}/toko/pesanan`,
+      error: `${pesanan.appBaseUrl}/toko/pesanan`,
     },
     expiry: { unit: "minute", duration: MENIT_KEDALUWARSA_TOKO },
   });
