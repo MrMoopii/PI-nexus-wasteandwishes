@@ -1,9 +1,4 @@
-import {
-  LABEL_STATUS_PERMINTAAN,
-  STATUS_PERMINTAAN,
-  type StatusPermintaan,
-  type KendalaProduk,
-} from "./types";
+import type { StatusPermintaan, KendalaProduk } from "./types";
 
 /** Aturan bisnis permintaan produk tanpa database (kode tugas 3.7).
     Daftar dan label status berasal dari types.ts; di sini hanya transisi
@@ -31,12 +26,6 @@ export function bolehTransisi(
 ): boolean {
   return STATUS_PERMINTAAN_TUJUAN[dari]?.includes(tujuan) ?? false;
 }
-
-/** Daftar status untuk pilihan filter, urut sesuai alur. */
-export const DAFTAR_STATUS_PERMINTAAN = STATUS_PERMINTAAN;
-
-/** Label tampilan setiap status, untuk filter dan badge. */
-export const LABEL_PERMINTAAN = LABEL_STATUS_PERMINTAAN;
 
 // Aturan toko: fungsi murni tanpa database dan tanpa sesi, jadi bisa dipakai di server
 // maupun di komponen klien.
