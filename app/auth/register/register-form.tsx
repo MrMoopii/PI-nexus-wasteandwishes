@@ -4,10 +4,16 @@ import { register } from "./actions";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { jalurKembaliAman, tambahCallbackUrl } from "@/lib/callback-url";
 
+/**
+ * Form daftar akun dengan email dan password. Setelah berhasil, pengguna diarahkan ke halaman
+ * login dengan ?callbackUrl= yang sama jika ada dan aman (3.12).
+ */
 export default function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const kembaliKe = jalurKembaliAman(searchParams.get("callbackUrl"));
   const [username, setName] = useState("");
   const [namaPelanggan, setNamaPelanggan] = useState("");
   const [email, setEmail] = useState("");
@@ -49,9 +55,8 @@ export default function RegisterForm() {
       if (result?.error) {
         setError(result.error);
       } else {
-        const callbackUrl = searchParams.get("callbackUrl");
-        if (callbackUrl && callbackUrl.startsWith("/")) {
-          router.push(`/auth/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+        if (kembaliKe !== null) {
+          router.push(tambahCallbackUrl("/auth/login", kembaliKe));
         } else {
           router.push("/auth/login?registered=true");
         }
@@ -229,7 +234,7 @@ export default function RegisterForm() {
         <p className="mt-6 text-center text-gray-600">
           Sudah punya akun?{" "}
           <Link
-            href="/auth/login"
+            href={tambahCallbackUrl("/auth/login", kembaliKe)}
             className="text-teal-600 font-semibold hover:underline"
           >
             Masuk sini

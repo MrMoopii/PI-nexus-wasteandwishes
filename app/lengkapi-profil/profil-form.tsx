@@ -4,7 +4,17 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { lengkapiProfil } from "./actions";
 
-export default function ProfilForm({ email }: { email: string }) {
+/**
+ * Form melengkapi profil setelah login Google pertama. Setelah tersimpan, pengguna diarahkan
+ * ke kembaliKe (callbackUrl yang sudah dicek halaman, 3.12), selain itu ke beranda.
+ */
+export default function ProfilForm({
+  email,
+  kembaliKe,
+}: {
+  email: string;
+  kembaliKe: string | null;
+}) {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [namaPelanggan, setNamaPelanggan] = useState("");
@@ -32,7 +42,7 @@ export default function ProfilForm({ email }: { email: string }) {
         setError(result.error);
         return;
       } else {
-        router.push("/");
+        router.push(kembaliKe ?? "/");
         router.refresh();
       }
     } catch {
