@@ -592,6 +592,7 @@ Proyek ini menyalakan `cacheComponents`. Saat build, Next.js mencoba membuat ver
   | Cek login                          | `requireLogin()` di `lib/require-login.ts`                                                |
   | Cek admin                          | `requireAdmin()` di `lib/require-admin.ts`                                                |
   | Aturan sesi idle                   | `hitungIdle()` di `lib/session.ts`                                                        |
+  | Tujuan kembali setelah login       | `jalurKembaliAman()` (cek `?callbackUrl=`) dan `tambahCallbackUrl()` di `lib/callback-url.ts` |
   | Midtrans Snap                      | `getMidtransSnap()` di `lib/midtrans.ts`                                                  |
   | Pembayaran pesanan toko            | `lib/pembayaran-toko/`: `snap.ts`, `pesanan.ts`, `pembatalan.ts` (stok, pesanan lewat batas), `notifikasi.ts` |
   | URL dan penghapusan file ImageKit  | `lib/imagekit.ts`                                                                         |
