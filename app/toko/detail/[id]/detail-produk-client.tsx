@@ -8,7 +8,7 @@ import type { produk } from "@/lib/db/schema";
 import { tambahKeKeranjang as tambahKeKeranjangServer } from "@/app/toko/keranjang/actions";
 import { FormPermintaan } from "@/app/toko/detail/[id]/_components/form-permintaan";
 import type { NilaiIsianPermintaan } from "@/features/toko/validasi/permintaan";
-import { isCaraBeli } from "@/features/toko/types";
+import { kendalaProdukKeranjang } from "@/features/toko/aturan";
 
 type Produk = typeof produk.$inferSelect;
 
@@ -36,9 +36,14 @@ export default function DetailProdukClient({
   const [pesanKeranjang, setPesanKeranjang] = useState<string | null>(null);
   const [sedangMenambah, setSedangMenambah] = useState(false);
   const harga = Number(produkUtama.hargaProduk);
-  const stokHabis = produkUtama.jumlahStok === 0;
-  const permintaan =
-    isCaraBeli(produkUtama.caraBeli) && produkUtama.caraBeli === "permintaan";
+  const kendala = kendalaProdukKeranjang({
+    statusProduk: produkUtama.statusProduk,
+    caraBeli: produkUtama.caraBeli,
+    jumlah: 1,
+    stok: produkUtama.jumlahStok,
+  });
+  const stokHabis = kendala === "stok_kurang";
+  const permintaan = kendala === "permintaan";
 
   function ubahJumlah(nilai: number): void {
     if (!Number.isInteger(nilai)) return;

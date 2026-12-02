@@ -27,8 +27,8 @@ Kode tugas mengikuti issue Tahap 3. Satu file dipegang pemilik kode tugasnya (`C
 | `components/badge-status-permintaan.tsx`               | `BadgeStatusPermintaan`: badge status permintaan dengan `LABEL_STATUS_PERMINTAAN`, untuk riwayat pelanggan serta daftar dan detail admin. Satu-satunya tempat varian warna status permintaan | 3.17       |
 | `components/item-pesanan.tsx`                          | `TabelItemPesanan`: isi pesanan (produk, jumlah, harga satuan dari `harga_beli`, subtotal) dan total dari `transaksi.total_harga`, dengan lebar kolom tetap. Dipakai riwayat, detail admin, dan nota | 3.9        |
 | `app/admin/produk/`                                    | Isian "Cara beli" di form admin produk. Isian-nya dipisah ke `components/admin/produk-isian.tsx`, form induk `components/admin/ProdukForm.tsx`. `tambahProduk()` dan `updateProduk()` memvalidasi `caraBeli` dengan `skemaCaraBeli.safeParse(formData.get("caraBeli") ?? "keranjang")` tanpa `as` (3.12) | 3.6, 3.12  |
-| `app/toko/etalase-produk.tsx`, `app/toko/detail/[id]/` | Produk `permintaan` menampilkan penanda "Permintaan" di etalase dan form permintaan di detail produk, bukan tombol keranjang. Baris "Stok tersedia" hanya untuk produk keranjang (3.12). `page.tsx` mengirim `sudahLogin` (sesi valid dan tidak idle) ke komponen klien | 3.6, 3.12  |
-| `app/toko/keranjang/actions.ts`                        | `tambahKeKeranjang()` menolak produk `permintaan` di server                                                                                                                  | 3.6        |
+| `app/toko/etalase-produk.tsx`, `app/toko/detail/[id]/` | Produk `permintaan` menampilkan penanda "Permintaan" di etalase dan form permintaan di detail produk, bukan tombol keranjang. Baris "Stok tersedia" hanya untuk produk keranjang (3.12). Detail memakai `kendalaProdukKeranjang()` untuk menentukan form permintaan dan stok habis (3.15). `page.tsx` mengirim `sudahLogin` (sesi valid dan tidak idle) ke komponen klien | 3.6, 3.12, 3.15 |
+| `app/toko/keranjang/actions.ts`                        | `tambahKeKeranjang()` dan `ubahJumlahKeranjang()` memvalidasi kelayakan produk dengan `kendalaProdukKeranjang()` di server (3.15)                                                | 3.6, 3.15  |
 | `app/toko/detail/[id]/_components/form-permintaan.tsx` | Form permintaan di detail produk: jumlah kg, nama/telepon/alamat PIC, catatan; terisi awal dari profil. Belum login atau sesi idle: tombol "Masuk untuk mengajukan permintaan" ke `/auth/login?callbackUrl=/toko/detail/<id>`. Setelah terkirim, form diganti pesan sukses dengan tautan "Lihat Permintaan Saya" dan tombol "Ajukan permintaan lain" yang memasang ulang form (3.12). Teks di atas form: produk tidak dibeli lewat keranjang, dan harga, ongkos kirim, serta pembayaran diurus tim WW lewat telepon ke PIC (3.17) | 3.6, 3.12, 3.17 |
 | `app/admin/permintaan-produk/`, `app/toko/permintaan/` | Halaman admin daftar+detail permintaan produk (`/admin/permintaan-produk`) dan riwayat permintaan pelanggan (`/toko/permintaan`) dengan tombol batalkan (3.7). Riwayat menampilkan keterangan setiap status di bawah badge. Form ubah status admin menampilkan pesan sukses, juga setelah status menjadi selesai atau dibatalkan. Filter status admin (`_components/filter-status.tsx`) berupa Server Component (3.17) | 3.7, 3.17  |
 | `app/toko/checkout/`                                   | Halaman checkout: ringkasan keranjang dengan harga terkini dan keterangan ongkir di luar sistem (`_components/ringkasan-checkout.tsx`), form penerima dan tombol Bayar (`_components/form-checkout.tsx`), kerangka, dan `error.tsx` | 3.8        |
@@ -130,13 +130,3 @@ Catatan untuk tugas lain yang belum di-merge. Format entri dan cara menulisnya a
   dan detail `/admin/pesanan-toko/[id]` sudah ada dan sudah dicek `requireAdmin()` di query dan
   Server Action, jadi menu cukup menambah satu entri. Penanda menu aktif `isLinkActive()` sudah
   mencakup halaman detail karena memakai awalan `/admin/pesanan-toko/`.
-- **Untuk 3.15 (#201, @Mity-U), dari 3.13 (#199):** pakai `kendalaProdukKeranjang()` dari
-  `features/toko/aturan.ts` di `tambahKeKeranjang()` dan `ubahJumlahKeranjang()`
-  (`app/toko/keranjang/actions.ts`) serta di halaman detail produk (`app/toko/detail/[id]/`),
-  supaya aturan "boleh dibeli lewat keranjang" sama dengan checkout. Fungsinya murni (tanpa
-  database), jadi bisa dipakai di server maupun komponen klien. Masukannya
-  `{ statusProduk, caraBeli, jumlah, stok }`, hasilnya `KendalaProduk` (`"nonaktif"`,
-  `"permintaan"`, `"stok_kurang"`, tipe di `features/toko/types.ts`) atau `null` jika boleh.
-  Contoh pemakaian ada di `getDataCheckout()` (`features/toko/queries/checkout.ts`), dan
-  teks pesan setiap kendala di `pesanKendala()`
-  (`app/toko/checkout/_components/ringkasan-checkout.tsx`).
