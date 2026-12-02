@@ -269,6 +269,82 @@ $uji$;
 - **Keadaan gagal yang dicek:** produk keranjang tetap bisa masuk keranjang seperti biasa.
 - **Hasil uji terakhir:** belum diuji
 
+## TKO-30: Admin menambah toko mitra beserta produk yang dijual
+
+- **Kode tugas:** 3.4
+- **Peran:** admin
+- **Persiapan data:** satu akun admin (`CONTRIBUTING.md` bagian 6.4), minimal dua produk aktif dan satu produk nonaktif di `/admin/produk`.
+- **Langkah:**
+  1. Buka `/admin/toko-mitra`, klik **Tambah Toko**.
+  2. Isi nama, alamat, koordinat `-7.7829, 110.3671`, jam buka, kontak. Centang dua produk aktif dan centang **Toko aktif**. Simpan.
+  3. Di SQL Editor, jalankan:
+     ```sql
+     SELECT t.id_toko, t.nama_toko, t.latitude, t.longitude, t.aktif, count(pt.produk_id) AS jumlah_produk
+     FROM toko_mitra t LEFT JOIN produk_toko pt ON pt.toko_id = t.id_toko
+     WHERE t.nama_toko = '<nama toko uji>' GROUP BY t.id_toko;
+     ```
+- **Hasil yang diharapkan:**
+  - Langkah 2: pesan "Toko berhasil disimpan." dan tombol menjadi "Tersimpan" (nonaktif). Buka `/admin/toko-mitra`: toko tampil dengan status Aktif dan "2 produk".
+  - Langkah 3: `latitude` -7.782900, `longitude` 110.367100, `aktif` true, `jumlah_produk` 2.
+- **Keadaan gagal yang dicek:**
+  - Koordinat berupa URL Google Maps, format lain, atau lebih dari enam angka di belakang koma → ditolak dengan pesan per isian.
+  - Latitude di luar −90…90 atau longitude di luar −180…180 → ditolak dengan pesan rentang.
+  - Nama atau alamat kosong → ditolak dengan pesan wajib diisi.
+  - ID produk nonaktif yang disisipkan lewat DevTools (ubah `value` checkbox) → tidak masuk `produk_toko`.
+  - Centang produk kosong → toko tetap tersimpan dengan 0 produk.
+  - Belum login atau akun bukan admin → dialihkan; Server Action menolak.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-31: Admin mengubah toko dan mengganti daftar produk
+
+- **Kode tugas:** 3.4
+- **Peran:** admin
+- **Persiapan data:** satu toko mitra dari TKO-30 dengan dua produk, minimal tiga produk aktif.
+- **Langkah:**
+  1. Di `/admin/toko-mitra`, klik **Ubah** pada toko uji.
+  2. Ubah nama dan koordinat, hapus centang satu produk, centang satu produk lain. Simpan.
+  3. Muat ulang form ubah dan jalankan query TKO-30 untuk toko yang sama.
+- **Hasil yang diharapkan:**
+  - Langkah 2: pesan "Perubahan toko disimpan."
+  - Langkah 3: nilai baru tersimpan, centang sesuai pilihan terakhir, `jumlah_produk` sesuai (produk yang dilepas hilang, produk baru masuk). Tidak ada baris ganda di `produk_toko`.
+- **Keadaan gagal yang dicek:**
+  - ID toko tidak valid di URL (`/admin/toko-mitra/edit/abc`) → 404.
+  - ID toko yang tidak ada (`/admin/toko-mitra/edit/999999`) → 404.
+  - Isian tidak valid → pesan per isian, centang dan teks terakhir tetap tampil.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-32: Admin menonaktifkan toko mitra
+
+- **Kode tugas:** 3.4
+- **Peran:** admin
+- **Persiapan data:** satu toko mitra aktif dari TKO-30.
+- **Langkah:**
+  1. Di `/admin/toko-mitra`, klik **Nonaktifkan** pada toko uji, lalu konfirmasi di dialog.
+  2. Jalankan `SELECT aktif FROM toko_mitra WHERE nama_toko = '<nama toko uji>';`.
+  3. Buka form ubah toko, centang **Toko aktif**, simpan.
+- **Hasil yang diharapkan:**
+  - Langkah 1: dialog tertutup, status berubah menjadi Nonaktif, tombol Nonaktifkan hilang, baris toko dan produknya tetap ada.
+  - Langkah 2: `aktif` false. Tidak ada baris `toko_mitra` yang terhapus.
+  - Langkah 3: status kembali Aktif, membuktikan nonaktif bukan hapus.
+- **Keadaan gagal yang dicek:** Esc pada dialog sama dengan Batal (tidak ada perubahan); akun bukan admin tidak bisa memanggil aksi.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-33: Akses halaman admin toko mitra
+
+- **Kode tugas:** 3.4
+- **Peran:** publik, pelanggan, admin
+- **Persiapan data:** satu akun `user` dan satu akun admin.
+- **Langkah:**
+  1. Tanpa login, buka `/admin/toko-mitra`, `/admin/toko-mitra/tambah`, dan `/admin/toko-mitra/edit/1`.
+  2. Login sebagai `user`, ulangi ketiga URL.
+  3. Login sebagai admin, biarkan sesi idle, lalu submit form tambah toko.
+- **Hasil yang diharapkan:**
+  - Langkah 1: dialihkan ke halaman login.
+  - Langkah 2: dialihkan ke beranda (bukan admin).
+  - Langkah 3: pesan "Sesi Anda telah berakhir…", tidak ada toko baru.
+- **Keadaan gagal yang dicek:** belum login, bukan admin, sesi idle.
+- **Hasil uji terakhir:** belum diuji
+
 ## Data uji bersama untuk checkout (3.8)
 
 Jalankan di SQL Editor branch Neon pribadimu (`CONTRIBUTING.md` bagian 6.5). Ganti `<email akun uji>` dengan email akun berperan `user`. Skenario yang menunggu notifikasi Midtrans memakai `pnpm build`, `pnpm start`, dan ngrok, dengan URL notifikasi di dashboard Midtrans sandbox diarahkan ke `https://<domain-ngrok>/api/midtrans/notification` (`CONTRIBUTING.md` bagian 5.1). Permintaan yang masuk dan responsnya terlihat di `http://127.0.0.1:4040`.
