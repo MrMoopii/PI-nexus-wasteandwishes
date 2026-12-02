@@ -152,36 +152,40 @@ export function KartuEvent({ event, fromTab, sudahLewat }: KartuEventProps) {
             />
           )}
           {fromTab !== "lalu" && (
-            <button
-              type="button"
-              onClick={handleArsip}
-              aria-label={`Arsipkan event ${event.namaEvent}`}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-(--hx-ink-6, #e5e7eb) bg-white text-(--hx-ink-2) shadow-xs transition-all hover:bg-gray-50 hover:text-(--hx-accent)"
-            >
-              {/* Ikon arsip versi inline, tanpa menambah dependensi. */}
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-4 w-4"
-                aria-hidden="true"
+            <div className="relative inline-flex group">
+              <button
+                type="button"
+                onClick={handleArsip}
+                aria-label={`Arsipkan event ${event.namaEvent}`}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-(--hx-ink-6, #e5e7eb) bg-white text-(--hx-ink-2) shadow-xs cursor-pointer transition-all hover:bg-gray-50 hover:text-(--hx-accent)"
               >
-                <rect x="3" y="3" width="18" height="14" rx="2" ry="2" />
-                <path d="M14 2h4a2 2 0 0 1 2 2v14" />
-              </svg>
-            </button>
+                {/* Ikon arsip versi inline, tanpa menambah dependensi. */}
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-4 w-4"
+                  aria-hidden="true"
+                >
+                  <rect x="3" y="3" width="18" height="14" rx="2" ry="2" />
+                  <path d="M14 2h4a2 2 0 0 1 2 2v14" />
+                </svg>
+              </button>
+              <span className="absolute -top-9 left-1/2 -translate-x-1/2 z-20 inline-block px-2 py-1 text-xs text-white bg-gray-900/90 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none backdrop-blur-sm">
+                Arsip
+              </span>
+            </div>
           )}
           <Link
             href={`/admin/events/edit/${event.idEvent}?from=${fromTab}&t=${crypto.randomUUID()}`}
             prefetch={false}
             className="inline-flex items-center gap-2 rounded-lg border border-(--hx-ink-6, #e5e7eb) bg-white px-4 py-2 text-xs font-semibold text-(--hx-ink-2) shadow-xs transition-all hover:bg-gray-50 hover:text-(--hx-accent)"
           >
-            <span>Edit Event</span>
-            <span aria-hidden="true">➔</span>
+            <span>Edit</span>
           </Link>
         </div>
       </div>
