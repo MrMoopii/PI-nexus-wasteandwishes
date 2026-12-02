@@ -120,8 +120,8 @@ function IsiPermintaan({
   return (
     <>
       <p className="mt-1 text-sm text-slate-600">
-        Isi detail permintaan. Tim kami akan menghubungi Anda untuk
-        menindaklanjutinya.
+        Produk ini tidak dibeli lewat keranjang. Isi detail permintaan di bawah.
+        Harga, ongkos kirim, dan pembayaran diurus tim WW lewat telepon ke PIC.
       </p>
 
       <form action={aksi} noValidate className="mt-5 space-y-5">

@@ -51,3 +51,20 @@ export function tanggalHariIniJakarta(): string {
     new Date(),
   );
 }
+
+/**
+ * Tanggal dan jam dari kolom `timestamp` dalam WIB, misalnya "2 Des 2026, 20.50 WIB".
+ * Zona ditulis langsung supaya jamnya sama di laptop (WIB) dan di Vercel (UTC)
+ * (CONTRIBUTING 9.2). Kolom `date` tetap memakai formatTanggal().
+ */
+export function formatWaktuJakarta(waktu: Date): string {
+  const teks = waktu.toLocaleString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+  });
+  return `${teks} WIB`;
+}

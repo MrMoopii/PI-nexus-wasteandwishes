@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { STATUS_PERMINTAAN } from "../types";
-import { DAFTAR_STATUS_PERMINTAAN } from "../aturan";
 
 // Skema input halaman dan aksi admin permintaan produk (kode tugas 3.7,
 // CONTRIBUTING 9.8). File ini dipakai halaman server dan form klien, jadi
@@ -53,9 +52,7 @@ export type NilaiIsianUbahStatus = Partial<
 export const skemaFilterStatus = z.object({
   status: z.preprocess(
     (nilai) => (nilai === "" ? undefined : nilai),
-    z
-      .enum(DAFTAR_STATUS_PERMINTAAN, { error: "Status tidak dikenal." })
-      .optional(),
+    z.enum(STATUS_PERMINTAAN, { error: "Status tidak dikenal." }).optional(),
   ),
 });
 

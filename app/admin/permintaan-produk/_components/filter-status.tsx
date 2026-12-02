@@ -1,11 +1,9 @@
-"use client";
-
 import Link from "next/link";
-import type { StatusPermintaan } from "@/features/toko/types";
 import {
-  DAFTAR_STATUS_PERMINTAAN,
-  LABEL_PERMINTAAN,
-} from "@/features/toko/aturan";
+  LABEL_STATUS_PERMINTAAN,
+  STATUS_PERMINTAAN,
+  type StatusPermintaan,
+} from "@/features/toko/types";
 
 type FilterStatusProps = {
   statusAktif?: StatusPermintaan;
@@ -14,12 +12,13 @@ type FilterStatusProps = {
 /**
  * Tombol filter status halaman daftar permintaan (kode tugas 3.7).
  * Klik mengubah ?status= di URL; kosong berarti semua status.
- * Komponen klien kecil karena hanya membaca status aktif dari props.
+ * Server Component: isinya hanya Link tanpa state atau event, dan status
+ * aktif datang dari props (CONTRIBUTING 4.2 no. 4, 3.17).
  */
 export function FilterStatus({ statusAktif }: FilterStatusProps) {
   const opsi: (StatusPermintaan | undefined)[] = [
     undefined,
-    ...DAFTAR_STATUS_PERMINTAAN,
+    ...STATUS_PERMINTAAN,
   ];
   const kelasTombol = (aktif: boolean) =>
     `rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
@@ -41,9 +40,7 @@ export function FilterStatus({ statusAktif }: FilterStatusProps) {
             href={hrefUntuk(status)}
             className={kelasTombol(aktif)}
           >
-            {status === undefined
-              ? "Semua"
-              : LABEL_PERMINTAAN[status]}
+            {status === undefined ? "Semua" : LABEL_STATUS_PERMINTAAN[status]}
           </Link>
         );
       })}
