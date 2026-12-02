@@ -83,6 +83,20 @@ export const LABEL_STATUS_PERMINTAAN: Record<StatusPermintaan, string> = {
   dibatalkan: "Dibatalkan",
 };
 
+/**
+ * Penjelasan setiap status permintaan untuk pelanggan, di bawah badge riwayat (3.17).
+ * Teks ini hanya ditulis di sini. Pembayaran produk by request masih di luar website,
+ * jadi jika 3.18 memasang pembayaran online, ubah teks ini bersama teks cara bayar di
+ * app/toko/detail/[id]/_components/form-permintaan.tsx.
+ */
+export const KETERANGAN_STATUS_PERMINTAAN: Record<StatusPermintaan, string> = {
+  baru: "Menunggu ditinjau tim WW.",
+  diproses:
+    "Permintaan diterima. Tim WW akan menghubungi PIC untuk harga, ongkos kirim, dan pembayaran.",
+  selesai: "Pesanan sudah dikirim.",
+  dibatalkan: "Permintaan dibatalkan.",
+};
+
 // Bentuk data untuk tampilan. Nama kolom diambil dari skema (CONTRIBUTING 9.2),
 // lalu kolom status/pilihan diganti tipe sempitnya dan kolom numeric menjadi number.
 // Kolom timestamp tetap Date.
