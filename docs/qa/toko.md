@@ -1,6 +1,6 @@
 # Skenario uji: toko
 
-Nomor `TKO-01` sampai `TKO-09` disediakan untuk skema tabel toko dan toko mitra (kode tugas 3.1). Skenario halaman dan aksi ditambahkan oleh kode tugas 3.4–3.10 di PR masing-masing.
+Blok nomor per kode tugas (`docs/qa/README.md`): 3.1 → `TKO-01` sampai `TKO-09` (skema tabel toko dan toko mitra), 3.6 → `TKO-10` sampai `TKO-19`, 3.8 → `TKO-20` sampai `TKO-29` (termasuk lanjutannya 3.14), 3.4 → `TKO-30` sampai `TKO-39`, dan 3.7 → `TKO-40` sampai `TKO-49`. Kode tugas lain mengambil blok kosong berikutnya dan menuliskannya di paragraf ini.
 
 Data uji diisi lewat SQL Editor Neon di branch `development` (`CONTRIBUTING.md` bagian 6.5).
 
@@ -269,82 +269,6 @@ $uji$;
 - **Keadaan gagal yang dicek:** produk keranjang tetap bisa masuk keranjang seperti biasa.
 - **Hasil uji terakhir:** belum diuji
 
-## TKO-30: Admin menambah toko mitra beserta produk yang dijual
-
-- **Kode tugas:** 3.4
-- **Peran:** admin
-- **Persiapan data:** satu akun admin (`CONTRIBUTING.md` bagian 6.4), minimal dua produk aktif dan satu produk nonaktif di `/admin/produk`.
-- **Langkah:**
-  1. Buka `/admin/toko-mitra`, klik **Tambah Toko**.
-  2. Isi nama, alamat, koordinat `-7.7829, 110.3671`, jam buka, kontak. Centang dua produk aktif dan centang **Toko aktif**. Simpan.
-  3. Di SQL Editor, jalankan:
-     ```sql
-     SELECT t.id_toko, t.nama_toko, t.latitude, t.longitude, t.aktif, count(pt.produk_id) AS jumlah_produk
-     FROM toko_mitra t LEFT JOIN produk_toko pt ON pt.toko_id = t.id_toko
-     WHERE t.nama_toko = '<nama toko uji>' GROUP BY t.id_toko;
-     ```
-- **Hasil yang diharapkan:**
-  - Langkah 2: pesan "Toko berhasil disimpan." dan tombol menjadi "Tersimpan" (nonaktif). Buka `/admin/toko-mitra`: toko tampil dengan status Aktif dan "2 produk".
-  - Langkah 3: `latitude` -7.782900, `longitude` 110.367100, `aktif` true, `jumlah_produk` 2.
-- **Keadaan gagal yang dicek:**
-  - Koordinat berupa URL Google Maps, format lain, atau lebih dari enam angka di belakang koma → ditolak dengan pesan per isian.
-  - Latitude di luar −90…90 atau longitude di luar −180…180 → ditolak dengan pesan rentang.
-  - Nama atau alamat kosong → ditolak dengan pesan wajib diisi.
-  - ID produk nonaktif yang disisipkan lewat DevTools (ubah `value` checkbox) → tidak masuk `produk_toko`.
-  - Centang produk kosong → toko tetap tersimpan dengan 0 produk.
-  - Belum login atau akun bukan admin → dialihkan; Server Action menolak.
-- **Hasil uji terakhir:** belum diuji
-
-## TKO-31: Admin mengubah toko dan mengganti daftar produk
-
-- **Kode tugas:** 3.4
-- **Peran:** admin
-- **Persiapan data:** satu toko mitra dari TKO-30 dengan dua produk, minimal tiga produk aktif.
-- **Langkah:**
-  1. Di `/admin/toko-mitra`, klik **Ubah** pada toko uji.
-  2. Ubah nama dan koordinat, hapus centang satu produk, centang satu produk lain. Simpan.
-  3. Muat ulang form ubah dan jalankan query TKO-30 untuk toko yang sama.
-- **Hasil yang diharapkan:**
-  - Langkah 2: pesan "Perubahan toko disimpan."
-  - Langkah 3: nilai baru tersimpan, centang sesuai pilihan terakhir, `jumlah_produk` sesuai (produk yang dilepas hilang, produk baru masuk). Tidak ada baris ganda di `produk_toko`.
-- **Keadaan gagal yang dicek:**
-  - ID toko tidak valid di URL (`/admin/toko-mitra/edit/abc`) → 404.
-  - ID toko yang tidak ada (`/admin/toko-mitra/edit/999999`) → 404.
-  - Isian tidak valid → pesan per isian, centang dan teks terakhir tetap tampil.
-- **Hasil uji terakhir:** belum diuji
-
-## TKO-32: Admin menonaktifkan toko mitra
-
-- **Kode tugas:** 3.4
-- **Peran:** admin
-- **Persiapan data:** satu toko mitra aktif dari TKO-30.
-- **Langkah:**
-  1. Di `/admin/toko-mitra`, klik **Nonaktifkan** pada toko uji, lalu konfirmasi di dialog.
-  2. Jalankan `SELECT aktif FROM toko_mitra WHERE nama_toko = '<nama toko uji>';`.
-  3. Buka form ubah toko, centang **Toko aktif**, simpan.
-- **Hasil yang diharapkan:**
-  - Langkah 1: dialog tertutup, status berubah menjadi Nonaktif, tombol Nonaktifkan hilang, baris toko dan produknya tetap ada.
-  - Langkah 2: `aktif` false. Tidak ada baris `toko_mitra` yang terhapus.
-  - Langkah 3: status kembali Aktif, membuktikan nonaktif bukan hapus.
-- **Keadaan gagal yang dicek:** Esc pada dialog sama dengan Batal (tidak ada perubahan); akun bukan admin tidak bisa memanggil aksi.
-- **Hasil uji terakhir:** belum diuji
-
-## TKO-33: Akses halaman admin toko mitra
-
-- **Kode tugas:** 3.4
-- **Peran:** publik, pelanggan, admin
-- **Persiapan data:** satu akun `user` dan satu akun admin.
-- **Langkah:**
-  1. Tanpa login, buka `/admin/toko-mitra`, `/admin/toko-mitra/tambah`, dan `/admin/toko-mitra/edit/1`.
-  2. Login sebagai `user`, ulangi ketiga URL.
-  3. Login sebagai admin, biarkan sesi idle, lalu submit form tambah toko.
-- **Hasil yang diharapkan:**
-  - Langkah 1: dialihkan ke halaman login.
-  - Langkah 2: dialihkan ke beranda (bukan admin).
-  - Langkah 3: pesan "Sesi Anda telah berakhir…", tidak ada toko baru.
-- **Keadaan gagal yang dicek:** belum login, bukan admin, sesi idle.
-- **Hasil uji terakhir:** belum diuji
-
 ## Data uji bersama untuk checkout (3.8)
 
 Jalankan di SQL Editor branch Neon pribadimu (`CONTRIBUTING.md` bagian 6.5). Ganti `<email akun uji>` dengan email akun berperan `user`. Skenario yang menunggu notifikasi Midtrans memakai `pnpm build`, `pnpm start`, dan ngrok, dengan URL notifikasi di dashboard Midtrans sandbox diarahkan ke `https://<domain-ngrok>/api/midtrans/notification` (`CONTRIBUTING.md` bagian 5.1). Permintaan yang masuk dan responsnya terlihat di `http://127.0.0.1:4040`.
@@ -553,4 +477,144 @@ WHERE t.status = 'menunggu_bayar'
   - Langkah 5: pesanan A tetap `kedaluwarsa`, dan stok Kompos tetap 5, **bukan** 7.
   - Langkah 6: pesanan A yang baru sudah `kedaluwarsa` sebelum dibayar. Notifikasi pembayarannya dijawab `200`, pesanan tetap `kedaluwarsa`, stok Kompos tetap 4, dan log server menulis "Pembayaran toko … berhasil, tetapi pembayarannya sudah berstatus kedaluwarsa." Di production, admin mengembalikan uang pembayaran seperti ini.
 - **Keadaan gagal yang dicek:** notifikasi `expire` dan kiriman ulangnya setelah pembersihan tidak mengembalikan stok lagi; pembayaran berhasil yang datang terlambat tidak menghidupkan pesanan yang sudah dibersihkan.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-30: Admin menambah toko mitra beserta produk yang dijual
+
+- **Kode tugas:** 3.4
+- **Peran:** admin
+- **Persiapan data:** satu akun admin (`CONTRIBUTING.md` bagian 6.4), minimal dua produk aktif dan satu produk nonaktif di `/admin/produk`.
+- **Langkah:**
+  1. Buka `/admin/toko-mitra`, klik **Tambah Toko**.
+  2. Isi nama, alamat, koordinat `-7.7829, 110.3671`, jam buka, kontak. Centang dua produk aktif dan centang **Toko aktif**. Simpan.
+  3. Di SQL Editor, jalankan:
+     ```sql
+     SELECT t.id_toko, t.nama_toko, t.latitude, t.longitude, t.aktif, count(pt.produk_id) AS jumlah_produk
+     FROM toko_mitra t LEFT JOIN produk_toko pt ON pt.toko_id = t.id_toko
+     WHERE t.nama_toko = '<nama toko uji>' GROUP BY t.id_toko;
+     ```
+- **Hasil yang diharapkan:**
+  - Langkah 2: pesan "Toko berhasil disimpan." dan tombol menjadi "Tersimpan" (nonaktif). Buka `/admin/toko-mitra`: toko tampil dengan status Aktif dan "2 produk".
+  - Langkah 3: `latitude` -7.782900, `longitude` 110.367100, `aktif` true, `jumlah_produk` 2.
+- **Keadaan gagal yang dicek:**
+  - Koordinat berupa URL Google Maps, format lain, atau lebih dari enam angka di belakang koma → ditolak dengan pesan per isian.
+  - Latitude di luar −90…90 atau longitude di luar −180…180 → ditolak dengan pesan rentang.
+  - Nama atau alamat kosong → ditolak dengan pesan wajib diisi.
+  - ID produk nonaktif yang disisipkan lewat DevTools (ubah `value` checkbox) → tidak masuk `produk_toko`.
+  - Centang produk kosong → toko tetap tersimpan dengan 0 produk.
+  - Belum login atau akun bukan admin → dialihkan; Server Action menolak.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-31: Admin mengubah toko dan mengganti daftar produk
+
+- **Kode tugas:** 3.4
+- **Peran:** admin
+- **Persiapan data:** satu toko mitra dari TKO-30 dengan dua produk, minimal tiga produk aktif.
+- **Langkah:**
+  1. Di `/admin/toko-mitra`, klik **Ubah** pada toko uji.
+  2. Ubah nama dan koordinat, hapus centang satu produk, centang satu produk lain. Simpan.
+  3. Muat ulang form ubah dan jalankan query TKO-30 untuk toko yang sama.
+- **Hasil yang diharapkan:**
+  - Langkah 2: pesan "Perubahan toko disimpan."
+  - Langkah 3: nilai baru tersimpan, centang sesuai pilihan terakhir, `jumlah_produk` sesuai (produk yang dilepas hilang, produk baru masuk). Tidak ada baris ganda di `produk_toko`.
+- **Keadaan gagal yang dicek:**
+  - ID toko tidak valid di URL (`/admin/toko-mitra/edit/abc`) → 404.
+  - ID toko yang tidak ada (`/admin/toko-mitra/edit/999999`) → 404.
+  - Isian tidak valid → pesan per isian, centang dan teks terakhir tetap tampil.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-32: Admin menonaktifkan toko mitra
+
+- **Kode tugas:** 3.4
+- **Peran:** admin
+- **Persiapan data:** satu toko mitra aktif dari TKO-30.
+- **Langkah:**
+  1. Di `/admin/toko-mitra`, klik **Nonaktifkan** pada toko uji, lalu konfirmasi di dialog.
+  2. Jalankan `SELECT aktif FROM toko_mitra WHERE nama_toko = '<nama toko uji>';`.
+  3. Buka form ubah toko, centang **Toko aktif**, simpan.
+- **Hasil yang diharapkan:**
+  - Langkah 1: dialog tertutup, status berubah menjadi Nonaktif, tombol Nonaktifkan hilang, baris toko dan produknya tetap ada.
+  - Langkah 2: `aktif` false. Tidak ada baris `toko_mitra` yang terhapus.
+  - Langkah 3: status kembali Aktif, membuktikan nonaktif bukan hapus.
+- **Keadaan gagal yang dicek:** Esc pada dialog sama dengan Batal (tidak ada perubahan); akun bukan admin tidak bisa memanggil aksi.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-33: Akses halaman admin toko mitra
+
+- **Kode tugas:** 3.4
+- **Peran:** publik, pelanggan, admin
+- **Persiapan data:** satu akun `user` dan satu akun admin.
+- **Langkah:**
+  1. Tanpa login, buka `/admin/toko-mitra`, `/admin/toko-mitra/tambah`, dan `/admin/toko-mitra/edit/1`.
+  2. Login sebagai `user`, ulangi ketiga URL.
+  3. Login sebagai admin, biarkan sesi idle, lalu submit form tambah toko.
+- **Hasil yang diharapkan:**
+  - Langkah 1: dialihkan ke halaman login.
+  - Langkah 2: dialihkan ke beranda (bukan admin).
+  - Langkah 3: pesan "Sesi Anda telah berakhir…", tidak ada toko baru.
+- **Keadaan gagal yang dicek:** belum login, bukan admin, sesi idle.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-40: Admin melihat daftar permintaan produk dengan filter status
+
+- **Kode tugas:** 3.7
+- **Peran:** admin
+- **Persiapan data:** satu akun admin, minimal satu permintaan berstatus `baru` (TKO-11), dan satu permintaan berstatus `diproses` (ubah lewat SQL: `UPDATE permintaan_produk SET status='diproses' WHERE id_permintaan=<id>;`).
+- **Langkah:**
+  1. Login sebagai admin, buka `/admin/permintaan-produk`.
+  2. Klik tombol filter "Diproses".
+  3. Klik tombol filter "Semua".
+  4. Klik baris permintaan untuk membuka detail.
+- **Hasil yang diharapkan:**
+  - Langkah 1: daftar menampilkan semua permintaan, lengkap dengan nama produk, jumlah kg, nama pelanggan, status (badge warna), dan waktu update terakhir.
+  - Langkah 2: hanya permintaan berstatus `diproses` yang tampil; lainnya tidak ada.
+  - Langkah 3: semua permintaan tampil kembali.
+  - Langkah 4: halaman detail menampilkan produk, jumlah, kontak PIC, alamat, catatan pelanggan, dan catatan admin, serta form ubah status.
+- **Keadaan gagal yang dicek:**
+  - URL `?status=xyz` (nilai di luar daftar) menghasilkan 404.
+  - URL `?status=` kosong dianggap semua.
+  - Akun `user` yang membuka `/admin/permintaan-produk` dialihkan ke login atau beranda (middleware).
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-41: Admin mengubah status permintaan sesuai alur
+
+- **Kode tugas:** 3.7
+- **Peran:** admin
+- **Persiapan data:** satu permintaan berstatus `baru` yang dibuat lewat TKO-11.
+- **Langkah:**
+  1. Buka detail permintaan `baru`, pilih status `diproses`, isi catatan admin (mis. "Menunggu bahan"), simpan.
+  2. Muat ulang halaman detail.
+  3. Pilih status `selesai`, isi catatan admin "Sudah dikirim", simpan.
+  4. Muat ulang; pastikan tidak ada pilihan status tujuan dari `selesai`.
+  5. Di SQL Editor, jalankan `UPDATE permintaan_produk SET status = 'diproses' WHERE id_permintaan = <id permintaan uji>;` untuk mengembalikan status ke `diproses`. Muat ulang detail, pilih `dibatalkan`, lalu simpan.
+- **Hasil yang diharapkan:**
+  - Langkah 2: badge status berubah menjadi `Diproses`, catatan admin muncul di bawah "Catatan admin".
+  - Langkah 3: status berubah ke `Selesai`, catatan admin diperbarui.
+  - Langkah 4: form menampilkan pesan "Permintaan berstatus Selesai tidak bisa diubah lagi." dan tidak ada tombol simpan.
+  - Langkah 5: status `dibatalkan` berhasil.
+- **Keadaan gagal yang dicek:**
+  - Dua tab bersamaan di status `baru`: tab A mengubah ke `diproses`, tab B (yang belum di-refresh, masih menampilkan `baru`) mencoba mengubah ke `dibatalkan` → ditolak dengan pesan "Status sudah berubah di tempat lain. Muat ulang halaman." karena `statusAsal` dari form tab B adalah `baru`, bukan `diproses`.
+  - Transisi yang tidak diizinkan ditolak di server, bukan hanya disembunyikan di form: di detail permintaan `diproses`, ubah `value` salah satu opsi status menjadi `baru` lewat DevTools lalu simpan. Pesan gagal tampil dan status tetap `diproses`.
+  - Akun `user` memanggil `ubahStatusPermintaan()` langsung → ditolak `requireAdmin()`.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-42: Pelanggan melihat riwayat permintaan dan membatalkan
+
+- **Kode tugas:** 3.7
+- **Peran:** pelanggan dan pelanggan lain
+- **Persiapan data:** dua akun `user` (A dan B), masing-masing membuat satu permintaan `baru` lewat TKO-11.
+- **Langkah:**
+  1. Login sebagai A, buka `/toko/permintaan`.
+  2. Login sebagai B di tab lain, buka `/toko/permintaan`.
+  3. Sebagai A, klik "Batalkan permintaan" pada permintaan miliknya.
+  4. Di SQL Editor, jalankan `SELECT status FROM permintaan_produk WHERE id_permintaan=<id permintaan B>;`.
+- **Hasil yang diharapkan:**
+  - Langkah 1: hanya permintaan milik A yang tampil (termasuk status, catatan, dan tombol batalkan). Permintaan B tidak ada.
+  - Langkah 2: hanya permintaan milik B yang tampil. Permintaan A tidak ada.
+  - Langkah 3: pesan sukses "Permintaan dibatalkan." muncul; setelah revalidate, tombol batalkan hilang dan status berubah menjadi `dibatalkan`.
+  - Langkah 4: status permintaan B tetap `baru` (tidak ikut batal).
+- **Keadaan gagal yang dicek:**
+  - Mencoba membatalkan permintaan yang statusnya sudah `diproses` (ubah lewat SQL) → ditolak dengan "Permintaan tidak bisa dibatalkan. Muat ulang halaman."
+  - Memanggil `batalkanPermintaan()` dengan `idPermintaan` milik akun lain → ditolak (baris tidak cocok dengan `id_user` dari sesi).
+  - Akun admin memanggil `batalkanPermintaan()` → hanya bisa membatalkan permintaannya sendiri (kolom `id_user` dari sesi), tidak bisa membatalkan permintaan pelanggan lain.
 - **Hasil uji terakhir:** belum diuji
