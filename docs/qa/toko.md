@@ -316,8 +316,8 @@ $uji$;
   1. Sebagai admin, ubah cara beli produk tersebut menjadi `permintaan` di `/admin/produk`.
   2. Sebagai pelanggan, buka `/toko/keranjang` lalu ubah jumlah produk itu.
   3. Periksa isi keranjang di halaman dan jalankan `SELECT jumlah_produk FROM detail_keranjang WHERE produk_id = <id produk>;`.
-- **Hasil yang diharapkan:** langkah 2 ditolak dengan status 400 dan pesan "Produk ini diajukan lewat permintaan, bukan keranjang." Langkah 3 jumlah tersimpan tidak berubah.
-- **Keadaan gagal yang dicek:** produk nonaktif menghasilkan 404 "Produk tidak ditemukan."; jumlah melebihi stok menghasilkan 409 "Jumlah melebihi stok yang tersedia."; produk aktif dengan cara beli keranjang tetap dapat diubah. Server tetap menolak meskipun aksi dipanggil langsung tanpa UI.
+- **Hasil yang diharapkan:** langkah 2 menampilkan pesan "Produk ini diajukan lewat permintaan, bukan keranjang." Langkah 3 jumlah tersimpan tidak berubah.
+- **Keadaan gagal yang dicek:** produk nonaktif menampilkan "Produk tidak ditemukan."; jumlah melebihi stok menampilkan "Jumlah melebihi stok yang tersedia."; produk aktif dengan cara beli keranjang tetap dapat diubah. Untuk menguji server tanpa UI, ikuti pemanggilan aksi langsung di TKO-13.
 - **Hasil uji terakhir:** belum diuji
 
 ## Data uji bersama untuk checkout (3.8)

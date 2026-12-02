@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db";
 import { detailKeranjang, keranjang, produk } from "@/lib/db/schema";
 import { requireLogin } from "@/lib/require-login";
 import { kendalaProdukKeranjang } from "@/features/toko/aturan";
+import type { KendalaProduk } from "@/features/toko/types";
 
 export type ItemKeranjang = {
   id: number;
@@ -35,7 +36,7 @@ export type HasilAksiKeranjang = HasilGagal | HasilBerhasil;
 
 /** Memetakan kendala produk ke respons keranjang yang sudah dipakai pelanggan. */
 function hasilKendala(
-  kendala: ReturnType<typeof kendalaProdukKeranjang>,
+  kendala: KendalaProduk | null,
 ): HasilGagal | null {
   if (kendala === "nonaktif") return { ok: false, error: "Produk tidak ditemukan.", status: 404 };
   if (kendala === "permintaan") {
@@ -138,37 +139,32 @@ export async function tambahKeKeranjang(input: {
     return { ok: false, error: "Produk tidak ditemukan.", status: 404 };
   }
 
+  const idKeranjangLama = await cariKeranjang(cek.idUser);
+  const [itemLama] = idKeranjangLama === null
+    ? []
+    : await getDb()
+        .select({ jumlah: detailKeranjang.jumlahProduk })
+        .from(detailKeranjang)
+        .where(
+          and(
+            eq(detailKeranjang.keranjangId, idKeranjangLama),
+            eq(detailKeranjang.produkId, input.produkId),
+          ),
+        )
+        .limit(1);
+  const jumlahBaru = (itemLama?.jumlah ?? 0) + input.jumlah;
+
   const kendala = kendalaProdukKeranjang({
     statusProduk: produkDipilih.status,
     caraBeli: produkDipilih.caraBeli,
-    jumlah: input.jumlah,
+    jumlah: jumlahBaru,
     stok: produkDipilih.stok,
   });
   const gagal = hasilKendala(kendala);
   if (gagal) return gagal;
 
-  const idKeranjang = await buatAtauAmbilKeranjang(cek.idUser);
-  const itemLama = await getDb()
-    .select({ jumlah: detailKeranjang.jumlahProduk })
-    .from(detailKeranjang)
-    .where(
-      and(
-        eq(detailKeranjang.keranjangId, idKeranjang),
-        eq(detailKeranjang.produkId, input.produkId),
-      ),
-    )
-    .limit(1);
-  const jumlahBaru = (itemLama[0]?.jumlah ?? 0) + input.jumlah;
-
-  if (jumlahBaru > produkDipilih.stok) {
-    return {
-      ok: false,
-      error: "Jumlah melebihi stok yang tersedia.",
-      status: 409,
-    };
-  }
-
-  if (itemLama.length > 0) {
+  const idKeranjang = idKeranjangLama ?? await buatAtauAmbilKeranjang(cek.idUser);
+  if (itemLama) {
     await getDb()
       .update(detailKeranjang)
       .set({ jumlahProduk: jumlahBaru })
