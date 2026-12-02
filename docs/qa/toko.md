@@ -349,6 +349,8 @@ $uji$;
 
 Jalankan di SQL Editor branch Neon pribadimu (`CONTRIBUTING.md` bagian 6.5). Ganti `<email akun uji>` dengan email akun berperan `user`. Skenario yang menunggu notifikasi Midtrans memakai `pnpm build`, `pnpm start`, dan ngrok, dengan URL notifikasi di dashboard Midtrans sandbox diarahkan ke `https://<domain-ngrok>/api/midtrans/notification` (`CONTRIBUTING.md` bagian 5.1). Permintaan yang masuk dan responsnya terlihat di `http://127.0.0.1:4040`.
 
+Sejak 3.14, setiap checkout juga membatalkan pesanan `menunggu_bayar` milik siapa pun yang batas bayarnya sudah lewat lebih dari 15 menit, lalu mengembalikan stoknya. Sebelum skenario yang menghitung stok, pastikan query pesanan tertinggal di bawah tidak mengembalikan baris. Jika ada, stok produk uji bisa bertambah saat checkout.
+
 ```sql
 -- Dua produk keranjang untuk checkout: stok 5 dan stok 1 (kasus batas: dibeli sampai 0).
 INSERT INTO produk (nama_produk, jenis_produk, harga_produk, jumlah_stok)
@@ -368,6 +370,18 @@ SELECT d.produk_id, d.jumlah_produk
 FROM detail_keranjang d
 JOIN keranjang k ON k.id_keranjang = d.keranjang_id
 WHERE k.id_user = (SELECT id_user FROM users WHERE email = '<email akun uji>');
+
+-- Pesanan tertinggal: menunggu_bayar milik akun mana pun yang berisi produk uji (3.14).
+SELECT t.id_transaksi, t.id_user, p.order_id, p.tanggal_kedaluwarsa
+FROM transaksi t
+JOIN pembayaran_toko p ON p.transaksi_id = t.id_transaksi
+WHERE t.status = 'menunggu_bayar'
+  AND EXISTS (
+    SELECT 1
+    FROM detail_transaksi d
+    JOIN produk pr ON pr.id_produk = d.produk_id
+    WHERE d.transaksi_id = t.id_transaksi AND pr.nama_produk LIKE 'Uji 3.8 %'
+  );
 ```
 
 ## TKO-20: Checkout dan bayar di sandbox berhasil
@@ -409,19 +423,23 @@ WHERE k.id_user = (SELECT id_user FROM users WHERE email = '<email akun uji>');
 - **Keadaan gagal yang dicek:** notifikasi ganda tidak mengembalikan stok dua kali.
 - **Hasil uji terakhir:** belum diuji
 
-## TKO-22: Kartu ditolak (deny) membatalkan pesanan
+## TKO-22: Kartu ditolak, pesanan tetap menunggu bayar, lalu bayar dengan cara lain berhasil
 
-- **Kode tugas:** 3.8
+- **Kode tugas:** 3.8, 3.14
 - **Peran:** pelanggan
-- **Persiapan data:** data uji bersama checkout, keranjang berisi 1 Kompos.
+- **Persiapan data:** data uji bersama checkout, keranjang berisi 1 Kompos. Catat stok Kompos sebelum checkout.
 - **Langkah:**
-  1. Checkout sampai Snap terbuka, bayar dengan kartu kredit uji sandbox yang hasilnya ditolak (lihat daftar kartu uji di dokumentasi sandbox Midtrans).
-  2. Tunggu notifikasi `deny`, lalu jalankan query periksa.
-  3. Jika Snap menawarkan mencoba lagi, bayar dengan kartu uji yang berhasil, tunggu notifikasi, lalu periksa log server dan query lagi.
+  1. Checkout sampai Snap terbuka, lalu bayar dengan kartu kredit uji sandbox yang hasilnya ditolak (lihat daftar kartu uji di dokumentasi sandbox Midtrans). Jangan tutup Snap.
+  2. Tunggu notifikasi `deny`, lalu jalankan query periksa dan query ini (`<order_id>` dari query periksa):
+     ```sql
+     SELECT status_pembayaran, midtrans_transaction_id, redirect_url
+     FROM pembayaran_toko WHERE order_id = '<order_id>';
+     ```
+  3. Di Snap yang sama, bayar dengan cara lain yang berhasil, misalnya kartu uji yang berhasil. Jika Snap sudah tertutup, buka lagi `redirect_url` dari query langkah 2. Tunggu notifikasi, lalu jalankan query periksa lagi dan periksa log server.
 - **Hasil yang diharapkan:**
-  - Langkah 2: transaksi `dibatalkan`, pembayaran `ditolak`, stok Kompos kembali.
-  - Langkah 3 (jika Snap mengizinkan): notifikasi dijawab `200`, data tidak berubah, dan log server menulis "Pembayaran toko … berhasil, tetapi pembayarannya sudah berstatus ditolak." Catat hasil langkah ini di kolom hasil uji, karena menentukan apakah `deny` perlu diperlakukan berbeda.
-- **Keadaan gagal yang dicek:** pembayaran yang berhasil untuk pesanan yang sudah dibatalkan tidak menghidupkan pesanan itu diam-diam.
+  - Langkah 2: notifikasi dijawab `200 {"received":true}`. Transaksi tetap `menunggu_bayar`, pembayaran tetap `pending` dengan `midtrans_transaction_id` terisi, stok Kompos tetap berkurang 1, dan keranjang tetap kosong.
+  - Langkah 3: notifikasi dijawab `200`. Transaksi `dibayar`, pembayaran `berhasil`, stok Kompos tidak berubah lagi, dan log server tidak menulis "Pembayaran toko … berhasil, tetapi …".
+- **Keadaan gagal yang dicek:** `deny` tidak membatalkan pesanan dan tidak mengembalikan stok, jadi pembayaran berikutnya dengan `order_id` yang sama tidak perlu dikembalikan manual. Jika Snap tidak mengizinkan mencoba lagi setelah kartu ditolak, catat di kolom hasil uji: pesanan itu baru batal setelah lewat batas bayar (TKO-27).
 - **Hasil uji terakhir:** belum diuji
 
 ## TKO-23: Checkout ditolak karena isi keranjang
@@ -482,4 +500,57 @@ WHERE k.id_user = (SELECT id_user FROM users WHERE email = '<email akun uji>');
 - **Langkah:** ulangi `LGN-20`, `LGN-29`, `LGN-30`, dan `LGN-31` di `docs/qa/langganan.md`. Untuk toko, ulangi `LGN-30` dengan mengubah `pembayaran_toko.jumlah` sebelum membayar.
 - **Hasil yang diharapkan:** hasil langganan sama dengan yang tertulis di skenario itu. Notifikasi toko dengan nominal yang diubah dijawab `400 {"error":"Nominal transaksi tidak cocok."}`, dan pesanan tetap `menunggu_bayar`.
 - **Keadaan gagal yang dicek:** cabang toko tidak mengubah kontrak webhook untuk langganan.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-27: Pesanan lewat batas dibatalkan saat checkout berikutnya
+
+- **Kode tugas:** 3.14
+- **Peran:** pelanggan (dua akun)
+- **Persiapan data:** data uji bersama checkout dengan stok awal (Kompos 5, Pupuk 1), dan query pesanan tertinggal tidak mengembalikan baris. Dua akun berperan `user` dengan profil lengkap: akun A (akun uji) dan akun B. Skenario ini tidak menunggu notifikasi Midtrans, jadi ngrok tidak wajib.
+- **Langkah:**
+  1. Login sebagai A. Checkout 2 Kompos, klik **Bayar**, lalu tutup Snap tanpa memilih cara bayar. Ulangi dengan 1 Kompos. Catat `order_id` kedua pesanan dari query periksa.
+  2. Mundurkan batas bayar kedua pesanan A sehingga baru lewat 10 menit, masih dalam tenggang 15 menit:
+     ```sql
+     UPDATE pembayaran_toko SET tanggal_kedaluwarsa = now() - interval '10 minutes'
+     WHERE order_id IN ('<order_id 1>', '<order_id 2>');
+     ```
+  3. Dalam 5 menit setelah `UPDATE` itu, login sebagai B di browser lain atau jendela samaran. Checkout 1 Pupuk, klik **Bayar**, lalu tutup Snap. Jalankan query periksa untuk akun A dan query stok.
+  4. Jalankan lagi `UPDATE` di langkah 2 dengan `interval '16 minutes'`. Sebagai B, buka detail "Uji 3.8 Kompos".
+  5. Sebagai B, masukkan 1 Kompos ke keranjang, buka `/toko/checkout`, isi telepon `123`, lalu klik **Bayar**. Jalankan query periksa untuk akun A.
+  6. Perbaiki telepon, klik **Bayar**, lalu tutup Snap. Jalankan query periksa untuk akun A dan B, query stok, dan query keranjang akun A.
+- **Hasil yang diharapkan:**
+  - Langkah 1: kedua pesanan A `menunggu_bayar` dengan pembayaran `pending`. Stok Kompos 2.
+  - Langkah 3: kedua pesanan A tetap `menunggu_bayar`, karena batasnya belum lewat 15 menit. Stok Kompos 2, Pupuk 0.
+  - Langkah 4: detail Kompos masih menampilkan stok 2, karena belum ada checkout sejak batasnya lewat (batasan 3.14, diperbaiki di 3.16, #207).
+  - Langkah 5: pesan "Nomor telepon 9–15 angka…" di isian telepon. Kedua pesanan A tetap `menunggu_bayar`, karena pembersihan baru berjalan setelah isian valid.
+  - Langkah 6: kedua pesanan A dan pembayarannya `kedaluwarsa`. Stok Kompos 4: 3 Kompos dari kedua pesanan A kembali, lalu berkurang 1 untuk pesanan baru B. Pesanan Pupuk milik B tetap `menunggu_bayar`, Pupuk tetap 0. Keranjang A tetap kosong.
+- **Keadaan gagal yang dicek:** pesanan yang masih dalam tenggang tidak dibatalkan; isian tidak valid tidak menjalankan pembersihan; dua pesanan berisi produk yang sama mengembalikan stok sebanyak jumlah keduanya, bukan salah satunya.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-28: Notifikasi `expire` setelah dibersihkan tidak mengembalikan stok dua kali
+
+- **Kode tugas:** 3.14
+- **Peran:** pelanggan (dua akun)
+- **Persiapan data:** seperti TKO-27: stok awal, akun A dan B, dan query pesanan tertinggal tidak mengembalikan baris. Server dijalankan dengan `pnpm build`, `pnpm start`, dan ngrok seperti di data uji bersama.
+- **Langkah:**
+  1. Login sebagai A. Checkout 2 Kompos sampai Snap terbuka, lalu pilih transfer bank (virtual account) supaya transaksinya `pending` di Midtrans. Tunggu notifikasi `pending`, lalu catat `order_id` dari query periksa.
+  2. Mundurkan batas bayar pesanan itu sehingga lewat 16 menit:
+     ```sql
+     UPDATE pembayaran_toko SET tanggal_kedaluwarsa = now() - interval '16 minutes'
+     WHERE order_id = '<order_id>';
+     ```
+  3. Login sebagai B di browser lain. Checkout 1 Pupuk, klik **Bayar**, lalu tutup Snap. Jalankan query periksa untuk akun A dan query stok.
+  4. Minta Midtrans mengakhiri transaksi A lewat Expire API sandbox. `<server key>` adalah nilai `MIDTRANS_SERVER_KEY` sandbox di `.env.local`. Jangan menyalinnya ke dokumen, issue, atau chat:
+     ```bash
+     curl -i -X POST -u "<server key>:" -H "Accept: application/json" https://api.sandbox.midtrans.com/v2/<order_id>/expire
+     ```
+     Tunggu notifikasi `expire` masuk di `http://127.0.0.1:4040`, lalu kirim ulang notifikasi itu seperti TKO-21 langkah 3.
+  5. Jalankan query periksa untuk akun A dan query stok lagi.
+  6. Ulangi langkah 1 dan 2 dengan pesanan baru A. Sebagai B, checkout 1 Kompos, klik **Bayar**, lalu tutup Snap. Setelah itu, bayar virtual account pesanan A yang baru lewat simulator sandbox Midtrans. Tunggu notifikasinya, lalu periksa log server, query periksa untuk akun A, dan query stok.
+- **Hasil yang diharapkan:**
+  - Langkah 3: pesanan A dan pembayarannya `kedaluwarsa`, stok Kompos kembali 5. Pesanan Pupuk milik B `menunggu_bayar`, Pupuk 0.
+  - Langkah 4: Expire API menjawab dengan `status_code` `407`. Notifikasi `expire` dan kiriman ulangnya dijawab `200 {"received":true}`.
+  - Langkah 5: pesanan A tetap `kedaluwarsa`, dan stok Kompos tetap 5, **bukan** 7.
+  - Langkah 6: pesanan A yang baru sudah `kedaluwarsa` sebelum dibayar. Notifikasi pembayarannya dijawab `200`, pesanan tetap `kedaluwarsa`, stok Kompos tetap 4, dan log server menulis "Pembayaran toko … berhasil, tetapi pembayarannya sudah berstatus kedaluwarsa." Di production, admin mengembalikan uang pembayaran seperti ini.
+- **Keadaan gagal yang dicek:** notifikasi `expire` dan kiriman ulangnya setelah pembersihan tidak mengembalikan stok lagi; pembayaran berhasil yang datang terlambat tidak menghidupkan pesanan yang sudah dibersihkan.
 - **Hasil uji terakhir:** belum diuji
