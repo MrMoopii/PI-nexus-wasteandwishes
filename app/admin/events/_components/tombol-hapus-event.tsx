@@ -48,31 +48,36 @@ export function TombolHapusEvent({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        aria-label={`Hapus event ${eventNama}`}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-300 bg-white text-red-600 transition-colors hover:bg-red-50"
-      >
-        {/* Ikon tempat sampah versi inline, tanpa menambah dependensi. */}
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="h-4 w-4"
-          aria-hidden="true"
+      <div className="relative inline-flex group">
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          aria-label={`Hapus event ${eventNama}`}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-300 bg-white text-red-600 cursor-pointer transition-colors hover:bg-red-50"
         >
-          <path d="M3 6h18" />
-          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-          <path d="M10 11v6" />
-          <path d="M14 11v6" />
-        </svg>
-      </button>
+          {/* Ikon tempat sampah versi inline, tanpa menambah dependensi. */}
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-4 w-4"
+            aria-hidden="true"
+          >
+            <path d="M3 6h18" />
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+            <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            <path d="M10 11v6" />
+            <path d="M14 11v6" />
+          </svg>
+        </button>
+        <span className="absolute -top-9 left-1/2 -translate-x-1/2 z-20 inline-block px-2 py-1 text-xs text-white bg-gray-900/90 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none backdrop-blur-sm">
+          Hapus
+        </span>
+      </div>
 
       {isOpen && (
         <div className="fixed inset-0 z-50 bg-background/50 backdrop-blur-sm flex items-center justify-center p-4">
