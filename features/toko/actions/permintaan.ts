@@ -147,12 +147,12 @@ export async function batalkanPermintaan(
 
   // 3. Satu UPDATE bersyarat (CONTRIBUTING 6.2): hanya permintaan milik
   //    sendiri yang masih `baru` yang berubah. Baris kosong berarti bukan
-  //    miliknya, sudah berubah, atau tidak ada.
+  //    miliknya, sudah berubah, atau tidak ada. catatan_admin tidak ikut
+  //    diubah, karena kolom itu diisi admin (3.17).
   const [diubah] = await getDb()
     .update(permintaanProduk)
     .set({
       status: "dibatalkan",
-      catatanAdmin: null,
       diperbaruiPada: sql`now()`,
     })
     .where(
