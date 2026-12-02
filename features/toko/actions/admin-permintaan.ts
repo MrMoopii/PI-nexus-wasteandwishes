@@ -7,7 +7,6 @@ import { getDb } from "@/lib/db";
 import { permintaanProduk } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/require-admin";
 import { bolehTransisi } from "../aturan";
-import type { StatusPermintaan } from "../types";
 import {
   skemaUbahStatus,
   type GalatIsianUbahStatus,
@@ -27,6 +26,7 @@ export type HasilUbahStatus =
 
 const ISIAN_UBAH_STATUS: IsianUbahStatus[] = [
   "idPermintaan",
+  "statusAsal",
   "status",
   "catatanAdmin",
 ];
@@ -43,9 +43,11 @@ function nilaiDariForm(formData: FormData): NilaiIsianUbahStatus {
 
 /**
  * Admin mengubah status permintaan produk (kode tugas 3.7).
- * Status tidak bisa lompat atau mundur: tujuan harus diizinkan dari status
- * saat ini (CONTRIBUTING 6.2). Gagal jika isian salah, status asal sudah
- * berubah, atau transisinya tidak diizinkan.
+ * Status tidak bisa lompat atau mundur: tujuan harus diizinkan dari
+ * status asal yang dikirim form, dan UPDATE bersyarat
+ * `WHERE status = statusAsal` menolak perubahan jika status sudah
+ * berubah di tempat lain (CONTRIBUTING 6.2). Gagal jika isian salah,
+ * status asal sudah berubah, atau transisinya tidak diizinkan.
  */
 export async function ubahStatusPermintaan(
   _sebelumnya: HasilUbahStatus | null,
@@ -55,8 +57,8 @@ export async function ubahStatusPermintaan(
   const cek = await requireAdmin();
   if (!cek.ok) return { ok: false, pesan: cek.pesan };
 
-  // 2. Validasi isian (CONTRIBUTING 9.8). idUser dan status asal tidak
-  //    masuk skema; semuanya dari sesi dan database.
+  // 2. Validasi isian (CONTRIBUTING 9.8). idUser dan peran tidak masuk
+  //    skema; semuanya dari sesi.
   const nilai = nilaiDariForm(formData);
   const hasil = skemaUbahStatus.safeParse(nilai);
   if (!hasil.success) {
@@ -67,30 +69,23 @@ export async function ubahStatusPermintaan(
       nilai,
     };
   }
-  const { idPermintaan, status, catatanAdmin } = hasil.data;
+  const { idPermintaan, statusAsal, status, catatanAdmin } = hasil.data;
 
-  // 3. Baca status saat ini dulu, supaya bisa menolak transisi yang tidak
-  //    diizinkan tanpa mengubah data (kriteria: status tidak bisa lompat/mundur).
-  const [sekarang] = await getDb()
-    .select({ status: permintaanProduk.status })
-    .from(permintaanProduk)
-    .where(eq(permintaanProduk.idPermintaan, idPermintaan))
-    .limit(1);
-  if (!sekarang) {
-    return { ok: false, pesan: "Permintaan tidak ditemukan.", nilai };
-  }
-  const statusSekarang = sekarang.status as StatusPermintaan;
-  if (!bolehTransisi(statusSekarang, status)) {
+  // 3. Cek transisi diizinkan dari status asal (aturan.ts). Status asal
+  //    berasal dari form; kalau dipalsukan, tidak ada baris yang berubah
+  //    karena UPDATE-nya bersyarat status.
+  if (!bolehTransisi(statusAsal, status)) {
     return {
       ok: false,
-      pesan: `Status tidak bisa berubah dari ${statusSekarang} ke ${status}.`,
+      pesan: `Status tidak bisa berubah dari ${statusAsal} ke ${status}.`,
       nilai,
     };
   }
 
   // 4. Satu UPDATE bersyarat (CONTRIBUTING 6.2): hanya ditulis jika status
-  //    masih sesuai bacaan tadi, jadi perubahan di tempat lain tidak ditimpa.
-  //    diperbarui_pada tidak diisi otomatis, jadi harus ditulis sendiri.
+  //    masih sesuai dengan statusAsal dari form, jadi perubahan di tempat
+  //    lain tidak ditimpa. diperbarui_pada tidak diisi otomatis, jadi
+  //    harus ditulis sendiri.
   const [diubah] = await getDb()
     .update(permintaanProduk)
     .set({
@@ -103,7 +98,7 @@ export async function ubahStatusPermintaan(
     .where(
       and(
         eq(permintaanProduk.idPermintaan, idPermintaan),
-        eq(permintaanProduk.status, statusSekarang),
+        eq(permintaanProduk.status, statusAsal),
       ),
     )
     .returning({ idPermintaan: permintaanProduk.idPermintaan });

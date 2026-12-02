@@ -10,10 +10,10 @@ import { isCaraBeli } from "../types";
 import {
   ISIAN_PERMINTAAN,
   skemaPermintaan,
+  skemaBatal,
   type GalatIsianPermintaan,
   type NilaiIsianPermintaan,
 } from "../validasi/permintaan";
-import { skemaBatal } from "../validasi/admin-permintaan";
 
 /** Hasil ajukanPermintaan() untuk useActionState di form detail produk. */
 export type HasilPermintaan =

@@ -307,7 +307,7 @@ $uji$;
   - Langkah 4: form menampilkan pesan "Permintaan berstatus Selesai tidak bisa diubah lagi." dan tidak ada tombol simpan.
   - Langkah 5: status `dibatalkan` berhasil.
 - **Keadaan gagal yang dicek:**
-  - Dua tab bersamaan di status `baru`: satu tab mengubah ke `diproses`, tab kedua (yang belum di-refresh) mencoba mengubah ke `selesai` → ditolak dengan pesan "Status sudah berubah di tempat lain. Muat ulang halaman."
+  - Dua tab bersamaan di status `baru`: tab A mengubah ke `diproses`, tab B (yang belum di-refresh, masih menampilkan `baru`) mencoba mengubah ke `dibatalkan` → ditolak dengan pesan "Status sudah berubah di tempat lain. Muat ulang halaman." karena `statusAsal` dari form tab B adalah `baru`, bukan `diproses`.
   - Mencoba transisi `selesai → baru` (jika form tersedia) ditolak di server karena tidak diizinkan.
   - Akun `user` memanggil `ubahStatusPermintaan()` langsung → ditolak `requireAdmin()`.
 - **Hasil uji terakhir:** belum diuji
@@ -330,5 +330,5 @@ $uji$;
 - **Keadaan gagal yang dicek:**
   - Mencoba membatalkan permintaan yang statusnya sudah `diproses` (ubah lewat SQL) → ditolak dengan "Permintaan tidak bisa dibatalkan. Muat ulang halaman."
   - Memanggil `batalkanPermintaan()` dengan `idPermintaan` milik akun lain → ditolak (baris tidak cocok dengan `id_user` dari sesi).
-  - Akun admin tidak bisa membatalkan permintaan pelanggan (aksi hanya memanggil `requireLogin()`, bukan `requireAdmin()`; admin yang memanggil tetap berhasil jika `id_user` cocok, jadi jangan gunakan akun admin untuk membatalkan).
+  - Akun admin memanggil `batalkanPermintaan()` → hanya bisa membatalkan permintaannya sendiri (kolom `id_user` dari sesi), tidak bisa membatalkan permintaan pelanggan lain.
 - **Hasil uji terakhir:** belum diuji

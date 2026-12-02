@@ -29,6 +29,9 @@ export function FormUbahStatus({ baris }: FormUbahStatusProps) {
     FormData
   >(ubahStatusPermintaan, null);
   const gagal = hasil?.ok === false ? hasil : null;
+  // Saat gagal, teks yang sudah diketik dikembalikan dari `gagal.nilai`;
+  // kalau belum ada kegagalan, isian awal = catatan admin yang sekarang.
+  const catatanAwal = gagal?.nilai?.catatanAdmin ?? baris.catatanAdmin ?? "";
 
   // Tidak ada transisi yang diizinkan dari status ini.
   if (pilihan.length === 0) {
@@ -59,6 +62,7 @@ export function FormUbahStatus({ baris }: FormUbahStatusProps) {
         className="mt-4 space-y-4 rounded-lg border border-gray-100 bg-gray-50 p-4"
       >
         <input type="hidden" name="idPermintaan" value={baris.idPermintaan} />
+        <input type="hidden" name="statusAsal" value={baris.status} />
 
         {gagal && <Alert varian="gagal">{gagal.pesan}</Alert>}
 
@@ -86,6 +90,7 @@ export function FormUbahStatus({ baris }: FormUbahStatusProps) {
             name="catatanAdmin"
             rows={3}
             maxLength={1000}
+            defaultValue={catatanAwal}
             placeholder="Tulis catatan untuk pelanggan atau tim."
             className={KELAS_ISIAN}
           />

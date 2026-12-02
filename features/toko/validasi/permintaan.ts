@@ -81,3 +81,13 @@ export const skemaPermintaan = z.object({
 });
 
 export type InputPermintaan = z.infer<typeof skemaPermintaan>;
+
+/** Isian form batalkan permintaan oleh pelanggan: hanya id permintaan. */
+export const skemaBatal = z.object({
+  idPermintaan: z.coerce
+    .number({ error: "Permintaan tidak valid." })
+    .int({ error: "Permintaan tidak valid." })
+    .positive({ error: "Permintaan tidak valid." }),
+});
+
+export type InputBatal = z.infer<typeof skemaBatal>;
