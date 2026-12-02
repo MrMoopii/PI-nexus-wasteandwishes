@@ -1,6 +1,6 @@
 # Skenario uji: toko
 
-Nomor `TKO-01` sampai `TKO-09` disediakan untuk skema tabel toko dan toko mitra (kode tugas 3.1). Skenario halaman dan aksi ditambahkan oleh kode tugas 3.4–3.10 di PR masing-masing.
+Blok nomor per kode tugas (`docs/qa/README.md`): 3.1 → `TKO-01` sampai `TKO-09` (skema tabel toko dan toko mitra), 3.6 → `TKO-10` sampai `TKO-19`, 3.8 → `TKO-20` sampai `TKO-29` (termasuk lanjutannya 3.14), 3.4 → `TKO-30` sampai `TKO-39`, dan 3.7 → `TKO-40` sampai `TKO-49`. Kode tugas lain mengambil blok kosong berikutnya dan menuliskannya di paragraf ini.
 
 Data uji diisi lewat SQL Editor Neon di branch `development` (`CONTRIBUTING.md` bagian 6.5).
 
@@ -269,72 +269,11 @@ $uji$;
 - **Keadaan gagal yang dicek:** produk keranjang tetap bisa masuk keranjang seperti biasa.
 - **Hasil uji terakhir:** belum diuji
 
-## TKO-14: Admin melihat daftar permintaan produk dengan filter status
-
-- **Kode tugas:** 3.7
-- **Peran:** admin
-- **Persiapan data:** satu akun admin, minimal satu permintaan berstatus `baru` (TKO-11), dan satu permintaan berstatus `diproses` (ubah lewat SQL: `UPDATE permintaan_produk SET status='diproses' WHERE id_permintaan=<id>;`).
-- **Langkah:**
-  1. Login sebagai admin, buka `/admin/permintaan-produk`.
-  2. Klik tombol filter "Diproses".
-  3. Klik tombol filter "Semua".
-  4. Klik baris permintaan untuk membuka detail.
-- **Hasil yang diharapkan:**
-  - Langkah 1: daftar menampilkan semua permintaan, lengkap dengan nama produk, jumlah kg, nama pelanggan, status (badge warna), dan waktu update terakhir.
-  - Langkah 2: hanya permintaan berstatus `diproses` yang tampil; lainnya tidak ada.
-  - Langkah 3: semua permintaan tampil kembali.
-  - Langkah 4: halaman detail menampilkan produk, jumlah, kontak PIC, alamat, catatan pelanggan, dan catatan admin, serta form ubah status.
-- **Keadaan gagal yang dicek:**
-  - URL `?status=xyz` (nilai di luar daftar) menghasilkan 404.
-  - URL `?status=` kosong dianggap semua.
-  - Akun `user` yang membuka `/admin/permintaan-produk` dialihkan ke login atau beranda (middleware).
-- **Hasil uji terakhir:** belum diuji
-
-## TKO-15: Admin mengubah status permintaan sesuai alur
-
-- **Kode tugas:** 3.7
-- **Peran:** admin
-- **Persiapan data:** satu permintaan berstatus `baru` yang dibuat lewat TKO-11.
-- **Langkah:**
-  1. Buka detail permintaan `baru`, pilih status `diproses`, isi catatan admin (mis. "Menunggu bahan"), simpan.
-  2. Muat ulang halaman detail.
-  3. Pilih status `selesai`, isi catatan admin "Sudah dikirim", simpan.
-  4. Muat ulang; pastikan tidak ada pilihan status tujuan dari `selesai`.
-  5. Di SQL Editor, jalankan `UPDATE permintaan_produk SET status='diproses' WHERE status='selesai';` untuk mengembalikan status ke `diproses`. Buka detail dan pilih `dibatalkan`, simpan.
-- **Hasil yang diharapkan:**
-  - Langkah 2: badge status berubah menjadi `Diproses`, catatan admin muncul di bawah "Catatan admin".
-  - Langkah 3: status berubah ke `Selesai`, catatan admin diperbarui.
-  - Langkah 4: form menampilkan pesan "Permintaan berstatus Selesai tidak bisa diubah lagi." dan tidak ada tombol simpan.
-  - Langkah 5: status `dibatalkan` berhasil.
-- **Keadaan gagal yang dicek:**
-  - Dua tab bersamaan di status `baru`: tab A mengubah ke `diproses`, tab B (yang belum di-refresh, masih menampilkan `baru`) mencoba mengubah ke `dibatalkan` → ditolak dengan pesan "Status sudah berubah di tempat lain. Muat ulang halaman." karena `statusAsal` dari form tab B adalah `baru`, bukan `diproses`.
-  - Mencoba transisi `selesai → baru` (jika form tersedia) ditolak di server karena tidak diizinkan.
-  - Akun `user` memanggil `ubahStatusPermintaan()` langsung → ditolak `requireAdmin()`.
-- **Hasil uji terakhir:** belum diuji
-
-## TKO-16: Pelanggan melihat riwayat permintaan dan membatalkan
-
-- **Kode tugas:** 3.7
-- **Peran:** pelanggan dan pelanggan lain
-- **Persiapan data:** dua akun `user` (A dan B), masing-masing membuat satu permintaan `baru` lewat TKO-11.
-- **Langkah:**
-  1. Login sebagai A, buka `/toko/permintaan`.
-  2. Login sebagai B di tab lain, buka `/toko/permintaan`.
-  3. Sebagai A, klik "Batalkan permintaan" pada permintaan miliknya.
-  4. Di SQL Editor, jalankan `SELECT status FROM permintaan_produk WHERE id_permintaan=<id permintaan B>;`.
-- **Hasil yang diharapkan:**
-  - Langkah 1: hanya permintaan milik A yang tampil (termasuk status, catatan, dan tombol batalkan). Permintaan B tidak ada.
-  - Langkah 2: hanya permintaan milik B yang tampil. Permintaan A tidak ada.
-  - Langkah 3: pesan sukses "Permintaan dibatalkan." muncul; setelah revalidate, tombol batalkan hilang dan status berubah menjadi `dibatalkan`.
-  - Langkah 4: status permintaan B tetap `baru` (tidak ikut batal).
-- **Keadaan gagal yang dicek:**
-  - Mencoba membatalkan permintaan yang statusnya sudah `diproses` (ubah lewat SQL) → ditolak dengan "Permintaan tidak bisa dibatalkan. Muat ulang halaman."
-  - Memanggil `batalkanPermintaan()` dengan `idPermintaan` milik akun lain → ditolak (baris tidak cocok dengan `id_user` dari sesi).
-  - Akun admin memanggil `batalkanPermintaan()` → hanya bisa membatalkan permintaannya sendiri (kolom `id_user` dari sesi), tidak bisa membatalkan permintaan pelanggan lain.
-
 ## Data uji bersama untuk checkout (3.8)
 
 Jalankan di SQL Editor branch Neon pribadimu (`CONTRIBUTING.md` bagian 6.5). Ganti `<email akun uji>` dengan email akun berperan `user`. Skenario yang menunggu notifikasi Midtrans memakai `pnpm build`, `pnpm start`, dan ngrok, dengan URL notifikasi di dashboard Midtrans sandbox diarahkan ke `https://<domain-ngrok>/api/midtrans/notification` (`CONTRIBUTING.md` bagian 5.1). Permintaan yang masuk dan responsnya terlihat di `http://127.0.0.1:4040`.
+
+Sejak 3.14, setiap checkout juga membatalkan pesanan `menunggu_bayar` milik siapa pun yang batas bayarnya sudah lewat lebih dari 15 menit, lalu mengembalikan stoknya. Sebelum skenario yang menghitung stok, pastikan query pesanan tertinggal di bawah tidak mengembalikan baris. Jika ada, stok produk uji bisa bertambah saat checkout.
 
 ```sql
 -- Dua produk keranjang untuk checkout: stok 5 dan stok 1 (kasus batas: dibeli sampai 0).
@@ -355,6 +294,18 @@ SELECT d.produk_id, d.jumlah_produk
 FROM detail_keranjang d
 JOIN keranjang k ON k.id_keranjang = d.keranjang_id
 WHERE k.id_user = (SELECT id_user FROM users WHERE email = '<email akun uji>');
+
+-- Pesanan tertinggal: menunggu_bayar milik akun mana pun yang berisi produk uji (3.14).
+SELECT t.id_transaksi, t.id_user, p.order_id, p.tanggal_kedaluwarsa
+FROM transaksi t
+JOIN pembayaran_toko p ON p.transaksi_id = t.id_transaksi
+WHERE t.status = 'menunggu_bayar'
+  AND EXISTS (
+    SELECT 1
+    FROM detail_transaksi d
+    JOIN produk pr ON pr.id_produk = d.produk_id
+    WHERE d.transaksi_id = t.id_transaksi AND pr.nama_produk LIKE 'Uji 3.8 %'
+  );
 ```
 
 ## TKO-20: Checkout dan bayar di sandbox berhasil
@@ -396,19 +347,23 @@ WHERE k.id_user = (SELECT id_user FROM users WHERE email = '<email akun uji>');
 - **Keadaan gagal yang dicek:** notifikasi ganda tidak mengembalikan stok dua kali.
 - **Hasil uji terakhir:** belum diuji
 
-## TKO-22: Kartu ditolak (deny) membatalkan pesanan
+## TKO-22: Kartu ditolak, pesanan tetap menunggu bayar, lalu bayar dengan cara lain berhasil
 
-- **Kode tugas:** 3.8
+- **Kode tugas:** 3.8, 3.14
 - **Peran:** pelanggan
-- **Persiapan data:** data uji bersama checkout, keranjang berisi 1 Kompos.
+- **Persiapan data:** data uji bersama checkout, keranjang berisi 1 Kompos. Catat stok Kompos sebelum checkout.
 - **Langkah:**
-  1. Checkout sampai Snap terbuka, bayar dengan kartu kredit uji sandbox yang hasilnya ditolak (lihat daftar kartu uji di dokumentasi sandbox Midtrans).
-  2. Tunggu notifikasi `deny`, lalu jalankan query periksa.
-  3. Jika Snap menawarkan mencoba lagi, bayar dengan kartu uji yang berhasil, tunggu notifikasi, lalu periksa log server dan query lagi.
+  1. Checkout sampai Snap terbuka, lalu bayar dengan kartu kredit uji sandbox yang hasilnya ditolak (lihat daftar kartu uji di dokumentasi sandbox Midtrans). Jangan tutup Snap.
+  2. Tunggu notifikasi `deny`, lalu jalankan query periksa dan query ini (`<order_id>` dari query periksa):
+     ```sql
+     SELECT status_pembayaran, midtrans_transaction_id, redirect_url
+     FROM pembayaran_toko WHERE order_id = '<order_id>';
+     ```
+  3. Di Snap yang sama, bayar dengan cara lain yang berhasil, misalnya kartu uji yang berhasil. Jika Snap sudah tertutup, buka lagi `redirect_url` dari query langkah 2. Tunggu notifikasi, lalu jalankan query periksa lagi dan periksa log server.
 - **Hasil yang diharapkan:**
-  - Langkah 2: transaksi `dibatalkan`, pembayaran `ditolak`, stok Kompos kembali.
-  - Langkah 3 (jika Snap mengizinkan): notifikasi dijawab `200`, data tidak berubah, dan log server menulis "Pembayaran toko … berhasil, tetapi pembayarannya sudah berstatus ditolak." Catat hasil langkah ini di kolom hasil uji, karena menentukan apakah `deny` perlu diperlakukan berbeda.
-- **Keadaan gagal yang dicek:** pembayaran yang berhasil untuk pesanan yang sudah dibatalkan tidak menghidupkan pesanan itu diam-diam.
+  - Langkah 2: notifikasi dijawab `200 {"received":true}`. Transaksi tetap `menunggu_bayar`, pembayaran tetap `pending` dengan `midtrans_transaction_id` terisi, stok Kompos tetap berkurang 1, dan keranjang tetap kosong.
+  - Langkah 3: notifikasi dijawab `200`. Transaksi `dibayar`, pembayaran `berhasil`, stok Kompos tidak berubah lagi, dan log server tidak menulis "Pembayaran toko … berhasil, tetapi …".
+- **Keadaan gagal yang dicek:** `deny` tidak membatalkan pesanan dan tidak mengembalikan stok, jadi pembayaran berikutnya dengan `order_id` yang sama tidak perlu dikembalikan manual. Jika Snap tidak mengizinkan mencoba lagi setelah kartu ditolak, catat di kolom hasil uji: pesanan itu baru batal setelah lewat batas bayar (TKO-27).
 - **Hasil uji terakhir:** belum diuji
 
 ## TKO-23: Checkout ditolak karena isi keranjang
@@ -469,4 +424,197 @@ WHERE k.id_user = (SELECT id_user FROM users WHERE email = '<email akun uji>');
 - **Langkah:** ulangi `LGN-20`, `LGN-29`, `LGN-30`, dan `LGN-31` di `docs/qa/langganan.md`. Untuk toko, ulangi `LGN-30` dengan mengubah `pembayaran_toko.jumlah` sebelum membayar.
 - **Hasil yang diharapkan:** hasil langganan sama dengan yang tertulis di skenario itu. Notifikasi toko dengan nominal yang diubah dijawab `400 {"error":"Nominal transaksi tidak cocok."}`, dan pesanan tetap `menunggu_bayar`.
 - **Keadaan gagal yang dicek:** cabang toko tidak mengubah kontrak webhook untuk langganan.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-27: Pesanan lewat batas dibatalkan saat checkout berikutnya
+
+- **Kode tugas:** 3.14
+- **Peran:** pelanggan (dua akun)
+- **Persiapan data:** data uji bersama checkout dengan stok awal (Kompos 5, Pupuk 1), dan query pesanan tertinggal tidak mengembalikan baris. Dua akun berperan `user` dengan profil lengkap: akun A (akun uji) dan akun B. Skenario ini tidak menunggu notifikasi Midtrans, jadi ngrok tidak wajib.
+- **Langkah:**
+  1. Login sebagai A. Checkout 2 Kompos, klik **Bayar**, lalu tutup Snap tanpa memilih cara bayar. Ulangi dengan 1 Kompos. Catat `order_id` kedua pesanan dari query periksa.
+  2. Mundurkan batas bayar kedua pesanan A sehingga baru lewat 10 menit, masih dalam tenggang 15 menit:
+     ```sql
+     UPDATE pembayaran_toko SET tanggal_kedaluwarsa = now() - interval '10 minutes'
+     WHERE order_id IN ('<order_id 1>', '<order_id 2>');
+     ```
+  3. Dalam 5 menit setelah `UPDATE` itu, login sebagai B di browser lain atau jendela samaran. Checkout 1 Pupuk, klik **Bayar**, lalu tutup Snap. Jalankan query periksa untuk akun A dan query stok.
+  4. Jalankan lagi `UPDATE` di langkah 2 dengan `interval '16 minutes'`. Sebagai B, buka detail "Uji 3.8 Kompos".
+  5. Sebagai B, masukkan 1 Kompos ke keranjang, buka `/toko/checkout`, isi telepon `123`, lalu klik **Bayar**. Jalankan query periksa untuk akun A.
+  6. Perbaiki telepon, klik **Bayar**, lalu tutup Snap. Jalankan query periksa untuk akun A dan B, query stok, dan query keranjang akun A.
+- **Hasil yang diharapkan:**
+  - Langkah 1: kedua pesanan A `menunggu_bayar` dengan pembayaran `pending`. Stok Kompos 2.
+  - Langkah 3: kedua pesanan A tetap `menunggu_bayar`, karena batasnya belum lewat 15 menit. Stok Kompos 2, Pupuk 0.
+  - Langkah 4: detail Kompos masih menampilkan stok 2, karena belum ada checkout sejak batasnya lewat (batasan 3.14, diperbaiki di 3.16, #207).
+  - Langkah 5: pesan "Nomor telepon 9–15 angka…" di isian telepon. Kedua pesanan A tetap `menunggu_bayar`, karena pembersihan baru berjalan setelah isian valid.
+  - Langkah 6: kedua pesanan A dan pembayarannya `kedaluwarsa`. Stok Kompos 4: 3 Kompos dari kedua pesanan A kembali, lalu berkurang 1 untuk pesanan baru B. Pesanan Pupuk milik B tetap `menunggu_bayar`, Pupuk tetap 0. Keranjang A tetap kosong.
+- **Keadaan gagal yang dicek:** pesanan yang masih dalam tenggang tidak dibatalkan; isian tidak valid tidak menjalankan pembersihan; dua pesanan berisi produk yang sama mengembalikan stok sebanyak jumlah keduanya, bukan salah satunya.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-28: Notifikasi `expire` setelah dibersihkan tidak mengembalikan stok dua kali
+
+- **Kode tugas:** 3.14
+- **Peran:** pelanggan (dua akun)
+- **Persiapan data:** seperti TKO-27: stok awal, akun A dan B, dan query pesanan tertinggal tidak mengembalikan baris. Server dijalankan dengan `pnpm build`, `pnpm start`, dan ngrok seperti di data uji bersama.
+- **Langkah:**
+  1. Login sebagai A. Checkout 2 Kompos sampai Snap terbuka, lalu pilih transfer bank (virtual account) supaya transaksinya `pending` di Midtrans. Tunggu notifikasi `pending`, lalu catat `order_id` dari query periksa.
+  2. Mundurkan batas bayar pesanan itu sehingga lewat 16 menit:
+     ```sql
+     UPDATE pembayaran_toko SET tanggal_kedaluwarsa = now() - interval '16 minutes'
+     WHERE order_id = '<order_id>';
+     ```
+  3. Login sebagai B di browser lain. Checkout 1 Pupuk, klik **Bayar**, lalu tutup Snap. Jalankan query periksa untuk akun A dan query stok.
+  4. Minta Midtrans mengakhiri transaksi A lewat Expire API sandbox. `<server key>` adalah nilai `MIDTRANS_SERVER_KEY` sandbox di `.env.local`. Jangan menyalinnya ke dokumen, issue, atau chat:
+     ```bash
+     curl -i -X POST -u "<server key>:" -H "Accept: application/json" https://api.sandbox.midtrans.com/v2/<order_id>/expire
+     ```
+     Tunggu notifikasi `expire` masuk di `http://127.0.0.1:4040`, lalu kirim ulang notifikasi itu seperti TKO-21 langkah 3.
+  5. Jalankan query periksa untuk akun A dan query stok lagi.
+  6. Ulangi langkah 1 dan 2 dengan pesanan baru A. Sebagai B, checkout 1 Kompos, klik **Bayar**, lalu tutup Snap. Setelah itu, bayar virtual account pesanan A yang baru lewat simulator sandbox Midtrans. Tunggu notifikasinya, lalu periksa log server, query periksa untuk akun A, dan query stok.
+- **Hasil yang diharapkan:**
+  - Langkah 3: pesanan A dan pembayarannya `kedaluwarsa`, stok Kompos kembali 5. Pesanan Pupuk milik B `menunggu_bayar`, Pupuk 0.
+  - Langkah 4: Expire API menjawab dengan `status_code` `407`. Notifikasi `expire` dan kiriman ulangnya dijawab `200 {"received":true}`.
+  - Langkah 5: pesanan A tetap `kedaluwarsa`, dan stok Kompos tetap 5, **bukan** 7.
+  - Langkah 6: pesanan A yang baru sudah `kedaluwarsa` sebelum dibayar. Notifikasi pembayarannya dijawab `200`, pesanan tetap `kedaluwarsa`, stok Kompos tetap 4, dan log server menulis "Pembayaran toko … berhasil, tetapi pembayarannya sudah berstatus kedaluwarsa." Di production, admin mengembalikan uang pembayaran seperti ini.
+- **Keadaan gagal yang dicek:** notifikasi `expire` dan kiriman ulangnya setelah pembersihan tidak mengembalikan stok lagi; pembayaran berhasil yang datang terlambat tidak menghidupkan pesanan yang sudah dibersihkan.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-30: Admin menambah toko mitra beserta produk yang dijual
+
+- **Kode tugas:** 3.4
+- **Peran:** admin
+- **Persiapan data:** satu akun admin (`CONTRIBUTING.md` bagian 6.4), minimal dua produk aktif dan satu produk nonaktif di `/admin/produk`.
+- **Langkah:**
+  1. Buka `/admin/toko-mitra`, klik **Tambah Toko**.
+  2. Isi nama, alamat, koordinat `-7.7829, 110.3671`, jam buka, kontak. Centang dua produk aktif dan centang **Toko aktif**. Simpan.
+  3. Di SQL Editor, jalankan:
+     ```sql
+     SELECT t.id_toko, t.nama_toko, t.latitude, t.longitude, t.aktif, count(pt.produk_id) AS jumlah_produk
+     FROM toko_mitra t LEFT JOIN produk_toko pt ON pt.toko_id = t.id_toko
+     WHERE t.nama_toko = '<nama toko uji>' GROUP BY t.id_toko;
+     ```
+- **Hasil yang diharapkan:**
+  - Langkah 2: pesan "Toko berhasil disimpan." dan tombol menjadi "Tersimpan" (nonaktif). Buka `/admin/toko-mitra`: toko tampil dengan status Aktif dan "2 produk".
+  - Langkah 3: `latitude` -7.782900, `longitude` 110.367100, `aktif` true, `jumlah_produk` 2.
+- **Keadaan gagal yang dicek:**
+  - Koordinat berupa URL Google Maps, format lain, atau lebih dari enam angka di belakang koma → ditolak dengan pesan per isian.
+  - Latitude di luar −90…90 atau longitude di luar −180…180 → ditolak dengan pesan rentang.
+  - Nama atau alamat kosong → ditolak dengan pesan wajib diisi.
+  - ID produk nonaktif yang disisipkan lewat DevTools (ubah `value` checkbox) → tidak masuk `produk_toko`.
+  - Centang produk kosong → toko tetap tersimpan dengan 0 produk.
+  - Belum login atau akun bukan admin → dialihkan; Server Action menolak.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-31: Admin mengubah toko dan mengganti daftar produk
+
+- **Kode tugas:** 3.4
+- **Peran:** admin
+- **Persiapan data:** satu toko mitra dari TKO-30 dengan dua produk, minimal tiga produk aktif.
+- **Langkah:**
+  1. Di `/admin/toko-mitra`, klik **Ubah** pada toko uji.
+  2. Ubah nama dan koordinat, hapus centang satu produk, centang satu produk lain. Simpan.
+  3. Muat ulang form ubah dan jalankan query TKO-30 untuk toko yang sama.
+- **Hasil yang diharapkan:**
+  - Langkah 2: pesan "Perubahan toko disimpan."
+  - Langkah 3: nilai baru tersimpan, centang sesuai pilihan terakhir, `jumlah_produk` sesuai (produk yang dilepas hilang, produk baru masuk). Tidak ada baris ganda di `produk_toko`.
+- **Keadaan gagal yang dicek:**
+  - ID toko tidak valid di URL (`/admin/toko-mitra/edit/abc`) → 404.
+  - ID toko yang tidak ada (`/admin/toko-mitra/edit/999999`) → 404.
+  - Isian tidak valid → pesan per isian, centang dan teks terakhir tetap tampil.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-32: Admin menonaktifkan toko mitra
+
+- **Kode tugas:** 3.4
+- **Peran:** admin
+- **Persiapan data:** satu toko mitra aktif dari TKO-30.
+- **Langkah:**
+  1. Di `/admin/toko-mitra`, klik **Nonaktifkan** pada toko uji, lalu konfirmasi di dialog.
+  2. Jalankan `SELECT aktif FROM toko_mitra WHERE nama_toko = '<nama toko uji>';`.
+  3. Buka form ubah toko, centang **Toko aktif**, simpan.
+- **Hasil yang diharapkan:**
+  - Langkah 1: dialog tertutup, status berubah menjadi Nonaktif, tombol Nonaktifkan hilang, baris toko dan produknya tetap ada.
+  - Langkah 2: `aktif` false. Tidak ada baris `toko_mitra` yang terhapus.
+  - Langkah 3: status kembali Aktif, membuktikan nonaktif bukan hapus.
+- **Keadaan gagal yang dicek:** Esc pada dialog sama dengan Batal (tidak ada perubahan); akun bukan admin tidak bisa memanggil aksi.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-33: Akses halaman admin toko mitra
+
+- **Kode tugas:** 3.4
+- **Peran:** publik, pelanggan, admin
+- **Persiapan data:** satu akun `user` dan satu akun admin.
+- **Langkah:**
+  1. Tanpa login, buka `/admin/toko-mitra`, `/admin/toko-mitra/tambah`, dan `/admin/toko-mitra/edit/1`.
+  2. Login sebagai `user`, ulangi ketiga URL.
+  3. Login sebagai admin, biarkan sesi idle, lalu submit form tambah toko.
+- **Hasil yang diharapkan:**
+  - Langkah 1: dialihkan ke halaman login.
+  - Langkah 2: dialihkan ke beranda (bukan admin).
+  - Langkah 3: pesan "Sesi Anda telah berakhir…", tidak ada toko baru.
+- **Keadaan gagal yang dicek:** belum login, bukan admin, sesi idle.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-40: Admin melihat daftar permintaan produk dengan filter status
+
+- **Kode tugas:** 3.7
+- **Peran:** admin
+- **Persiapan data:** satu akun admin, minimal satu permintaan berstatus `baru` (TKO-11), dan satu permintaan berstatus `diproses` (ubah lewat SQL: `UPDATE permintaan_produk SET status='diproses' WHERE id_permintaan=<id>;`).
+- **Langkah:**
+  1. Login sebagai admin, buka `/admin/permintaan-produk`.
+  2. Klik tombol filter "Diproses".
+  3. Klik tombol filter "Semua".
+  4. Klik baris permintaan untuk membuka detail.
+- **Hasil yang diharapkan:**
+  - Langkah 1: daftar menampilkan semua permintaan, lengkap dengan nama produk, jumlah kg, nama pelanggan, status (badge warna), dan waktu update terakhir.
+  - Langkah 2: hanya permintaan berstatus `diproses` yang tampil; lainnya tidak ada.
+  - Langkah 3: semua permintaan tampil kembali.
+  - Langkah 4: halaman detail menampilkan produk, jumlah, kontak PIC, alamat, catatan pelanggan, dan catatan admin, serta form ubah status.
+- **Keadaan gagal yang dicek:**
+  - URL `?status=xyz` (nilai di luar daftar) menghasilkan 404.
+  - URL `?status=` kosong dianggap semua.
+  - Akun `user` yang membuka `/admin/permintaan-produk` dialihkan ke login atau beranda (middleware).
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-41: Admin mengubah status permintaan sesuai alur
+
+- **Kode tugas:** 3.7
+- **Peran:** admin
+- **Persiapan data:** satu permintaan berstatus `baru` yang dibuat lewat TKO-11.
+- **Langkah:**
+  1. Buka detail permintaan `baru`, pilih status `diproses`, isi catatan admin (mis. "Menunggu bahan"), simpan.
+  2. Muat ulang halaman detail.
+  3. Pilih status `selesai`, isi catatan admin "Sudah dikirim", simpan.
+  4. Muat ulang; pastikan tidak ada pilihan status tujuan dari `selesai`.
+  5. Di SQL Editor, jalankan `UPDATE permintaan_produk SET status = 'diproses' WHERE id_permintaan = <id permintaan uji>;` untuk mengembalikan status ke `diproses`. Muat ulang detail, pilih `dibatalkan`, lalu simpan.
+- **Hasil yang diharapkan:**
+  - Langkah 2: badge status berubah menjadi `Diproses`, catatan admin muncul di bawah "Catatan admin".
+  - Langkah 3: status berubah ke `Selesai`, catatan admin diperbarui.
+  - Langkah 4: form menampilkan pesan "Permintaan berstatus Selesai tidak bisa diubah lagi." dan tidak ada tombol simpan.
+  - Langkah 5: status `dibatalkan` berhasil.
+- **Keadaan gagal yang dicek:**
+  - Dua tab bersamaan di status `baru`: tab A mengubah ke `diproses`, tab B (yang belum di-refresh, masih menampilkan `baru`) mencoba mengubah ke `dibatalkan` → ditolak dengan pesan "Status sudah berubah di tempat lain. Muat ulang halaman." karena `statusAsal` dari form tab B adalah `baru`, bukan `diproses`.
+  - Transisi yang tidak diizinkan ditolak di server, bukan hanya disembunyikan di form: di detail permintaan `diproses`, ubah `value` salah satu opsi status menjadi `baru` lewat DevTools lalu simpan. Pesan gagal tampil dan status tetap `diproses`.
+  - Akun `user` memanggil `ubahStatusPermintaan()` langsung → ditolak `requireAdmin()`.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-42: Pelanggan melihat riwayat permintaan dan membatalkan
+
+- **Kode tugas:** 3.7
+- **Peran:** pelanggan dan pelanggan lain
+- **Persiapan data:** dua akun `user` (A dan B), masing-masing membuat satu permintaan `baru` lewat TKO-11.
+- **Langkah:**
+  1. Login sebagai A, buka `/toko/permintaan`.
+  2. Login sebagai B di tab lain, buka `/toko/permintaan`.
+  3. Sebagai A, klik "Batalkan permintaan" pada permintaan miliknya.
+  4. Di SQL Editor, jalankan `SELECT status FROM permintaan_produk WHERE id_permintaan=<id permintaan B>;`.
+- **Hasil yang diharapkan:**
+  - Langkah 1: hanya permintaan milik A yang tampil (termasuk status, catatan, dan tombol batalkan). Permintaan B tidak ada.
+  - Langkah 2: hanya permintaan milik B yang tampil. Permintaan A tidak ada.
+  - Langkah 3: pesan sukses "Permintaan dibatalkan." muncul; setelah revalidate, tombol batalkan hilang dan status berubah menjadi `dibatalkan`.
+  - Langkah 4: status permintaan B tetap `baru` (tidak ikut batal).
+- **Keadaan gagal yang dicek:**
+  - Mencoba membatalkan permintaan yang statusnya sudah `diproses` (ubah lewat SQL) → ditolak dengan "Permintaan tidak bisa dibatalkan. Muat ulang halaman."
+  - Memanggil `batalkanPermintaan()` dengan `idPermintaan` milik akun lain → ditolak (baris tidak cocok dengan `id_user` dari sesi).
+  - Akun admin memanggil `batalkanPermintaan()` → hanya bisa membatalkan permintaannya sendiri (kolom `id_user` dari sesi), tidak bisa membatalkan permintaan pelanggan lain.
 - **Hasil uji terakhir:** belum diuji
