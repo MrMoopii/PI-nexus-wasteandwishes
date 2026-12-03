@@ -19,14 +19,17 @@ function rupiah(nilai: number): string {
 /**
  * Isi detail produk: produk keranjang menampilkan stok dan tombol keranjang, produk
  * permintaan menampilkan panel permintaan tanpa stok (3.6, 3.12). Hanya menerima props.
+ * Stok, batas jumlah, dan tombol memakai stokTersedia dari server, bukan jumlahStok (3.16).
  */
 export default function DetailProdukClient({
   produkUtama,
+  stokTersedia,
   produkLainnya,
   isianAwal,
   sudahLogin,
 }: {
   produkUtama: Produk;
+  stokTersedia: number;
   produkLainnya: Produk[];
   isianAwal: NilaiIsianPermintaan;
   sudahLogin: boolean;
@@ -40,14 +43,14 @@ export default function DetailProdukClient({
     statusProduk: produkUtama.statusProduk,
     caraBeli: produkUtama.caraBeli,
     jumlah: 1,
-    stok: produkUtama.jumlahStok,
+    stok: stokTersedia,
   });
   const stokHabis = kendala === "stok_kurang";
   const permintaan = kendala === "permintaan";
 
   function ubahJumlah(nilai: number): void {
     if (!Number.isInteger(nilai)) return;
-    setJumlah(Math.min(Math.max(1, nilai), produkUtama.jumlahStok));
+    setJumlah(Math.min(Math.max(1, nilai), stokTersedia));
   }
 
   function tambahKeKeranjang(): void {
@@ -145,7 +148,7 @@ export default function DetailProdukClient({
             {!permintaan && (
               <div className="my-6 flex justify-between rounded-xl border border-(--hx-pastel)/40 bg-(--hx-sunk)/20 p-4 text-sm">
                 <span className="text-(--hx-ink-3)">Stok tersedia</span>
-                <span className="font-semibold">{produkUtama.jumlahStok}</span>
+                <span className="font-semibold">{stokTersedia}</span>
               </div>
             )}
 
@@ -179,7 +182,7 @@ export default function DetailProdukClient({
                     id="jumlah-produk"
                     type="number"
                     min="1"
-                    max={produkUtama.jumlahStok}
+                    max={stokTersedia}
                     value={jumlah}
                     disabled={stokHabis || sedangMenambah}
                     onChange={(event) => ubahJumlah(Number(event.target.value))}
@@ -189,7 +192,7 @@ export default function DetailProdukClient({
                     type="button"
                     onClick={() => ubahJumlah(jumlah + 1)}
                     disabled={
-                      jumlah >= produkUtama.jumlahStok ||
+                      jumlah >= stokTersedia ||
                       stokHabis ||
                       sedangMenambah
                     }
