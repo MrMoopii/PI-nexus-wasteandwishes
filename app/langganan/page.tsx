@@ -10,6 +10,7 @@ import {
   getRiwayatPesanNegosiasi,
 } from "@/features/langganan/queries/negosiasi";
 import PageLoadingWrapper from "@/components/PageLoadingWrapper";
+import FadeInOnMount from "@/components/FadeInOnMount";
 import { FormPengajuan } from "./_components/form-pengajuan";
 import { KartuKeadaanLangganan } from "./_components/keadaan-langganan";
 import { KerangkaLangganan } from "./_components/kerangka-langganan";
@@ -20,16 +21,20 @@ export default function HalamanLangganan() {
   return (
     <PageLoadingWrapper>
       <main className="mx-auto w-full max-w-3xl px-5 py-12 sm:py-16">
-        <header className="mb-8 text-center">
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-            Langganan Saya
-          </h1>
-          <p className="mt-3 text-sm text-slate-600">
-            Ajukan dan pantau langganan pengambilan sampah organik Anda.
-          </p>
-        </header>
+        <FadeInOnMount delay={100}>
+          <header className="mb-8 text-center">
+            <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+              Langganan Saya
+            </h1>
+            <p className="mt-3 text-sm text-slate-600">
+              Ajukan dan pantau langganan pengambilan sampah organik Anda.
+            </p>
+          </header>
+        </FadeInOnMount>
         <Suspense fallback={<KerangkaLangganan />}>
-          <IsiLangganan />
+          <FadeInOnMount delay={200}>
+            <IsiLangganan />
+          </FadeInOnMount>
         </Suspense>
       </main>
     </PageLoadingWrapper>
