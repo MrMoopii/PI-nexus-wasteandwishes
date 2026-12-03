@@ -11,6 +11,7 @@ import {
   tanggalHariIniJakarta,
 } from "@/features/event/queries/publik";
 import Link from "next/link";
+import PageLoadingWrapper from "@/components/PageLoadingWrapper";
 
 export const instant = false;
 
@@ -128,15 +129,16 @@ export default async function EventPage({
         }));
 
   return (
-    <div className="relative min-h-screen bg-(--hx-canvas) text-(--hx-ink) font-(family-name:--font-plus-jakarta-sans) selection:bg-(--hx-accent)/20 selection:text-(--hx-accent-dark)">
-      {/* Ambient gradient washes matching Helix Drift */}
-      <div aria-hidden="true" className="hx-ambient-wash">
-        <div className="hx-ambient-blob-1" />
-        <div className="hx-ambient-blob-2" />
-        <div className="hx-ambient-blob-3" />
-      </div>
+    <PageLoadingWrapper>
+      <div className="relative min-h-screen bg-(--hx-canvas) text-(--hx-ink) font-(family-name:--font-plus-jakarta-sans) selection:bg-(--hx-accent)/20 selection:text-(--hx-accent-dark)">
+        {/* Ambient gradient washes matching Helix Drift */}
+        <div aria-hidden="true" className="hx-ambient-wash">
+          <div className="hx-ambient-blob-1" />
+          <div className="hx-ambient-blob-2" />
+          <div className="hx-ambient-blob-3" />
+        </div>
 
-      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 md:py-10">
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 md:py-10">
         {/* Hero Banner dengan rotasi otomatis */}
         <EventHeroBanner events={bannerEvents} />
 
@@ -242,5 +244,6 @@ export default async function EventPage({
         </section>
       </div>
     </div>
+    </PageLoadingWrapper>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import PageLoadingWrapper from "@/components/PageLoadingWrapper";
 
 /* ─── Komponen Statistik Animasi Angka ─── */
 interface AnimatedCounterProps {
@@ -64,15 +65,16 @@ function AnimatedCounter({
 
 export default function Home() {
   return (
-    <div className="relative min-h-screen bg-(--hx-canvas) text-(--hx-ink) font-(family-name:--font-plus-jakarta-sans) selection:bg-(--hx-accent)/20 selection:text-(--hx-accent-dark) overflow-hidden">
-      {/* Ambient gradient washes matching Helix Drift */}
-      <div aria-hidden="true" className="hx-ambient-wash">
-        <div className="hx-ambient-blob-1" />
-        <div className="hx-ambient-blob-2" />
-        <div className="hx-ambient-blob-3" />
-      </div>
+    <PageLoadingWrapper>
+      <div className="relative min-h-screen bg-(--hx-canvas) text-(--hx-ink) font-(family-name:--font-plus-jakarta-sans) selection:bg-(--hx-accent)/20 selection:text-(--hx-accent-dark) overflow-hidden">
+        {/* Ambient gradient washes matching Helix Drift */}
+        <div aria-hidden="true" className="hx-ambient-wash">
+          <div className="hx-ambient-blob-1" />
+          <div className="hx-ambient-blob-2" />
+          <div className="hx-ambient-blob-3" />
+        </div>
 
-      <div className="relative z-10">
+        <div className="relative z-10">
         {/* Hero Section - Helix Drift Style */}
         <section className="container mx-auto px-4 pt-20 pb-12 md:pt-28 md:pb-16 max-w-4xl text-center">
           <span className="block text-[11px] font-semibold tracking-[0.2em] text-(--hx-ink-3) uppercase mb-4">
@@ -315,5 +317,6 @@ export default function Home() {
         </section>
       </div>
     </div>
+    </PageLoadingWrapper>
   );
 }
