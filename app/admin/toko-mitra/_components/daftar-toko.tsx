@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { DialogKonfirmasi } from "@/components/ui/dialog-konfirmasi";
-import { nonaktifkanToko } from "@/features/toko-mitra/actions/admin";
+import { hapusToko } from "@/features/toko-mitra/actions/admin";
 import type { TokoAdminTampilan } from "@/features/toko-mitra/queries/admin";
 
 type DaftarTokoProps = {
@@ -15,9 +15,9 @@ type DaftarTokoProps = {
 };
 
 /**
- * Daftar toko mitra di halaman admin. Menyediakan tautan ubah dan tombol
- * nonaktifkan (bukan hapus) dengan dialog konfirmasi. Data masuk lewat props;
- * perubahan lewat Server Action nonaktifkanToko().
+- Daftar toko mitra di halaman admin. Menyediakan tautan ubah dan tombol
+- hapus dengan dialog konfirmasi. Data masuk lewat props;
+- perubahan lewat Server Action hapusToko().
  */
 export function DaftarToko({ tokoList }: DaftarTokoProps) {
   const router = useRouter();
@@ -25,14 +25,14 @@ export function DaftarToko({ tokoList }: DaftarTokoProps) {
   const [pesanGagal, setPesanGagal] = useState<string | null>(null);
   const [dipilih, setDipilih] = useState<TokoAdminTampilan | null>(null);
 
-  /** Menonaktifkan toko terpilih; dialog ditutup apa pun hasilnya. */
-  function konfirmasiNonaktif() {
+  /** Menghapus toko terpilih; dialog ditutup apa pun hasilnya. */
+  function konfirmasiHapus() {
     if (!dipilih) return;
     const formData = new FormData();
     formData.set("idToko", String(dipilih.idToko));
 
     startTransition(async () => {
-      const hasil = await nonaktifkanToko(null, formData);
+      const hasil = await hapusToko(null, formData);
       setDipilih(null);
       if (hasil.ok) {
         setPesanGagal(null);
@@ -49,8 +49,7 @@ export function DaftarToko({ tokoList }: DaftarTokoProps) {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Toko Mitra</h1>
           <p className="mt-1 text-sm text-gray-500">
-            Kelola toko yang menjual produk WW. Toko yang tidak dipakai
-            dinonaktifkan, tidak dihapus.
+            Kelola toko yang menjual produk Waste and Wishes.
           </p>
         </div>
         <Link
@@ -102,8 +101,8 @@ export function DaftarToko({ tokoList }: DaftarTokoProps) {
                   <td className="px-4 py-3 text-gray-600">
                     {toko.kontak || "-"}
                   </td>
-                  <td className="px-4 py-3 text-gray-600">
-                    {toko.jumlahProduk} produk
+                  <td className="px-10 py-3 text-gray-600">
+                    {toko.jumlahProduk} 
                   </td>
                   <td className="px-4 py-3">
                     <Badge varian={toko.aktif ? "sukses" : "netral"}>
@@ -116,18 +115,16 @@ export function DaftarToko({ tokoList }: DaftarTokoProps) {
                         href={`/admin/toko-mitra/edit/${toko.idToko}`}
                         className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50"
                       >
-                        Ubah
+                        Edit
                       </Link>
-                      {toko.aktif && (
-                        <button
-                          type="button"
-                          onClick={() => setDipilih(toko)}
-                          disabled={sedangMemproses}
-                          className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
-                        >
-                          Nonaktifkan
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setDipilih(toko)}
+                        disabled={sedangMemproses}
+                        className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
+                      >
+                        Hapus
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -139,15 +136,14 @@ export function DaftarToko({ tokoList }: DaftarTokoProps) {
 
       {dipilih && (
         <DialogKonfirmasi
-          judul="Nonaktifkan toko"
-          peringatan="Toko tidak dihapus, jadi riwayat dan daftar produknya tetap tersimpan."
-          labelKonfirmasi="Nonaktifkan"
-          onKonfirmasi={konfirmasiNonaktif}
+          judul="Hapus toko"
+          peringatan="Tindakan ini permanen. Data toko beserta daftar produk terkait akan dihapus."
+          labelKonfirmasi="Hapus"
+          onKonfirmasi={konfirmasiHapus}
           onBatal={() => setDipilih(null)}
         >
           <p>
-            Nonaktifkan <strong>{dipilih.namaToko}</strong>? Toko tidak akan
-            tampil di halaman publik. Aktifkan lagi lewat tombol Ubah.
+            Yakin ingin menghapus toko <strong>{dipilih.namaToko}</strong>?
           </p>
         </DialogKonfirmasi>
       )}

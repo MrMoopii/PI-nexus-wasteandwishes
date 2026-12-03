@@ -5,8 +5,8 @@ import { useState, useTransition } from "react";
 import {
   hapusDariKeranjang,
   ubahJumlahKeranjang,
-  type ItemKeranjang,
 } from "@/app/toko/keranjang/actions";
+import type { ItemKeranjang } from "@/features/toko/types";
 
 const rupiah = (nilai: number): string => `Rp${nilai.toLocaleString("id-ID")}`;
 
