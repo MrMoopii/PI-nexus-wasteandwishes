@@ -595,7 +595,8 @@ Proyek ini menyalakan `cacheComponents`. Saat build, Next.js mencoba membuat ver
   | Aturan sesi idle                   | `hitungIdle()` di `lib/session.ts`                                                        |
   | Tujuan kembali setelah login       | `jalurKembaliAman()` (cek `?callbackUrl=`) dan `tambahCallbackUrl()` di `lib/callback-url.ts` |
   | Midtrans Snap                      | `getMidtransSnap()` di `lib/midtrans.ts`                                                  |
-  | Pembayaran pesanan toko            | `lib/pembayaran-toko/`: `snap.ts`, `pesanan.ts`, `pembatalan.ts` (stok, pesanan lewat batas), `notifikasi.ts` |
+  | Pembayaran pesanan toko            | `lib/pembayaran-toko/`: `snap.ts`, `pesanan.ts`, `pembatalan.ts` (stok, pesanan lewat batas), `stok.ts`, `notifikasi.ts` |
+  | Stok produk toko untuk pelanggan   | `stokTersediaProduk()` di `lib/pembayaran-toko/stok.ts`, bukan `produk.jumlahStok` (yang tetap dipakai admin produk dan `buatPesanan()`). Syarat pesanan lewat batas: `kondisiPesananLewatBatas()` |
   | URL dan penghapusan file ImageKit  | `lib/imagekit.ts`                                                                         |
   | Gambar event dari URL              | `components/GambarEvent.tsx`                                                              |
   | Gambar produk                      | `GambarProduk` di `components/GambarProduk.tsx`                                           |
