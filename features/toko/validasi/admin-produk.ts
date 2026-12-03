@@ -3,7 +3,7 @@ import { CARA_BELI } from "../types";
 
 // Skema isian form produk admin, pasangan app/admin/produk/actions.ts (CONTRIBUTING 9.8).
 // skemaCaraBeli (3.12) dipindah ke sini di 3.16 bersama skema stok. Isian lain di aksi itu
-// masih dicek manual dari sebelum aturan 9.8.
+// masih dicek manual di aksinya; skema di bawah hanya memastikan bentuknya teks (4.6).
 
 /** Cara beli valid; nilai di luar daftar ditolak sebelum ditulis ke database (3.12). */
 export const skemaCaraBeli = z.enum(CARA_BELI);
@@ -37,3 +37,29 @@ export const skemaStokProduk = z.object({
 });
 
 export type InputStokProduk = z.infer<typeof skemaStokProduk>;
+
+/** Isian teks form. Tidak dikirim atau berupa File dianggap kosong, lalu ditolak aksinya. */
+const teks = z.string().catch("");
+
+/**
+ * Isian teks form tambah produk. Aturan isi (wajib, angka positif) tetap dicek di
+ * tambahProduk() supaya pesan dan urutannya tidak berubah.
+ */
+export const skemaIsianTambahProduk = z.object({
+  namaProduk: teks,
+  jenisProduk: teks,
+  hargaProduk: teks,
+  jumlahStok: teks,
+  deskripsi: teks,
+  berat: teks,
+  fotoList: teks,
+  deletedFileIds: teks,
+});
+
+/** Isian teks form ubah produk. Stok divalidasi terpisah oleh skemaStokProduk. */
+export const skemaIsianUbahProduk = skemaIsianTambahProduk
+  .omit({ jumlahStok: true })
+  .extend({ idProduk: teks });
+
+/** Isian form hapus produk. */
+export const skemaIsianHapusProduk = z.object({ idProduk: teks });

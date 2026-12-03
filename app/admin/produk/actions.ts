@@ -8,6 +8,9 @@ import { revalidatePath } from "next/cache";
 import { deleteImageKitFiles } from "@/lib/imagekit";
 import {
   skemaCaraBeli,
+  skemaIsianHapusProduk,
+  skemaIsianTambahProduk,
+  skemaIsianUbahProduk,
   skemaStokProduk,
 } from "@/features/toko/validasi/admin-produk";
 
@@ -38,6 +41,17 @@ export async function getFotoProduk(productId: number): Promise<FotoData[]> {
   }));
 }
 
+/** Urai daftar JSON dari input tersembunyi. Kosong atau rusak dianggap daftar kosong. */
+function uraiDaftar<T>(teks: string): T[] {
+  if (!teks) return [];
+  try {
+    return JSON.parse(teks);
+  } catch (error) {
+    console.error("Daftar foto di form produk tidak terbaca:", error);
+    return [];
+  }
+}
+
 /** Admin menambah produk toko beserta fotonya. Hanya admin; gagal jika isian tidak valid. */
 export async function tambahProduk(formData: FormData) {
   const cek = await requireAdmin();
@@ -45,28 +59,15 @@ export async function tambahProduk(formData: FormData) {
     return { error: cek.pesan };
   }
 
-  const namaProduk = formData.get("namaProduk") as string;
-  const jenisProduk = formData.get("jenisProduk") as string;
-  const hargaProduk = formData.get("hargaProduk") as string;
-  const jumlahStok = formData.get("jumlahStok") as string;
-  const deskripsi = formData.get("deskripsi") as string;
-  const berat = formData.get("berat") as string;
-  const fotoListRaw = formData.get("fotoList") as string;
-  const deletedFileIdsRaw = formData.get("deletedFileIds") as string;
+  const isian = skemaIsianTambahProduk.safeParse(Object.fromEntries(formData));
+  if (!isian.success) return { error: "Isian tidak valid." };
+  const { namaProduk, jenisProduk, hargaProduk, jumlahStok } = isian.data;
+  const { deskripsi, berat } = isian.data;
+  const { fotoList: fotoListRaw, deletedFileIds: deletedFileIdsRaw } =
+    isian.data;
 
-  let fotoList: FotoData[] = [];
-  try {
-    if (fotoListRaw) {
-      fotoList = JSON.parse(fotoListRaw);
-    }
-  } catch {}
-
-  let deletedFileIds: string[] = [];
-  try {
-    if (deletedFileIdsRaw) {
-      deletedFileIds = JSON.parse(deletedFileIdsRaw);
-    }
-  } catch {}
+  const fotoList = uraiDaftar<FotoData>(fotoListRaw);
+  const deletedFileIds = uraiDaftar<string>(deletedFileIdsRaw);
 
   // Hapus file dari ImageKit jika ada yang dihapus saat form dibuka
   if (deletedFileIds.length > 0) {
@@ -145,14 +146,12 @@ export async function updateProduk(formData: FormData) {
     return { error: cek.pesan };
   }
 
-  const idProduk = formData.get("idProduk") as string;
-  const namaProduk = formData.get("namaProduk") as string;
-  const jenisProduk = formData.get("jenisProduk") as string;
-  const hargaProduk = formData.get("hargaProduk") as string;
-  const deskripsi = formData.get("deskripsi") as string;
-  const berat = formData.get("berat") as string;
-  const fotoListRaw = formData.get("fotoList") as string;
-  const deletedFileIdsRaw = formData.get("deletedFileIds") as string;
+  const isian = skemaIsianUbahProduk.safeParse(Object.fromEntries(formData));
+  if (!isian.success) return { error: "Isian tidak valid." };
+  const { idProduk, namaProduk, jenisProduk, hargaProduk } = isian.data;
+  const { deskripsi, berat } = isian.data;
+  const { fotoList: fotoListRaw, deletedFileIds: deletedFileIdsRaw } =
+    isian.data;
 
   const id = Number(idProduk);
   if (!(Number.isInteger(id) && id > 0)) {
@@ -190,19 +189,8 @@ export async function updateProduk(formData: FormData) {
     return { error: "Cara beli tidak valid" };
   }
 
-  let fotoList: FotoData[] = [];
-  try {
-    if (fotoListRaw) {
-      fotoList = JSON.parse(fotoListRaw);
-    }
-  } catch {}
-
-  let deletedFileIds: string[] = [];
-  try {
-    if (deletedFileIdsRaw) {
-      deletedFileIds = JSON.parse(deletedFileIdsRaw);
-    }
-  } catch {}
+  const fotoList = uraiDaftar<FotoData>(fotoListRaw);
+  const deletedFileIds = uraiDaftar<string>(deletedFileIdsRaw);
 
   // 1. Tentukan foto utama
   const primaryFoto = fotoList.find((f) => f.isPrimary) || fotoList[0];
@@ -266,13 +254,16 @@ export async function updateProduk(formData: FormData) {
   return { success: true };
 }
 
+/** Admin menghapus produk beserta fotonya di ImageKit. Hanya admin; gagal jika ID tidak valid. */
 export async function hapusProduk(formData: FormData) {
   const cek = await requireAdmin();
   if (!cek.ok) {
     return { error: cek.pesan };
   }
 
-  const idProduk = formData.get("idProduk") as string;
+  const isian = skemaIsianHapusProduk.safeParse(Object.fromEntries(formData));
+  if (!isian.success) return { error: "Isian tidak valid." };
+  const { idProduk } = isian.data;
 
   const id = Number(idProduk);
   if (!(Number.isInteger(id) && id > 0)) {
