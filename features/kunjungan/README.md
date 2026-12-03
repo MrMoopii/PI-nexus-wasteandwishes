@@ -19,7 +19,7 @@ File dipisah per proses supaya setiap pemilik kode tugas memegang file sendiri (
 | `actions/pencatatan.ts`        | `catatEmber()`, `catatBerat()`, `ubahPencatatan()`                                     | 2.3        |
 | `actions/tertunda.ts`          | `tandaiTertunda()`, `ubahTertunda()`, `batalkanTertunda()`                             | 2.3        |
 | `validasi/pencatatan.ts`       | `skemaFilterTanggal`, `skemaCatatEmber`, `skemaCatatBerat`, `skemaUbahPencatatan`, `skemaTandaiTertunda`, `skemaUbahTertunda`, `skemaBatalkanTertunda` | 2.3 |
-| `queries/pelanggan.ts`         | Status hari ini, jadwal berikutnya, riwayat, total ember dan kg milik pelanggan. `akhirLanggananAktif()` untuk batas usulan tanggal pengganti (2.6). Jadwal tetap dari kesepakatan di `data_langganan.pengajuan_id` (2.8) | 2.4, 2.6, 2.8 |
+| `queries/pelanggan.ts`         | Status hari ini, jadwal berikutnya, riwayat, total ember dan kg milik pelanggan. `getTotalSampahSaya()` untuk total di `/profil` (3.11). `akhirLanggananAktif()` untuk batas usulan tanggal pengganti (2.6). Jadwal tetap dari kesepakatan di `data_langganan.pengajuan_id` (2.8) | 2.4, 2.6, 2.8, 3.11 |
 | `queries/pemberitahuan.ts`     | `bacaPemberitahuan()`: libur di hari pola, perubahan pola dari admin, dan 10 laporan terakhir untuk tracker. Dipanggil `getTrackerSaya()` setelah cek sesi dan langganan aktif | 2.4        |
 | `actions/lapor-kendala.ts`     | Pelanggan melaporkan kendala dan meminta lewati. Batas usulan tanggal sampai akhir langganan ditambahkan 2.6 | 2.4, 2.6 |
 | `validasi/lapor-kendala.ts`    | Skema Zod isi laporan kendala                                                          | 2.4        |

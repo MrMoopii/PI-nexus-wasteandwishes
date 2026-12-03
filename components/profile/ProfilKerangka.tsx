@@ -52,8 +52,8 @@ export default function ProfilKerangka() {
           </aside>
 
           <div className="space-y-6">
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {[...Array(3)].map((_, i) => (
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {[...Array(2)].map((_, i) => (
                 <div
                   key={i}
                   className="rounded-sm border border-[rgba(150,177,208,0.35)] bg-white p-5"
