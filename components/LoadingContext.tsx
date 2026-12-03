@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState, ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
 interface LoadingContextType {
@@ -15,22 +15,20 @@ const MIN_DISPLAY_MS = 300;
 const MAX_WAIT_MS = 800;
 
 export function LoadingProvider({ children }: { children: ReactNode }) {
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const pathname = usePathname();
   const minTimerRef = useRef<NodeJS.Timeout | null>(null);
   const maxTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let mounted = true;
 
     // Tampilkan loading segera
     const showTimer = setTimeout(() => {
       if (mounted) setIsLoading(true);
-      // Minimal display time
       const minTimer2 = setTimeout(() => {
         if (mounted) setIsLoading(false);
       }, MIN_DISPLAY_MS);
-      // Simpan referensi agar bisa di-clear di cleanup
       minTimerRef.current = minTimer2;
     }, 0);
 
@@ -38,7 +36,6 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
     const maxTimer2 = setTimeout(() => {
       if (mounted) setIsLoading(false);
     }, MAX_WAIT_MS);
-    // Simpan referensi agar bisa di-clear di cleanup
     maxTimerRef.current = maxTimer2;
 
     return () => {

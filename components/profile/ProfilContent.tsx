@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { formatRupiah } from "@/lib/format-angka";
 import { formatTanggal } from "@/lib/format-tanggal";
 import type { KeadaanLangganan } from "@/lib/langganan";
+import PembelianTerakhir from "@/app/profil/_components/pembelian-terakhir";
 
 /** Data akun pengguna yang ditampilkan di halaman /profil. */
 export type ProfilPenggunaTampilan = {
@@ -212,43 +212,7 @@ export default function ProfilContent({
             </section>
 
             <section className="rounded-sm border border-[rgba(150,177,208,0.35)] bg-white">
-              <div className="border-b border-[rgba(150,177,208,0.35)] px-6 py-4">
-                <h3 className="font-(family-name:--font-plus-jakarta-sans) text-lg font-medium text-[#1B2233]">
-                  Pembelian Terakhir
-                </h3>
-              </div>
-              {pembelianTerakhir.length > 0 ? (
-                <div className="divide-y divide-[rgba(150,177,208,0.35)]">
-                  {pembelianTerakhir.map((purchase) => (
-                    <div
-                      key={purchase.idDetailTransaksi}
-                      className="flex flex-col gap-2 px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="flex-1">
-                        <p className="font-medium text-[#1B2233]">
-                          {purchase.namaProduk}
-                        </p>
-                        <p className="text-sm text-[#5B6879]">
-                          {purchase.jumlahProduk} item ·{" "}
-                          {formatRupiah(purchase.hargaBeli)}
-                        </p>
-                      </div>
-                      <span className="text-sm text-[#93A0B2]">
-                        {purchase.tanggalTransaksi.toLocaleDateString("id-ID", {
-                          day: "numeric",
-                          month: "long",
-                          year: "numeric",
-                          timeZone: "Asia/Jakarta",
-                        })}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="px-6 py-12 text-center text-[#93A0B2]">
-                  Belum ada pembelian tercatat
-                </div>
-              )}
+              <PembelianTerakhir daftar={pembelianTerakhir} />
             </section>
           </div>
         </div>
