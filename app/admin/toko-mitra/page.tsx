@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getDaftarTokoAdmin } from "@/features/toko-mitra/queries/admin";
+import PageLoadingWrapper from "@/components/PageLoadingWrapper";
 import { DaftarToko } from "./_components/daftar-toko";
 import { KerangkaToko } from "./_components/kerangka-toko";
 
@@ -13,9 +14,11 @@ import { KerangkaToko } from "./_components/kerangka-toko";
  */
 export default function AdminTokoMitraPage() {
   return (
-    <Suspense fallback={<KerangkaToko />}>
-      <IsiDaftarToko />
-    </Suspense>
+    <PageLoadingWrapper>
+      <Suspense fallback={<KerangkaToko />}>
+        <IsiDaftarToko />
+      </Suspense>
+    </PageLoadingWrapper>
   );
 }
 

@@ -22,48 +22,55 @@ Panduan resmi: [React, Reusing Logic with Custom Hooks](https://react.dev/learn/
 
 ## Kerangka
 
+Versi ringkas `use-lokasi-browser.ts`. Izin lokasi diminta dari tombol, bukan saat halaman dibuka, supaya pengguna tahu kenapa browser meminta izin. Permintaan yang muncul tanpa tindakan pengguna sering langsung ditolak, dan setelah ditolak browser biasanya tidak bertanya lagi.
+
 ```ts
-// hooks/use-lokasi-browser.ts
+// hooks/use-lokasi-browser.ts (diringkas)
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 type Lokasi =
+  | { keadaan: "belum" }
   | { keadaan: "memuat" }
   | { keadaan: "ditolak" }
-  | { keadaan: "ada"; latitude: number; longitude: number };
+  | { keadaan: "ada"; latitude: number; longitude: number; akurasiM: number };
 
-/** Lokasi browser untuk mencari toko terdekat: memuat, ditolak pengguna, atau ada koordinatnya. */
-export function useLokasiBrowser(): Lokasi {
-  const [lokasi, setLokasi] = useState<Lokasi>({ keadaan: "memuat" });
+/** Lokasi browser untuk toko terdekat. mintaLokasi() dipanggil dari onClick tombol. */
+export function useLokasiBrowser(): {
+  lokasi: Lokasi;
+  mintaLokasi: () => void;
+} {
+  const [lokasi, setLokasi] = useState<Lokasi>({ keadaan: "belum" });
 
-  useEffect(() => {
-    let aktif = true;
+  function mintaLokasi() {
+    setLokasi({ keadaan: "memuat" });
     navigator.geolocation.getCurrentPosition(
       (posisi) => {
-        if (aktif) {
-          setLokasi({
-            keadaan: "ada",
-            latitude: posisi.coords.latitude,
-            longitude: posisi.coords.longitude,
-          });
-        }
+        setLokasi({
+          keadaan: "ada",
+          latitude: posisi.coords.latitude,
+          longitude: posisi.coords.longitude,
+          // Perkiraan meleset (meter); pemakai hook yang menilai.
+          akurasiM: posisi.coords.accuracy,
+        });
       },
       () => {
-        if (aktif) {
-          setLokasi({ keadaan: "ditolak" });
-        }
+        setLokasi({ keadaan: "ditolak" });
       },
     );
-    return () => {
-      aktif = false;
-    };
-  }, []);
+  }
 
-  return lokasi;
+  return { lokasi, mintaLokasi };
 }
 ```
 
+Hook yang memasang efek (listener, timer, atau request di `useEffect`) tetap wajib membersihkannya di fungsi cleanup.
+
 ## Daftar hook
 
-Belum ada hook bersama di folder ini. Tambahkan baris di sini setiap kali membuat hook baru (`CONTRIBUTING.md` bagian 4.6): nama, file, yang dikembalikan, dan siapa yang memakainya.
+Tambahkan baris di sini setiap kali membuat hook baru (`CONTRIBUTING.md` bagian 4.6): nama, file, yang dikembalikan, dan siapa yang memakainya.
+
+| Hook                 | File                    | Yang dikembalikan                                                                                                                                                                                                                                                 | Dipakai di                                                    |
+| -------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `useLokasiBrowser()` | `use-lokasi-browser.ts` | `{ lokasi, mintaLokasi }`. `lokasi.keadaan`: `belum`, `memuat`, `ada` (dengan `latitude`, `longitude`, dan `akurasiM`, perkiraan meleset dalam meter; `daftar-toko-terdekat.tsx` tidak memakai lokasi yang melesetnya lebih dari 1 km), `ditolak`, `tidak_didukung`, `tidak_aman` (bukan HTTPS atau localhost), atau `gagal` (posisi tidak terbaca atau habis waktu). Lokasi tidak dikirim ke server | `app/toko-terdekat/_components/daftar-toko-terdekat.tsx` (3.5) |
