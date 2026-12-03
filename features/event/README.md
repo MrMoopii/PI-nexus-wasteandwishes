@@ -16,9 +16,8 @@ Kode tugas mengikuti issue Tahap 3. Satu file dipegang pemilik kode tugasnya (`C
 | `actions/admin.ts`         | `tambahEvent()` dan `ubahEvent()`, dengan `requireAdmin()` di awal dan `safeParse` skema Zod | 3.3        |
 | `actions/status.ts`        | `hapusEvent()` (hanya event berstatus "lalu"), `arsipEvent()` (hanya aktif/draft), `aktifkanEvent()` (hanya draft/lalu), dan `keDraftEvent()` (hanya aktif/lalu), dengan `requireAdmin()` di awal dan `safeParse` skema Zod | 3.3        |
 | `validasi/admin.ts`        | Skema Zod form event admin: penyelenggara dan peran WW wajib, tautan info opsional dan harus `https://`, deskripsi opsional (max 2000) | 3.3        |
-| `app/event/`               | Halaman publik daftar dan detail event, tanpa tombol daftar atau bayar. `/event/checkout/*` dan `/event/bukti/*` dialihkan ke `/event`  | 3.2        |
+| `app/event/`               | Halaman publik daftar dan detail event, tanpa tombol daftar atau bayar. URL lama `/event/checkout/*` dan `/event/bukti/*` dialihkan ke `/event` lewat `next.config.ts` (4.4). | 3.2, 4.4 |
 | `app/admin/events/`        | Form tambah dan ubah event di `_components/form-event.tsx` dengan isian penyelenggara, peran WW (dropdown + custom), tautan info, dan deskripsi. Daftar event menampilkan penyelenggara dan peran WW lewat `_components/kartu-event.tsx`. Tombol hapus event (hanya tab ARSIP) di `_components/tombol-hapus-event.tsx`. Tombol aktifkan event (tab Draft dan ARSIP) di `_components/tombol-aktifkan-event.tsx`. Tombol ke draft event (tab Aktif) di `_components/tombol-ke-draft-event.tsx`. | 3.3        |
-| `app/admin/peserta-event/` | `page.tsx` dan `[id]/page.tsx` dialihkan ke `/admin/events`, dan `actions.ts` menolak setiap panggilan. Data pendaftaran lama tidak dihapus | 3.3        |
 
 `types.ts` berisi `PERAN_WW` beserta tipe, `LABEL_PERAN_WW`, dan pemeriksa `isPeranWw()` tanpa `as`. Tipe tampilannya `EventTampilan`, diturunkan dari skema: `peran_ww` menjadi `PeranWw | null`, sedangkan `kuota_peserta`, `biaya_event`, dan `gambar_file_id` tidak ikut.
 
@@ -39,7 +38,7 @@ Didefinisikan di `lib/db/schema-event.ts` (3.1) dan diekspor ulang dari `lib/db/
 | Tabel                                   | Aturan yang dijaga database                                                                                                                  |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `events`                                | `peran_ww` berisi `narasumber`, `peserta`, atau `mitra` (`events_peran_ww_valid`). `penyelenggara`, `peran_ww`, dan `tautan_info` boleh kosong. |
-| `pendaftaran_event`, `pembayaran_event` | Tidak berubah. Dibiarkan sampai rilis karena masih berisi data alur lama.                                                                    |
+| `pendaftaran_event`, `pembayaran_event` | Alur lamanya sudah dihapus (4.4); tabel dan data dibiarkan karena masih berisi riwayat. Tidak ada kode yang menulis keduanya lagi. |
 
 ## Yang dipakai dari luar fitur ini
 

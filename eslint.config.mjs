@@ -43,8 +43,6 @@ const eslintConfig = defineConfig([
       "components/event-slider/EventSlider.tsx",
       "components/profile/ProfilContent.tsx",
       "components/admin/ProdukForm.tsx",
-      "app/admin/jadwal-pengambilan/JadwalManagementContent.tsx",
-      "app/admin/reports/page.tsx",
       "app/admin/produk/ProdukContent.tsx",
       "app/about/page.tsx",
     ],
