@@ -66,7 +66,12 @@ export async function getEventDetailPublik(
       tautanInfo: events.tautanInfo,
     })
     .from(events)
-    .where(inArray(events.statusEvent, ["aktif", "lalu"]))
+    .where(
+      and(
+        eq(events.idEvent, idEvent),
+        inArray(events.statusEvent, ["aktif", "lalu"]),
+      ),
+    )
     .limit(1);
 
   if (!baris || !["aktif", "lalu"].includes(baris.statusEvent)) return null;

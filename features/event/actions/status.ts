@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
-import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { events } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/require-admin";

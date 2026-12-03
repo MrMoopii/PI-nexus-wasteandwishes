@@ -63,8 +63,12 @@ export const authConfig = {
     },
     session({ session, token }) {
       if (session.user) {
-        session.user.idUser = token.idUser as string;
-        session.user.peran = token.peran as string;
+        if (typeof token.idUser === "string") {
+          session.user.idUser = token.idUser;
+        }
+        if (typeof token.peran === "string") {
+          session.user.peran = token.peran;
+        }
         session.user.isIdle = hitungIdle(token.lastActivityAt);
         if (typeof token.lastActivityAt === "number") {
           session.user.lastActivityAt = token.lastActivityAt;

@@ -27,12 +27,18 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
+        const emailIsian = credentials?.email;
+        const password = credentials?.password;
+        if (
+          typeof emailIsian !== "string" ||
+          typeof password !== "string" ||
+          !emailIsian ||
+          !password
+        ) {
           return null;
         }
 
-        const email = (credentials.email as string).trim().toLowerCase();
-        const password = credentials.password as string;
+        const email = emailIsian.trim().toLowerCase();
         const [user] = await getDb()
           .select()
           .from(users)

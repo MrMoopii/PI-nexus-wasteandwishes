@@ -228,7 +228,7 @@ Folder fitur lama di `components/` tetap dipakai sampai dipindahkan (bagian 4.4)
 | Folder                     | Isi                                                                                                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `components/header/`       | `Header` (server, membaca sesi), `HeaderBingkai` (tampilan bersama), `HeaderKerangka` (fallback), `NavLink` (klien, penanda menu aktif), `ProfileDropdown` |
-| `components/event-slider/` | `EventSliderServer` (server, membaca database dan sesi), `EventSlider` (klien, animasi), `EventSliderKerangka` (fallback)                                  |
+| `components/event-slider/` | `EventSliderServer` (server, membaca database dan sesi), `EventSlider` (klien, animasi), `EventSliderKerangka` (fallback), `slider-helix.ts` (mesin animasi), `slider-pointer.ts` (seret, klik, keyboard), `slider-memuat` (tampilan saat gambar dipreload)                                  |
 
 ### 4.2 Aturan menulis kode di struktur ini
 
@@ -243,8 +243,8 @@ Folder fitur lama di `components/` tetap dipakai sampai dipindahkan (bagian 4.4)
 9. **Setiap file kode maksimal 300 baris** (`.ts`, `.tsx`, `.js`, `.mjs`), dihitung semua baris termasuk baris kosong dan komentar. Aturan ini dijaga `max-lines` di `eslint.config.mjs`, sehingga `pnpm lint` memberi error untuk file yang melewatinya.
    - Jika file mendekati batas, pecah **sebelum** menambah kode: JSX ke komponen anak, logika ke `aturan.ts`, `queries/`, atau `actions/`, dan tipe ke `types.ts`.
    - Jangan menaikkan batas, menambah `eslint-disable` untuk aturan ini, atau memindahkan isi ke satu file panjang lain.
-   - Pengecualian sementara (hanya peringatan): file lama yang sudah melebihi batas sebelum aturan ini dibuat. Daftarnya ada di `eslint.config.mjs`. File-file ini **tidak boleh bertambah panjang**. Jika tugasmu harus mengubahnya, pindahkan dulu bagian yang kamu sentuh ke file baru sesuai struktur, atau minta file itu dipecah di PR tersendiri. Setelah sebuah file dipecah, hapus namanya dari daftar pengecualian.
-   - Skema database tidak termasuk pengecualian. Tabel ditulis per area di `lib/db/schema-<area>.ts` (bagian 6.2), jadi `lib/db/schema.ts` tidak perlu bertambah panjang.
+   - Tidak ada daftar pengecualian. Daftar sementara untuk file lama sudah dihapus dari `eslint.config.mjs` setelah semua file dipecah (4.6), dan tidak boleh dibuat lagi.
+   - Batas ini juga berlaku untuk skema database. Tabel ditulis per area di `lib/db/schema-<area>.ts` (bagian 6.2), jadi `lib/db/schema.ts` tidak perlu bertambah panjang.
    - File markdown (`*.md`), isi folder `drizzle/`, dan file yang dibuat alat lain tidak termasuk.
 
 ### 4.3 Pembagian kerja dan file milik anggota lain
@@ -580,7 +580,7 @@ Proyek ini menyalakan `cacheComponents`. Saat build, Next.js mencoba membuat ver
 ### 9.1 Umum
 
 - TypeScript untuk semua kode. Hindari `any`, dan jangan memakai `// @ts-ignore` hanya supaya garis merah hilang.
-- **`as` dilarang**, kecuali `as const`. Aturan `@typescript-eslint/consistent-type-assertions` di `eslint.config.mjs` membuat Lint gagal jika ada `as`. Untuk mempersempit tipe, pakai pemeriksa `is…()` di `features/<fitur>/types.ts` (misalnya `isStatusPermintaan()`) atau skema Zod. File lama yang masih memakai `as` ada di daftar pengecualian aturan itu: di sana hanya muncul peringatan, tetapi `as` baru tetap tidak boleh ditambah, dan file baru tidak boleh dimasukkan ke daftar.
+- **`as` dilarang**, kecuali `as const`. Aturan `@typescript-eslint/consistent-type-assertions` di `eslint.config.mjs` membuat Lint gagal jika ada `as`. Untuk mempersempit tipe, pakai pemeriksa `is…()` di `features/<fitur>/types.ts` (misalnya `isStatusPermintaan()`) atau skema Zod. Aturan ini berlaku untuk semua file, tanpa daftar pengecualian.
 - Letak setiap file mengikuti bagian 4. **Cek dulu `lib/`, `components/`, `hooks/`, dan `features/` sebelum menulis fungsi baru**:
 
   | Kebutuhan                          | Pakai                                                                                     |
@@ -600,6 +600,7 @@ Proyek ini menyalakan `cacheComponents`. Saat build, Next.js mencoba membuat ver
   | Pembayaran pesanan toko            | `lib/pembayaran-toko/`: `snap.ts`, `pesanan.ts`, `pembatalan.ts` (stok, pesanan lewat batas), `stok.ts`, `notifikasi.ts` |
   | Stok produk toko untuk pelanggan   | `stokTersediaProduk()` di `lib/pembayaran-toko/stok.ts`, bukan `produk.jumlahStok` (yang tetap dipakai admin produk dan `buatPesanan()`). Syarat pesanan lewat batas: `kondisiPesananLewatBatas()` |
   | URL dan penghapusan file ImageKit  | `lib/imagekit.ts`                                                                         |
+  | Unggah gambar ke ImageKit (klien admin) | `cekFileGambar()` dan `unggahFileGambar()` di `lib/unggah-imagekit.ts`. Tampilannya: `ZonaUnggah`, `AntreanUnggah`, `KartuFoto` di `components/ui/` |
   | Gambar event dari URL              | `components/GambarEvent.tsx`                                                              |
   | Gambar produk                      | `GambarProduk` di `components/GambarProduk.tsx`                                           |
   | Menu header dengan penanda aktif   | `components/header/NavLink.tsx` dan kelas `navKelas`                                      |

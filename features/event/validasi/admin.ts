@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { PERAN_WW } from "../types";
 
 // Skema input halaman admin event (kode tugas 3.3, CONTRIBUTING 9.8).
 // Berkas ini dipakai halaman server untuk memvalidasi URL dan Server Action
