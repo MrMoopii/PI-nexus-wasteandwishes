@@ -50,6 +50,8 @@ export function KartuEvent({ event, fromTab, sudahLewat }: KartuEventProps) {
       <div>
         <div className="relative h-40 overflow-hidden bg-gray-100">
           {event.gambarUrl ? (
+            // Gambar dari URL database bisa dari domain mana pun, yang tidak didukung next/image.
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={event.gambarUrl}
               alt={event.namaEvent}
