@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, ReactNode } from "react";
+import { createContext, Suspense, useContext, useEffect, useRef, useState, ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
 interface LoadingContextType {
@@ -14,7 +14,19 @@ const MIN_DISPLAY_MS = 300;
 // Fallback maksimal jika loading terlalu lama
 const MAX_WAIT_MS = 800;
 
+/** Menyediakan status transisi navigasi; pathname dibaca di bawah Suspense. */
 export function LoadingProvider({ children }: { children: ReactNode }) {
+  return (
+    <LoadingContext.Provider value={{ isLoading: false }}>
+      <Suspense fallback={children}>
+        <LoadingState>{children}</LoadingState>
+      </Suspense>
+    </LoadingContext.Provider>
+  );
+}
+
+/** Mengelola indikator navigasi setelah pathname tersedia saat runtime. */
+function LoadingState({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(false);
   const pathname = usePathname();
   const minTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -56,6 +68,7 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Mengambil status indikator loading dari provider root. */
 export function useLoading() {
   const context = useContext(LoadingContext);
   if (!context) {

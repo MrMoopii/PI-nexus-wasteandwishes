@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { namaHari, type IsiTracker } from "@/features/kunjungan/types";
 import { formatTanggal } from "@/lib/format-tanggal";
-import { keteranganKunjungan, teksJam, teksTanggal } from "./daftar-kunjungan";
+import { keteranganKunjungan, teksJam, teksTanggal } from "./format-kunjungan";
 
 // Warna garis kiri per jenis pemberitahuan.
 const KELAS_NADA = {

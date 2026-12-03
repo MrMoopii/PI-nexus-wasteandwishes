@@ -13,7 +13,7 @@ import {
   teksAngka,
   teksJam,
   teksTanggal,
-} from "./daftar-kunjungan";
+} from "./format-kunjungan";
 
 type StatusHariIniProps = Pick<
   IsiTracker,

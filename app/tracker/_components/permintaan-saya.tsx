@@ -92,9 +92,19 @@ function ItemLaporan({ laporan }: { laporan: LaporanTracker }) {
 export function PermintaanSaya({ daftar, tanggal }: { daftar: LaporanTracker[]; tanggal: string }) {
   const router = useRouter();
   const [batas, setBatas] = useState(5);
+  const [tanggalSementara, setTanggalSementara] = useState(tanggal);
   const tampil = daftar.slice(0, batas);
 
-  function ubahTanggal(nilai: string) {
+  function terapkanTanggal(nilai: string) {
+    if (nilai !== "") {
+      const tanggalKalender = new Date(`${nilai}T00:00:00Z`);
+      if (
+        Number.isNaN(tanggalKalender.getTime()) ||
+        tanggalKalender.toISOString().slice(0, 10) !== nilai
+      ) {
+        return;
+      }
+    }
     setBatas(5);
     router.push(nilai ? `/tracker/laporan?tanggal=${nilai}` : "/tracker/laporan");
   }
@@ -110,9 +120,21 @@ export function PermintaanSaya({ daftar, tanggal }: { daftar: LaporanTracker[]; 
       <div className="mb-3 flex flex-wrap items-end gap-3 border-b border-slate-100 pb-3">
         <label className="space-y-1 text-xs text-slate-600">
           <span>Filter tanggal kunjungan</span>
-          <input type="date" value={tanggal} onChange={(event) => ubahTanggal(event.target.value)} className="block rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900" />
+          <input
+            key={tanggal}
+            type="date"
+            value={tanggalSementara}
+            onChange={(event) => setTanggalSementara(event.target.value)}
+            className="block rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+          />
         </label>
-        {tanggal && <Button type="button" varian="garis" onClick={() => ubahTanggal("")}>Hapus filter</Button>}
+        <Button type="button" varian="garis" onClick={() => terapkanTanggal(tanggalSementara)}>
+          Cari
+        </Button>
+        {tanggal && <Button type="button" varian="garis" onClick={() => {
+          setTanggalSementara("");
+          terapkanTanggal("");
+        }}>Hapus filter</Button>}
       </div>
       {daftar.length === 0 ? (
         <p className="border-t border-slate-100 py-10 text-center text-sm text-slate-500">

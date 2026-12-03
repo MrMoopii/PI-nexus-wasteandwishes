@@ -31,6 +31,7 @@ File dipisah per proses supaya setiap pemilik kode tugas memegang file sendiri (
 | `validasi/hapus-laporan.ts`    | `skemaHapusLaporan`: validasi ID laporan untuk penghapusan | mandiri |
 | `validasi/permintaan.ts`       | `skemaFilterPermintaan`: tanggal kunjungan pada filter seluruh riwayat | mandiri |
 | `components/`                  | Komponen tracker (hanya menerima props)                                                | 2.4        |
+| `app/tracker/_components/format-kunjungan.ts` | Fungsi format tanggal, jam, angka, dan keterangan kunjungan yang dipakai komponen server dan client | mandiri |
 | `queries/kendala.ts`           | `getHalamanKendala()`: kotak masuk dan 20 tanggapan terakhir. `bacaLaporanPengganti()` dan `bacaBentrokTanggal()` untuk aksi. Hanya admin | 2.6 |
 | `actions/tanggapi-kendala.ts`  | `tanggapiLaporan()` (kendala, lewati tanpa pengganti), `putuskanPengganti()` (setujui, tanggal lain, tolak) | 2.6 |
 | `validasi/tanggapi-kendala.ts` | `skemaTanggapiLaporan`, `skemaPutusanPengganti`, `tanggalPenggantiMin()`, `syaratTanggalPengganti()` | 2.6 |
