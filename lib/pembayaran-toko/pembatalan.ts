@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { kondisiPesananLewatBatas } from "./stok";
 
 // Pembatalan pesanan toko yang belum dibayar beserta pengembalian stoknya (kode tugas 3.8,
 // 3.14). Dipakai checkout (features/toko/actions/checkout.ts) saat Snap gagal dan sebelum
@@ -80,23 +81,18 @@ export async function batalkanTransaksiToko(
 }
 
 /**
- * Tenggang setelah pembayaran_toko.tanggal_kedaluwarsa sebelum pesanan dibersihkan
- * (keputusan 3.14). Notifikasi Midtrans bisa terlambat atau dikirim ulang, jadi pesanan
- * yang dibayar menjelang batas tidak dibatalkan sebelum notifikasinya sampai.
- */
-const MENIT_TENGGANG_KEDALUWARSA = 15;
-
-/**
- * Membatalkan semua pesanan toko menunggu_bayar, milik siapa pun, yang batas bayarnya
- * sudah lewat lebih dari MENIT_TENGGANG_KEDALUWARSA (misalnya Snap ditutup tanpa memilih
- * cara bayar, jadi Midtrans tidak mengirim expire). Dipanggil checkout sebelum membuat
+ * Membatalkan semua pesanan toko yang lewat batas bayar + tenggang, milik siapa pun
+ * (syaratnya kondisiPesananLewatBatas() di stok.ts), misalnya Snap ditutup tanpa memilih
+ * cara bayar sehingga Midtrans tidak mengirim expire. Dipanggil checkout sebelum membuat
  * pesanan. Mengembalikan jumlah pesanan yang dibatalkan; melempar error jika query gagal.
  */
 export async function batalkanPesananLewatBatas(): Promise<number> {
   // Satu perintah (neon-http tanpa transaksi). Waktu dibandingkan dengan now() di database.
-  // 1. batal: transaksi menunggu_bayar yang batas bayarnya lewat + tenggang menjadi
-  //    kedaluwarsa. Syarat status menjadi gerbang: notifikasi expire atau checkout lain
-  //    yang membatalkan pesanan yang sama pada saat bersamaan tidak ikut lolos.
+  // 1. batal: transaksi yang memenuhi kondisiPesananLewatBatas() menjadi kedaluwarsa.
+  //    Syarat status menunggu_bayar di dalamnya menjadi gerbang: notifikasi expire atau
+  //    checkout lain yang membatalkan pesanan yang sama pada saat bersamaan tidak lolos.
+  //    Syarat yang sama dipakai stokTersediaProduk(), jadi stok yang terlihat pelanggan
+  //    sama dengan stok setelah pembersihan ini (3.16).
   // 2. isi: isi pesanan yang dibatalkan, dijumlahkan per produk. UPDATE … FROM hanya
   //    memakai satu baris gabungan per produk, padahal beberapa pesanan bisa berisi
   //    produk yang sama.
@@ -106,14 +102,7 @@ export async function batalkanPesananLewatBatas(): Promise<number> {
     WITH batal AS (
       UPDATE transaksi
       SET status = 'kedaluwarsa'
-      WHERE status = 'menunggu_bayar'
-        AND EXISTS (
-          SELECT 1
-          FROM pembayaran_toko
-          WHERE pembayaran_toko.transaksi_id = transaksi.id_transaksi
-            AND pembayaran_toko.tanggal_kedaluwarsa
-              < now() - make_interval(mins => ${MENIT_TENGGANG_KEDALUWARSA}::int)
-        )
+      WHERE ${kondisiPesananLewatBatas()}
       RETURNING id_transaksi
     ),
     isi AS (
