@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import { formatWaktu } from "@/lib/format-tanggal";
@@ -29,7 +28,6 @@ type KartuEventProps = {
  * venue, penyelenggara, dan peran WW.
  */
 export function KartuEvent({ event, fromTab, sudahLewat }: KartuEventProps) {
-  const router = useRouter();
   const [popup, setPopup] = useState<{ jenis: "sukses" | "gagal"; pesan: string } | null>(null);
 
   const handleArsip = async () => {

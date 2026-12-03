@@ -1,7 +1,5 @@
 "use client";
 
-import { type EventRingkas } from "./EventDrawer";
-
 export default function EventCalendarWidget({
   eventDates,
   today,
