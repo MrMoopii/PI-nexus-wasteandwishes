@@ -61,7 +61,7 @@ function bacaId(formData: FormData): { idHariLibur: number } | string {
 /** Hari libur memengaruhi kedua halaman admin, jadi keduanya disegarkan. */
 function segarkanHalaman(): void {
   revalidatePath("/admin/hari-libur");
-  revalidatePath("/admin/buat-kunjungan");
+  revalidatePath("/admin/jadwal-kunjungan");
 }
 
 /**

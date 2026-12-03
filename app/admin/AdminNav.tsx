@@ -8,8 +8,8 @@ const adminNavigation = [
   { name: "Data Pengguna", href: "/admin/users", category: "NAVIGATION" },
   { name: "Langganan", href: "/admin/langganan", category: "NAVIGATION" },
   {
-    name: "Buat Kunjungan",
-    href: "/admin/buat-kunjungan",
+    name: "Jadwal Kunjungan",
+    href: "/admin/jadwal-kunjungan",
     category: "NAVIGATION",
   },
   { name: "Hari Libur", href: "/admin/hari-libur", category: "NAVIGATION" },
