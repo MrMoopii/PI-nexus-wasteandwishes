@@ -88,7 +88,7 @@ const daftar = await getDb()
   .where(kondisiLanggananAktif());
 ```
 
-Pola ini dipakai `buatKunjungan()` (2.2), tracker (2.4), dan halaman jadwal pelanggan (2.7) di `features/kunjungan/`. Kunjungan menyimpan `pengajuan_id`-nya sendiri saat dibuat, jadi laporan bulanan (2.5) dan kunjungan pengganti (2.6) membaca kesepakatan dari kunjungan itu.
+Pola ini dipakai pembuatan ulang jadwal saat pola diubah (2.2, 2.7), tracker (2.4), dan halaman jadwal pelanggan (2.7) di `features/kunjungan/`. Kunjungan menyimpan `pengajuan_id`-nya sendiri saat dibuat, jadi laporan bulanan (2.5) dan kunjungan pengganti (2.6) membaca kesepakatan dari kunjungan itu.
 
 ## Yang dipakai dari luar fitur ini
 
