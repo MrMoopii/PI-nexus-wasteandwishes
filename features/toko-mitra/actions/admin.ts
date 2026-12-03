@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { requireAdmin } from "@/lib/require-admin";
@@ -13,7 +13,8 @@ import {
   type NilaiIsianToko,
 } from "../validasi/admin";
 
-// Aksi admin toko mitra (kode tugas 3.4): tambah, ubah, dan nonaktifkan toko.
+// Aksi admin toko mitra (kode tugas 3.4): tambah, ubah, dan hapus toko. Toko
+// dinonaktifkan lewat centang "Toko aktif" di form ubah (ubahToko()).
 // Dipanggil lewat useActionState dari form klien di app/admin/toko-mitra/_components/.
 
 /** Hasil aksi admin untuk useActionState; isian yang diketik dikembalikan saat gagal. */
@@ -104,11 +105,13 @@ export async function tambahToko(
   }>(sql`
     WITH toko_baru AS (
       INSERT INTO toko_mitra (
-        nama_toko, alamat, latitude, longitude, jam_buka, kontak, aktif
+        nama_toko, alamat, latitude, longitude, link_maps, jam_buka, kontak,
+        aktif
       )
       VALUES (
         ${data.namaToko}::text, ${data.alamat}::text,
         ${data.koordinat.latitude}::numeric, ${data.koordinat.longitude}::numeric,
+        ${data.linkMaps}::text,
         ${data.jamBuka}::text, ${data.kontak}::text, ${data.aktif}::boolean
       )
       RETURNING id_toko
@@ -184,6 +187,7 @@ export async function ubahToko(
           alamat = ${data.alamat}::text,
           latitude = ${data.koordinat.latitude}::numeric,
           longitude = ${data.koordinat.longitude}::numeric,
+          link_maps = ${data.linkMaps}::text,
           jam_buka = ${data.jamBuka}::text,
           kontak = ${data.kontak}::text,
           aktif = ${data.aktif}::boolean
@@ -224,8 +228,9 @@ export async function ubahToko(
 }
 
 /**
- * Admin menonaktifkan toko mitra. Toko tidak dihapus, hanya aktif = false,
- * supaya riwayat dan produknya tetap ada. Hanya admin.
+ * Admin menghapus toko mitra secara permanen beserta daftar produknya
+ * (produk_toko). Untuk menyembunyikan sementara, pakai centang "Toko aktif" di
+ * form ubah. Hanya admin; gagal jika toko sudah tidak ada.
  */
 export async function hapusToko(
   _sebelumnya: HasilAksiToko | null,
