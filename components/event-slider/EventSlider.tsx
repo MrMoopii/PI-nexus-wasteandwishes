@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import FadeInOnMount from "@/components/FadeInOnMount";
+import { buatHelix } from "./slider-helix";
+import { pasangKontrolSlider } from "./slider-pointer";
+import { SliderMemuat } from "./slider-memuat";
 
 /* ─── Bentuk data event untuk slider (dikirim dari app/page.tsx) ─── */
 export type SliderEvent = {
@@ -19,7 +23,7 @@ interface EventSliderProps {
   loggedIn: boolean;
 }
 
-/* ─── Wrapper: preload semua gambar dulu, baru render slider ─── */
+/** Galeri event di beranda: preload semua gambar dulu, baru render slider. */
 export default function EventSlider({ events, loggedIn }: EventSliderProps) {
   const [imagesLoaded, setImagesLoaded] = useState(false);
 
@@ -60,41 +64,7 @@ export default function EventSlider({ events, loggedIn }: EventSliderProps) {
     });
   }, [events]);
 
-  if (!imagesLoaded) {
-    return (
-      <section
-        aria-busy="true"
-        className="relative py-16 md:py-24 border-y border-(--hx-pastel)/40"
-        style={{ visibility: "hidden", opacity: 0, pointerEvents: "none" }}
-      >
-        <div className="container mx-auto px-4 mb-8 text-center max-w-3xl">
-          <span className="block text-[11px] font-semibold tracking-[0.2em] text-(--hx-ink-3) uppercase mb-2">
-            Dokumentasi Kegiatan
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-(--hx-ink) font-(family-name:--font-plus-jakarta-sans)">
-            Galeri &amp; Event Terbaru
-          </h2>
-          <p className="mt-3 text-base text-(--hx-ink-2) leading-relaxed">
-            Geser atau seret gambar ke kiri dan kanan untuk melihat event kami.
-            Klik gambar di tengah untuk membuka detail event.
-          </p>
-          <div className="mx-auto bg-(--hx-accent) h-0.5 w-16 rounded-full mt-4" />
-        </div>
-
-        <span className="sr-only">Memuat gambar event…</span>
-
-        <div className="flex h-[min(62vh,560px)] min-h-85 items-center justify-center px-4">
-          <div className="h-[85%] w-full max-w-md rounded-2xl bg-(--hx-pastel)/40 animate-pulse" />
-        </div>
-
-        <div className="hx-caption animate-pulse">
-          <div className="h-5 w-2/3 rounded bg-(--hx-pastel)/50" />
-          <div className="mt-3 h-3 w-full rounded bg-(--hx-pastel)/40" />
-          <div className="mt-2 h-3 w-5/6 rounded bg-(--hx-pastel)/40" />
-        </div>
-      </section>
-    );
-  }
+  if (!imagesLoaded) return <SliderMemuat />;
 
   return <EventSliderContent events={events} loggedIn={loggedIn} />;
 }
@@ -108,15 +78,10 @@ function EventSliderContent({ events, loggedIn }: EventSliderProps) {
   const capDescRef = useRef<HTMLParagraphElement>(null);
   const capMetaRef = useRef<HTMLDivElement>(null);
 
+  const router = useRouter();
+
   useEffect(() => {
-    const N = events.length;
-    if (N === 0) return;
-
-    const STEP = 0.34;
-    const REDUCED = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-
+    if (events.length === 0) return;
     if (
       !stageRef.current ||
       !capElRef.current ||
@@ -126,306 +91,40 @@ function EventSliderContent({ events, loggedIn }: EventSliderProps) {
     ) {
       return;
     }
-
     const stage = stageRef.current;
-    const capEl = capElRef.current;
-    const capTitle = capTitleRef.current;
-    const capDesc = capDescRef.current;
-    const capMeta = capMetaRef.current;
 
     // Semua listener dilepas sekaligus lewat ac.abort() saat cleanup
     const ac = new AbortController();
-    const opts = { signal: ac.signal };
 
-    const plateEls = stage.querySelectorAll<HTMLDivElement>(".hx-plate");
-    const plates: { el: HTMLDivElement; media: HTMLSpanElement }[] = [];
+    const plates = Array.from(
+      stage.querySelectorAll<HTMLDivElement>(".hx-plate"),
+      (el) => ({
+        el,
+        media: el.querySelector<HTMLSpanElement>(".hx-plate-media")!,
+      }),
+    );
 
-    plateEls.forEach((el) => {
-      const media = el.querySelector<HTMLSpanElement>(".hx-plate-media")!;
-      plates.push({ el, media });
+    // 1. Siapkan animasi. Klik gambar tengah membuka detail event (tanpa login).
+    const helix = buatHelix({
+      plates,
+      events,
+      capEl: capElRef.current,
+      capTitle: capTitleRef.current,
+      capDesc: capDescRef.current,
+      capMeta: capMetaRef.current,
+      onBukaDetail: (i) => router.push(`/event/detail/${events[i].id}`),
     });
-
-    let pos = 0;
-    let target = 0;
-    let raf = 0;
-    let running = false;
-    let settled = -1;
-    let RX = 600;
-    let RY = 54;
-    let FALL = 0.52;
-    let range = 5;
-
-    function readVars() {
-      const cs = getComputedStyle(document.documentElement);
-      const num = (n: string, fb: number) => {
-        const v = parseFloat(cs.getPropertyValue(n));
-        return isNaN(v) ? fb : v;
-      };
-      RX = num("--hx-rx", 600);
-      RY = num("--hx-ry", 54);
-      FALL = num("--hx-fall", 0.52);
-    }
-    readVars();
-
-    function readRange() {
-      range = window.innerWidth < 900 ? 3 : 5;
-    }
-    readRange();
-
-    function render() {
-      let near = 999;
-      let nearI = 0;
-
-      for (let i = 0; i < N; i++) {
-        const p = plates[i];
-        if (!p) continue;
-
-        const d = ((i - pos + N / 2 + N * 2) % N) - N / 2;
-        const a = Math.abs(d);
-
-        if (a > range + 0.5) {
-          if (p.el.style.display !== "none") p.el.style.display = "none";
-          continue;
-        }
-        if (p.el.style.display === "none") p.el.style.display = "";
-        if (a < near) {
-          near = a;
-          nearI = i;
-        }
-
-        const th = d * STEP;
-        const curRx = Math.min(RX, window.innerWidth * 0.48);
-        const x = Math.sin(th) * curRx;
-        const y = -Math.sin(d * 0.9) * RY;
-        const rotY = -th * 57.2958 * 0.85;
-        const rotZ = d * 1.4;
-        const sc = Math.max(0.36, 1 / (1 + FALL * Math.pow(a, 1.15)));
-        const op = Math.max(0.14, 1 - 0.34 * a);
-        const sat = 0.28 + 0.72 / (1 + 0.9 * a);
-        const bl =
-          a < 1.6 || window.innerWidth < 900
-            ? 0
-            : Math.min(2.2, (a - 1.6) * 1.1);
-
-        p.el.style.transform = `translate(-50%,-50%) translate3d(${x.toFixed(
-          2,
-        )}px,${y.toFixed(2)}px,0) rotateY(${rotY.toFixed(
-          2,
-        )}deg) rotateZ(${rotZ.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
-        p.el.style.opacity = op.toFixed(3);
-        p.el.style.zIndex = String(Math.round(1000 - a * 10));
-        p.media.style.filter = `saturate(${sat.toFixed(3)})${
-          bl ? ` blur(${bl.toFixed(2)}px)` : ""
-        }`;
-        p.el.classList.toggle("is-centre", a < 0.5);
-      }
-
-      if (nearI !== settled) setCaption(nearI);
-    }
-
-    function loop() {
-      pos += (target - pos) * 0.14;
-      if (Math.abs(target - pos) < 0.0004) {
-        pos = target;
-        running = false;
-        render();
-        return;
-      }
-      render();
-      raf = requestAnimationFrame(loop);
-    }
-
-    function kick() {
-      if (target > N * 2 || target < -N * 2) {
-        const k = Math.round(target / N) * N;
-        target -= k;
-        pos -= k;
-      }
-      if (REDUCED) {
-        pos = target;
-        render();
-        return;
-      }
-      if (!running) {
-        running = true;
-        raf = requestAnimationFrame(loop);
-      }
-    }
-
-    /* ── Autoplay: geser otomatis setiap 10 detik ── */
-    const AUTO_MS = 2000;
-    let autoTimer = 0;
-
-    function startAuto() {
-      window.clearInterval(autoTimer);
-      if (REDUCED || N < 2) return;
-      autoTimer = window.setInterval(() => {
-        if (document.hidden) return;
-        target = Math.round(target) + 1;
-        kick();
-      }, AUTO_MS);
-    }
-
-    /* ── Klik gambar utama → halaman detail event (tanpa perlu login) ── */
-    function goDetail(i: number) {
-      window.location.href = `/event/detail/${events[i].id}`;
-    }
-
-    /* Gambar di tengah → buka detail. Gambar di samping → geser ke tengah. */
-    function activate(i: number) {
-      startAuto();
-      const d = ((i - pos + N / 2 + N * 2) % N) - N / 2;
-      if (Math.abs(d) < 0.5) {
-        const el = plates[i].el;
-        el.classList.add("press");
-        window.setTimeout(() => el.classList.remove("press"), 140);
-        goDetail(i);
-        return;
-      }
-      target = Math.round(pos + d);
-      kick();
-    }
-
-    let swapTimer = 0;
-    function setCaption(i: number) {
-      settled = i;
-      const ev = events[i];
-      if (!ev) return;
-
-      window.clearTimeout(swapTimer);
-      capEl.classList.add("hx-swap");
-
-      swapTimer = window.setTimeout(
-        () => {
-          capTitle.textContent = ev.judul;
-          capDesc.textContent = ev.deskripsi;
-          // textContent (bukan innerHTML) agar data dari database aman
-          capMeta.replaceChildren(
-            ...[
-              `Lokasi: ${ev.lokasi}`,
-              `Tanggal: ${ev.tanggal}`,
-              `Tipe: ${ev.jenis}`,
-            ].map((t) => {
-              const s = document.createElement("span");
-              s.textContent = t;
-              return s;
-            }),
-          );
-          capEl.classList.remove("hx-swap");
-        },
-        REDUCED ? 0 : 160,
-      );
-    }
-
-    let down = false;
-    let startX = 0;
-    let startT = 0;
-    let lastX = 0;
-    let lastT = 0;
-    let vel = 0;
-    let moved = false;
-
-    const onDown = (e: PointerEvent) => {
-      startAuto();
-      down = true;
-      moved = false;
-      startX = lastX = e.clientX;
-      startT = target;
-      lastT = performance.now();
-      vel = 0;
-      stage.classList.add("grabbing");
-      try {
-        stage.setPointerCapture(e.pointerId);
-      } catch {}
-    };
-
-    const onMove = (e: PointerEvent) => {
-      if (!down) return;
-      const dx = e.clientX - startX;
-      if (Math.abs(dx) > 4) moved = true;
-      target = startT - dx / ((plates[0]?.el.offsetWidth || 400) * 0.62);
-      const now = performance.now();
-      const dt = now - lastT;
-      if (dt > 0) {
-        vel = (e.clientX - lastX) / dt;
-        lastX = e.clientX;
-        lastT = now;
-      }
-      kick();
-    };
-
-    const onUp = (e: PointerEvent) => {
-      if (!down) return;
-      down = false;
-      stage.classList.remove("grabbing");
-      try {
-        if (e?.pointerId !== undefined)
-          stage.releasePointerCapture(e.pointerId);
-      } catch {}
-
-      /* Tap/klik (bukan drag): cari gambar di titik klik.
-         Dilakukan di sini karena pointer capture membuat event click
-         tidak sampai ke masing-masing gambar. */
-      if (!moved && e.type === "pointerup") {
-        const hit = document
-          .elementFromPoint(e.clientX, e.clientY)
-          ?.closest<HTMLElement>(".hx-plate");
-        const idx = hit ? plates.findIndex((p) => p.el === hit) : -1;
-        if (idx >= 0) {
-          activate(idx);
-          return;
-        }
-      }
-
-      const flick = Math.max(-2.2, Math.min(2.2, -vel * 0.34));
-      target = Math.round(target + flick);
-      kick();
-    };
-
-    stage.addEventListener("pointerdown", onDown, opts);
-    stage.addEventListener("pointermove", onMove, opts);
-    stage.addEventListener("pointerup", onUp as EventListener, opts);
-    stage.addEventListener("pointercancel", onUp as EventListener, opts);
-    window.addEventListener("pointerup", onUp as EventListener, opts);
-    stage.addEventListener("dragstart", (e) => e.preventDefault(), opts);
-
-    /* Akses keyboard: Enter / Spasi pada gambar */
-    plates.forEach((p, i) => {
-      p.el.addEventListener(
-        "keydown",
-        (e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            activate(i);
-          }
-        },
-        opts,
-      );
-    });
-
-    let rt = 0;
-    const onResize = () => {
-      window.clearTimeout(rt);
-      rt = window.setTimeout(() => {
-        readVars();
-        readRange();
-        render();
-      }, 120);
-    };
-    window.addEventListener("resize", onResize, opts);
-
-    setCaption(0);
-    render();
-    startAuto();
+    // 2. Pasang kontrol pointer, keyboard, dan resize.
+    const batalkanResize = pasangKontrolSlider(stage, plates, helix, ac.signal);
+    // 3. Tampilkan posisi awal dan jalankan autoplay.
+    helix.mulai();
 
     return () => {
       ac.abort();
-      window.clearInterval(autoTimer);
-      cancelAnimationFrame(raf);
-      window.clearTimeout(swapTimer);
-      window.clearTimeout(rt);
+      helix.hentikan();
+      batalkanResize();
     };
-  }, [events, loggedIn]);
+  }, [events, loggedIn, router]);
 
   const total = events.length;
 

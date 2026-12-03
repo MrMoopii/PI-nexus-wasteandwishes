@@ -228,7 +228,7 @@ Folder fitur lama di `components/` tetap dipakai sampai dipindahkan (bagian 4.4)
 | Folder                     | Isi                                                                                                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `components/header/`       | `Header` (server, membaca sesi), `HeaderBingkai` (tampilan bersama), `HeaderKerangka` (fallback), `NavLink` (klien, penanda menu aktif), `ProfileDropdown` |
-| `components/event-slider/` | `EventSliderServer` (server, membaca database dan sesi), `EventSlider` (klien, animasi), `EventSliderKerangka` (fallback)                                  |
+| `components/event-slider/` | `EventSliderServer` (server, membaca database dan sesi), `EventSlider` (klien, animasi), `EventSliderKerangka` (fallback), `slider-helix.ts` (mesin animasi), `slider-pointer.ts` (seret, klik, keyboard), `slider-memuat` (tampilan saat gambar dipreload)                                  |
 
 ### 4.2 Aturan menulis kode di struktur ini
 
