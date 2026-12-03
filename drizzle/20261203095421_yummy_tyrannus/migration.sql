@@ -1,0 +1,2 @@
+ALTER TABLE "toko_mitra" ADD COLUMN "link_maps" text;--> statement-breakpoint
+ALTER TABLE "toko_mitra" ADD CONSTRAINT "toko_mitra_link_maps_https" CHECK ("link_maps" IS NULL OR "link_maps" LIKE 'https://%');
