@@ -1,6 +1,6 @@
 # Skenario uji: langganan
 
-Nomor `LGN-01` sampai `LGN-19` disediakan untuk alur pengajuan, negosiasi dari sisi pelanggan, dan daftar admin (kode tugas 1.1–1.4). Nomor `LGN-20` sampai `LGN-39` untuk pembayaran (kode tugas 1.6). Nomor `LGN-40` sampai `LGN-48` untuk aksi admin di halaman detail pengajuan (kode tugas 1.5). Nomor `LGN-49` sampai `LGN-50` untuk halaman jadwal lama yang sudah dialihkan (kode tugas 1.7).
+Nomor `LGN-01` sampai `LGN-19` disediakan untuk alur pengajuan, negosiasi dari sisi pelanggan, dan daftar admin (kode tugas 1.1–1.4). Nomor `LGN-20` sampai `LGN-39` untuk pembayaran (kode tugas 1.6) dan penunjuk kesepakatan (kode tugas 2.8). Nomor `LGN-40` sampai `LGN-48` untuk aksi admin di halaman detail pengajuan (kode tugas 1.5). Nomor `LGN-49` sampai `LGN-50` untuk halaman jadwal lama yang sudah dialihkan (kode tugas 1.7).
 
 Data uji diisi lewat SQL Editor Neon di branch pribadi (`CONTRIBUTING.md` bagian 6.5). Siapkan:
 
@@ -292,8 +292,15 @@ VALUES
    'Hotel Uji', 'hotel', 'Jl. Uji No. 1', 'PIC Uji', '081200000000',
    3, 'reguler', ARRAY[1, 3, 5], 3, 150000, 'siap_bayar');
 
--- Periksa hasil setelah membayar.
-SELECT p.order_id, p.jumlah, p.status_pembayaran, l.status_langganan,
+-- ID pengajuan uji, untuk dicocokkan dengan pengajuan_dibayar dan kesepakatan_berlaku.
+SELECT id_pengajuan FROM pengajuan_langganan
+WHERE id_user = (SELECT id_user FROM users WHERE email = '<email akun uji>')
+  AND status = 'siap_bayar';
+
+-- Periksa hasil setelah membayar. pengajuan_dibayar diisi saat checkout,
+-- kesepakatan_berlaku diisi webhook saat pembayaran berhasil (kode tugas 2.8).
+SELECT p.order_id, p.jumlah, p.status_pembayaran, p.pengajuan_id AS pengajuan_dibayar,
+       l.status_langganan, l.pengajuan_id AS kesepakatan_berlaku,
        l.tanggal_mulai_langganan, l.tanggal_akhir_langganan
 FROM pembayaran_langganan p
 JOIN data_langganan l ON l.id_langganan = p.langganan_id
@@ -305,26 +312,29 @@ Skenario yang menunggu notifikasi Midtrans memakai `pnpm build`, `pnpm start`, d
 
 ## LGN-20: Membayar pengajuan siap_bayar sebagai langganan baru
 
-- **Kode tugas:** 1.6
+- **Kode tugas:** 1.6, 2.8
 - **Peran:** pelanggan
 - **Persiapan data:** data uji bersama. Akun uji belum punya baris `data_langganan`, atau tanggal akhirnya kemarin: `UPDATE data_langganan SET status_langganan = 'aktif', tanggal_akhir_langganan = (now() AT TIME ZONE 'Asia/Jakarta')::date - 1 WHERE id_user = …`.
 - **Langkah:**
   1. Login dengan akun uji, buka `/langganan`.
   2. Pastikan tertulis `Rp 150.000 / 30 hari` dan tombol `Bayar Rp 150.000`.
-  3. Klik tombol, selesaikan pembayaran di halaman Snap sandbox.
-  4. Tunggu notifikasi masuk (cek `http://127.0.0.1:4040`), lalu muat ulang `/langganan`.
-- **Hasil yang diharapkan:** Snap menagih Rp150.000. Notifikasi dijawab `200 {"received":true}`. Baris `pembayaran_langganan` terbaru: `jumlah` 150000.00, `status_pembayaran` `berhasil`. `data_langganan`: `aktif`, tanggal mulai hari ini, tanggal akhir hari ini + 29. Halaman menampilkan status Aktif.
-- **Keadaan gagal yang dicek:** pembayaran dibatalkan di Snap tidak mengaktifkan langganan (lihat LGN-31).
+  3. Klik tombol sampai halaman Snap sandbox terbuka. Sebelum membayar, jalankan kedua query data uji bersama.
+  4. Selesaikan pembayaran di halaman Snap.
+  5. Tunggu notifikasi masuk (cek `http://127.0.0.1:4040`), lalu muat ulang `/langganan` dan jalankan query hasil lagi.
+- **Hasil yang diharapkan:**
+  - Langkah 3: baris `pending` terbaru sudah berisi `pengajuan_dibayar` = ID pengajuan uji, sedangkan `kesepakatan_berlaku` belum berubah (kosong untuk akun yang belum pernah membayar).
+  - Langkah 4–5: Snap menagih Rp150.000. Notifikasi dijawab `200 {"received":true}`. Baris `pembayaran_langganan` terbaru: `jumlah` 150000.00, `status_pembayaran` `berhasil`. `data_langganan`: `aktif`, tanggal mulai hari ini, tanggal akhir hari ini + 29, dan `kesepakatan_berlaku` = ID pengajuan uji. Halaman menampilkan status Aktif.
+- **Keadaan gagal yang dicek:** checkout yang belum dibayar tidak mengubah penunjuk (langkah 3); pembayaran dibatalkan di Snap tidak mengaktifkan langganan (lihat LGN-31).
 - **Hasil uji terakhir:** belum diuji
 
 ## LGN-21: Perpanjangan langganan yang masih aktif
 
-- **Kode tugas:** 1.6
+- **Kode tugas:** 1.6, 2.8
 - **Peran:** pelanggan
-- **Persiapan data:** data uji bersama, lalu `data_langganan` akun uji `aktif` dengan tanggal akhir hari ini (kasus batas) atau hari ini + 5.
-- **Langkah:** sama dengan LGN-20 langkah 1–4.
-- **Hasil yang diharapkan:** tanggal mulai tetap, tanggal akhir bertambah 30 hari dari tanggal akhir lama (`CONTRIBUTING.md` bagian 9.7). Sebelum dan sesudah membayar, kartu "Status langganan" tampil di atas, dan tombol bayar tampil di kartu pengajuan karena status pengajuan tetap **Siap bayar**.
-- **Keadaan gagal yang dicek:** tanggal akhir kemarin dihitung sebagai langganan baru, bukan perpanjangan (LGN-20).
+- **Persiapan data:** lanjutan LGN-20, **tanpa** menjalankan ulang data uji bersama, karena skrip itu membuat pengajuan baru sehingga perpanjangan memakai kesepakatan lain. Ubah tanggal akhir menjadi hari ini (kasus batas) atau hari ini + 5: `UPDATE data_langganan SET tanggal_akhir_langganan = (now() AT TIME ZONE 'Asia/Jakarta')::date WHERE id_user = …`.
+- **Langkah:** sama dengan LGN-20 langkah 1–5.
+- **Hasil yang diharapkan:** tanggal mulai tetap, tanggal akhir bertambah 30 hari dari tanggal akhir lama (`CONTRIBUTING.md` bagian 9.7). Baris pembayaran baru berisi `pengajuan_dibayar` yang sama, dan `kesepakatan_berlaku` tetap ID pengajuan uji yang sama sebelum dan sesudah membayar. Sebelum dan sesudah membayar, kartu "Status langganan" tampil di atas, dan tombol bayar tampil di kartu pengajuan karena status pengajuan tetap **Siap bayar**.
+- **Keadaan gagal yang dicek:** tanggal akhir kemarin dihitung sebagai langganan baru, bukan perpanjangan (LGN-20). Perpanjangan dengan kesepakatan yang sama tidak mengubah penunjuk.
 - **Hasil uji terakhir:** belum diuji
 
 ## LGN-22: Tombol bayar tidak tampil sebelum siap_bayar
@@ -364,24 +374,24 @@ Skenario yang menunggu notifikasi Midtrans memakai `pnpm build`, `pnpm start`, d
 
 ## LGN-25: Pelanggan yang dihentikan ditolak di Server Action
 
-- **Kode tugas:** 1.6
+- **Kode tugas:** 1.6, 2.8
 - **Peran:** pelanggan
 - **Persiapan data:** data uji bersama, lalu `UPDATE data_langganan SET status_langganan = 'dihentikan' WHERE id_user = …`.
 - **Langkah:** buka `/langganan`, klik tombol bayar.
-- **Hasil yang diharapkan:** "Langganan Anda dihentikan. Silakan hubungi admin." Tidak ada baris baru di `pembayaran_langganan`.
+- **Hasil yang diharapkan:** "Langganan Anda dihentikan. Silakan hubungi admin." Tidak ada baris baru di `pembayaran_langganan`, dan `kesepakatan_berlaku` tidak berubah.
 - **Keadaan gagal yang dicek:** status `dihentikan`.
 - **Hasil uji terakhir:** belum diuji
 
 ## LGN-26: Notifikasi pembayaran tidak menimpa status dihentikan
 
-- **Kode tugas:** 1.6
+- **Kode tugas:** 1.6, 2.8
 - **Peran:** pelanggan
 - **Persiapan data:** data uji bersama, `data_langganan` akun uji bukan `dihentikan`.
 - **Langkah:**
   1. Klik tombol bayar sampai halaman Snap terbuka, tetapi jangan bayar dulu.
   2. Ubah `status_langganan` akun uji menjadi `'dihentikan'` lewat SQL.
   3. Selesaikan pembayaran di Snap dan tunggu notifikasi.
-- **Hasil yang diharapkan:** notifikasi dijawab `200 {"received":true}`. `pembayaran_langganan` menjadi `berhasil`, `data_langganan` tetap `dihentikan` dengan tanggal yang tidak berubah. Log server (`pnpm start`) berisi "Pembayaran lang-… berhasil, tetapi langganan dihentikan sehingga tidak diaktifkan."
+- **Hasil yang diharapkan:** notifikasi dijawab `200 {"received":true}`. `pembayaran_langganan` menjadi `berhasil` dengan `pengajuan_dibayar` terisi, tetapi `data_langganan` tetap `dihentikan` dengan tanggal dan `kesepakatan_berlaku` yang tidak berubah. Log server (`pnpm start`) berisi "Pembayaran lang-… berhasil, tetapi langganan dihentikan sehingga tidak diaktifkan."
 - **Keadaan gagal yang dicek:** status berubah antara checkout dan notifikasi.
 - **Hasil uji terakhir:** belum diuji
 
@@ -437,14 +447,135 @@ Skenario yang menunggu notifikasi Midtrans memakai `pnpm build`, `pnpm start`, d
 
 ## LGN-31: Transaksi dibatalkan atau kedaluwarsa
 
-- **Kode tugas:** 1.6
+- **Kode tugas:** 1.6, 2.8
 - **Peran:** pelanggan
 - **Persiapan data:** data uji bersama.
 - **Langkah:**
   1. Klik tombol bayar, pilih metode virtual account, jangan dibayar.
   2. Batalkan transaksi itu dari dashboard Midtrans sandbox (atau tunggu sampai kedaluwarsa).
-- **Hasil yang diharapkan:** `pembayaran_langganan` menjadi `dibatalkan` (atau `kedaluwarsa`). `data_langganan` tidak berubah. Tombol bayar tetap tampil karena pengajuan masih `siap_bayar`.
+- **Hasil yang diharapkan:** `pembayaran_langganan` menjadi `dibatalkan` (atau `kedaluwarsa`). `data_langganan` tidak berubah, termasuk `kesepakatan_berlaku`. Tombol bayar tetap tampil karena pengajuan masih `siap_bayar`.
 - **Keadaan gagal yang dicek:** pembayaran tidak selesai.
+- **Hasil uji terakhir:** belum diuji
+
+## LGN-32: Constraint penunjuk kesepakatan
+
+- **Kode tugas:** 2.8
+- **Peran:** pemilik skema (SQL Editor Neon)
+- **Persiapan data:** migrasi 2.8 sudah diterapkan dengan `pnpm db:migrate`. Skrip membuat data ujinya sendiri (dua akun, dua pengajuan, dua baris `data_langganan`, satu pembayaran), lalu membatalkan semuanya di akhir.
+- **Langkah:**
+  1. Buka SQL Editor Neon, pilih branch `development`.
+  2. Jalankan `SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE conname IN ('data_langganan_pengajuan_user_fkey', 'pembayaran_langganan_pengajuan_id_fkey');`.
+  3. Tempel seluruh skrip di bawah, lalu jalankan sekali.
+  4. Jalankan `SELECT count(*) FROM users WHERE email LIKE 'uji-2-8-%@contoh.invalid';`.
+- **Hasil yang diharapkan:**
+  - Langkah 2: dua baris, `FOREIGN KEY (pengajuan_id, id_user) REFERENCES pengajuan_langganan(id_pengajuan, id_user)` dan `FOREIGN KEY (pengajuan_id) REFERENCES pengajuan_langganan(id_pengajuan)`.
+  - Langkah 3: skrip berhenti dengan `ERROR: Uji skema 2.8 selesai: 8 lolos, 0 gagal.` Pesan ini **sengaja berupa error** supaya semua data uji dibatalkan. Jika ada yang gagal, nama kasusnya tertulis di bawah ringkasan, beserta constraint yang menolaknya atau keterangan "isian salah diterima".
+  - Langkah 4: hasilnya `0`. Nomor identity tetap bertambah karena Postgres tidak membatalkan sequence. Itu wajar.
+- **Keadaan gagal yang dicek:**
+  - `data_langganan` menunjuk pengajuan milik pelanggan lain, atau pengajuan yang tidak ada.
+  - `pembayaran_langganan` menunjuk pengajuan yang tidak ada.
+  - Pengajuan yang masih ditunjuk langganan atau dirujuk pembayaran dihapus.
+  - Isian sah yang harus diterima: penunjuk ke pengajuan sendiri, dan penunjuk kosong untuk baris lama di kedua tabel.
+- **Hasil uji terakhir:** belum diuji
+  Jika skrip berhenti dengan error lain sebelum ringkasan, ada dua kemungkinan. "column … does not exist" berarti migrasi belum diterapkan. Nama constraint di pesan error berarti data uji sah di langkah 1 skrip ditolak, jadi constraint itu salah tulis.
+
+`pembayaran_langganan.pengajuan_id` sengaja hanya foreign key tunggal, karena tabel itu tidak punya `id_user`. Kepemilikannya dicek `mulaiPembayaranLangganan()`, lalu dijaga lagi foreign key gabungan di `data_langganan` saat webhook menyalinnya (kasus L01).
+
+```sql
+-- LGN-32: uji constraint penunjuk kesepakatan (kode tugas 2.8).
+DO $uji$
+DECLARE
+  a integer;
+  b integer;
+  pa integer;
+  pb integer;
+  la integer;
+  kasus record;
+  perintah text;
+  nama_constraint text;
+  lolos integer := 0;
+  gagal integer := 0;
+  rincian text := '';
+BEGIN
+  -- 1. Data uji sah: akun A dan B dengan pengajuan masing-masing. Langganan A tanpa penunjuk
+  --    dan satu pembayaran A yang menunjuk pengajuan A. Langganan B menunjuk pengajuan B.
+  INSERT INTO users (email) VALUES ('uji-2-8-a@contoh.invalid') RETURNING id_user INTO a;
+  INSERT INTO users (email) VALUES ('uji-2-8-b@contoh.invalid') RETURNING id_user INTO b;
+  INSERT INTO pengajuan_langganan (id_user, nama_instansi, jenis_instansi, alamat_pengambilan, nama_pic, telp_pic, estimasi_ember)
+    VALUES (a, 'Uji A', 'hotel', 'Alamat A', 'PIC A', '0800000001', 2) RETURNING id_pengajuan INTO pa;
+  INSERT INTO pengajuan_langganan (id_user, nama_instansi, jenis_instansi, alamat_pengambilan, nama_pic, telp_pic, estimasi_ember)
+    VALUES (b, 'Uji B', 'restoran', 'Alamat B', 'PIC B', '0800000002', 3) RETURNING id_pengajuan INTO pb;
+  INSERT INTO data_langganan (id_user, status_langganan) VALUES (a, 'tidak_aktif') RETURNING id_langganan INTO la;
+  INSERT INTO data_langganan (id_user, status_langganan, pengajuan_id) VALUES (b, 'tidak_aktif', pb);
+  INSERT INTO pembayaran_langganan (langganan_id, order_id, jumlah, status_pembayaran, pengajuan_id)
+    VALUES (la, 'uji-2-8-pembayaran-a', 150000, 'pending', pa);
+
+  -- 2. Setiap kasus dijalankan di blok sendiri lalu dibatalkan, jadi kasus tidak saling memengaruhi.
+  --    harapan = nama constraint yang harus menolak, atau NULL jika isian harus diterima.
+  FOR kasus IN
+    SELECT * FROM (VALUES
+      ('L01 langganan menunjuk pengajuan pelanggan lain', $s$UPDATE data_langganan SET pengajuan_id = {pb} WHERE id_langganan = {la}$s$, 'data_langganan_pengajuan_user_fkey'),
+      ('L02 langganan menunjuk pengajuan yang tidak ada', $s$UPDATE data_langganan SET pengajuan_id = -1 WHERE id_langganan = {la}$s$, 'data_langganan_pengajuan_user_fkey'),
+      ('L03 sah: langganan menunjuk pengajuan sendiri', $s$UPDATE data_langganan SET pengajuan_id = {pa} WHERE id_langganan = {la}$s$, NULL),
+      ('L04 pembayaran menunjuk pengajuan yang tidak ada', $s$INSERT INTO pembayaran_langganan (langganan_id, order_id, jumlah, status_pembayaran, pengajuan_id) VALUES ({la}, 'uji-2-8-l04', 150000, 'pending', -1)$s$, 'pembayaran_langganan_pengajuan_id_fkey'),
+      ('L05 sah: pembayaran menunjuk pengajuan yang ada', $s$INSERT INTO pembayaran_langganan (langganan_id, order_id, jumlah, status_pembayaran, pengajuan_id) VALUES ({la}, 'uji-2-8-l05', 150000, 'pending', {pa})$s$, NULL),
+      ('L06 sah: pembayaran lama tanpa penunjuk', $s$INSERT INTO pembayaran_langganan (langganan_id, order_id, jumlah, status_pembayaran) VALUES ({la}, 'uji-2-8-l06', 150000, 'pending')$s$, NULL),
+      ('L07 hapus pengajuan yang ditunjuk langganan', $s$DELETE FROM pengajuan_langganan WHERE id_pengajuan = {pb}$s$, 'data_langganan_pengajuan_user_fkey'),
+      ('L08 hapus pengajuan yang dirujuk pembayaran', $s$DELETE FROM pengajuan_langganan WHERE id_pengajuan = {pa}$s$, 'pembayaran_langganan_pengajuan_id_fkey')
+    ) AS t(kode, perintah, harapan)
+  LOOP
+    perintah := replace(replace(replace(kasus.perintah,
+      '{pa}', pa::text), '{pb}', pb::text), '{la}', la::text);
+    BEGIN
+      EXECUTE perintah;
+      -- Isian diterima: lempar error buatan supaya barisnya ikut dibatalkan.
+      RAISE EXCEPTION 'diterima';
+    EXCEPTION
+      WHEN raise_exception THEN
+        IF kasus.harapan IS NULL THEN
+          lolos := lolos + 1;
+        ELSE
+          gagal := gagal + 1;
+          rincian := rincian || E'\n  GAGAL ' || kasus.kode || ': isian salah diterima';
+        END IF;
+      WHEN OTHERS THEN
+        GET STACKED DIAGNOSTICS nama_constraint = CONSTRAINT_NAME;
+        IF nama_constraint = kasus.harapan THEN
+          lolos := lolos + 1;
+        ELSE
+          gagal := gagal + 1;
+          rincian := rincian || E'\n  GAGAL ' || kasus.kode || ': ditolak oleh '
+            || coalesce(nullif(nama_constraint, ''), SQLERRM);
+        END IF;
+    END;
+  END LOOP;
+
+  -- 3. Ringkasan sengaja dikirim sebagai error supaya semua data uji di atas dibatalkan.
+  RAISE EXCEPTION 'Uji skema 2.8 selesai: % lolos, % gagal.%', lolos, gagal, rincian;
+END
+$uji$;
+```
+
+## LGN-33: Pembayaran tanpa penunjuk tidak mengosongkan penunjuk
+
+- **Kode tugas:** 2.8
+- **Peran:** pelanggan
+- **Persiapan data:** lanjutan LGN-20 atau LGN-21, sehingga `kesepakatan_berlaku` sudah berisi ID pengajuan uji. Jangan menjalankan ulang data uji bersama.
+- **Langkah:**
+  1. Klik tombol bayar sampai halaman Snap terbuka, tetapi jangan bayar dulu.
+  2. Tiru checkout dari sebelum 2.8 dengan mengosongkan penunjuk di pembayaran itu:
+     ```sql
+     UPDATE pembayaran_langganan SET pengajuan_id = NULL
+     WHERE order_id = (
+       SELECT p.order_id FROM pembayaran_langganan p
+       JOIN data_langganan l ON l.id_langganan = p.langganan_id
+       WHERE l.id_user = (SELECT id_user FROM users WHERE email = '<email akun uji>')
+         AND p.status_pembayaran = 'pending'
+       ORDER BY p.tanggal_dibuat DESC LIMIT 1);
+     ```
+  3. Selesaikan pembayaran di Snap, tunggu notifikasi, lalu jalankan query hasil data uji bersama.
+- **Hasil yang diharapkan:** notifikasi dijawab `200 {"received":true}`. Pembayaran terbaru `berhasil` dengan `pengajuan_dibayar` kosong. Langganan bertambah 30 hari seperti biasa, dan `kesepakatan_berlaku` tetap ID pengajuan uji (webhook memakai `COALESCE`).
+- **Keadaan gagal yang dicek:** pembayaran lama tanpa `pengajuan_id` yang baru dibayar setelah migrasi 2.8.
 - **Hasil uji terakhir:** belum diuji
 
 ## Data uji bersama untuk aksi admin

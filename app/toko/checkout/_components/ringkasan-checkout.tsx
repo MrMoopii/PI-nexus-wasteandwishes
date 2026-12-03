@@ -1,8 +1,6 @@
 import { GambarProduk } from "@/components/GambarProduk";
-import type {
-  ItemCheckout,
-  KendalaItemCheckout,
-} from "@/features/toko/queries/checkout";
+import type { ItemCheckout } from "@/features/toko/queries/checkout";
+import type { KendalaProduk } from "@/features/toko/types";
 import { formatRupiah } from "@/lib/format-angka";
 
 type RingkasanCheckoutProps = {
@@ -12,7 +10,7 @@ type RingkasanCheckoutProps = {
 };
 
 /** Pesan untuk produk yang belum bisa dibayar, diselesaikan pelanggan di keranjang. */
-function pesanKendala(kendala: KendalaItemCheckout, stok: number): string {
+function pesanKendala(kendala: KendalaProduk, stok: number): string {
   if (kendala === "nonaktif") {
     return "Produk ini sudah tidak dijual. Hapus dari keranjang.";
   }

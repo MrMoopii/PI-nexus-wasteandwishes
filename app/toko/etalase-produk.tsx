@@ -8,6 +8,8 @@ import type { produk } from "@/lib/db/schema";
 type Produk = typeof produk.$inferSelect;
 
 const rupiah = (nilai: number): string => `Rp${nilai.toLocaleString("id-ID")}`;
+const KELAS_TAUTAN_RIWAYAT =
+  "rounded-full border border-(--hx-pastel) bg-white/80 px-4 py-2 text-sm font-medium text-(--hx-ink) transition-colors hover:border-(--hx-accent) hover:text-(--hx-accent)";
 const jenisPilihan = [
   "Pupuk",
   "Olahan Maggot",
@@ -49,7 +51,16 @@ export default function EtalaseProduk({
               </h1>
               <div className="mt-4 h-0.5 w-16 rounded-full bg-(--hx-accent)" />
             </div>
-            <TombolKeranjang />
+            {/* Riwayat pesanan dan permintaan pelanggan (3.9). */}
+            <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+              <Link href="/toko/permintaan" className={KELAS_TAUTAN_RIWAYAT}>
+                Permintaan Saya
+              </Link>
+              <Link href="/toko/pesanan" className={KELAS_TAUTAN_RIWAYAT}>
+                Pesanan Saya
+              </Link>
+              <TombolKeranjang />
+            </div>
           </div>
         </div>
 

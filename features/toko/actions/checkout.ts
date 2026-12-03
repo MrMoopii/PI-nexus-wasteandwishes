@@ -2,23 +2,28 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { NeonDbError } from "@neondatabase/serverless";
-import { DrizzleQueryError, eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { pembayaranToko, users } from "@/lib/db/schema";
 import {
-  AWALAN_ORDER_TOKO,
-  MENIT_KEDALUWARSA_TOKO,
+  batalkanPesananLewatBatas,
   batalkanTransaksiToko,
+} from "@/lib/pembayaran-toko/pembatalan";
+import {
+  buatPesanan,
+  isStokTidakCukup,
+  type HasilBuatPesanan,
+} from "@/lib/pembayaran-toko/pesanan";
+import {
+  AWALAN_ORDER_TOKO,
   buatPembayaranSnapToko,
-} from "@/lib/pembayaran-toko";
+} from "@/lib/pembayaran-toko/snap";
 import { requireLogin } from "@/lib/require-login";
 import {
   ISIAN_CHECKOUT,
   skemaCheckout,
   type GalatIsianCheckout,
-  type InputCheckout,
   type NilaiIsianCheckout,
 } from "../validasi/checkout";
 
@@ -40,101 +45,6 @@ function nilaiDariForm(formData: FormData): NilaiIsianCheckout {
     if (typeof isian === "string") nilai[nama] = isian;
   }
   return nilai;
-}
-
-/** CHECK produk_jumlah_stok_tidak_negatif menolak pengurangan stok. Kode 23514 juga
-    dipakai CHECK lain, jadi nama constraint ikut dicek (README toko). */
-function isStokTidakCukup(galat: unknown): boolean {
-  return (
-    galat instanceof DrizzleQueryError &&
-    galat.cause instanceof NeonDbError &&
-    galat.cause.code === "23514" &&
-    galat.cause.constraint === "produk_jumlah_stok_tidak_negatif"
-  );
-}
-
-type HasilBuatPesanan = {
-  jumlah_isi: number;
-  jumlah_tidak_valid: number;
-  id_transaksi: number | null;
-  total_harga: string | null;
-};
-
-/**
- * Satu perintah (CONTRIBUTING 6.2, neon-http tanpa transaksi): ambil isi keranjang, buat
- * transaksi dan detailnya dengan harga dari database, kurangi stok, dan buat pembayaran.
- * DELETE isi keranjang menjadi gerbang: Bayar yang ditekan dua kali menunggu kunci baris
- * lalu tidak menemukan isi keranjang lagi, jadi tidak membuat pesanan kedua.
- * Keranjang yang berisi produk nonaktif atau produk permintaan tidak diubah sama sekali.
- */
-async function buatPesanan(
-  idUser: number,
-  penerima: InputCheckout,
-  orderId: string,
-): Promise<HasilBuatPesanan | undefined> {
-  const hasil = await getDb().execute<HasilBuatPesanan>(sql`
-    WITH isi AS (
-      SELECT detail.produk_id, produk.status_produk, produk.cara_beli
-      FROM detail_keranjang AS detail
-      INNER JOIN keranjang ON keranjang.id_keranjang = detail.keranjang_id
-      INNER JOIN produk ON produk.id_produk = detail.produk_id
-      WHERE keranjang.id_user = ${idUser}
-    ),
-    tidak_valid AS (
-      SELECT produk_id FROM isi
-      WHERE status_produk <> 'aktif' OR cara_beli <> 'keranjang'
-    ),
-    diambil AS (
-      DELETE FROM detail_keranjang AS detail
-      USING keranjang
-      WHERE keranjang.id_keranjang = detail.keranjang_id
-        AND keranjang.id_user = ${idUser}
-        AND NOT EXISTS (SELECT 1 FROM tidak_valid)
-      RETURNING detail.produk_id, detail.jumlah_produk
-    ),
-    pesanan AS (
-      INSERT INTO transaksi (
-        id_user, metode_pembayaran, status, total_harga,
-        nama_penerima, telp_penerima, alamat_pengiriman, catatan
-      )
-      SELECT ${idUser}::int, 'midtrans', 'menunggu_bayar',
-        sum(produk.harga_produk * diambil.jumlah_produk),
-        ${penerima.namaPenerima}::text, ${penerima.telpPenerima}::text,
-        ${penerima.alamatPengiriman}::text, ${penerima.catatan}::text
-      FROM diambil
-      INNER JOIN produk ON produk.id_produk = diambil.produk_id
-      HAVING count(*) > 0
-      RETURNING id_transaksi, total_harga
-    ),
-    detail_dibuat AS (
-      INSERT INTO detail_transaksi (transaksi_id, produk_id, jumlah_produk, harga_beli)
-      SELECT pesanan.id_transaksi, diambil.produk_id, diambil.jumlah_produk,
-        produk.harga_produk
-      FROM diambil
-      INNER JOIN produk ON produk.id_produk = diambil.produk_id
-      CROSS JOIN pesanan
-    ),
-    stok_dikurangi AS (
-      UPDATE produk
-      SET jumlah_stok = produk.jumlah_stok - diambil.jumlah_produk
-      FROM diambil
-      WHERE produk.id_produk = diambil.produk_id
-    ),
-    pembayaran_dibuat AS (
-      INSERT INTO pembayaran_toko (
-        transaksi_id, order_id, jumlah, status_pembayaran, tanggal_kedaluwarsa
-      )
-      SELECT id_transaksi, ${orderId}::text, total_harga, 'pending',
-        now() + make_interval(mins => ${MENIT_KEDALUWARSA_TOKO}::int)
-      FROM pesanan
-    )
-    SELECT
-      (SELECT count(*) FROM isi)::int AS jumlah_isi,
-      (SELECT count(*) FROM tidak_valid)::int AS jumlah_tidak_valid,
-      (SELECT id_transaksi FROM pesanan) AS id_transaksi,
-      (SELECT total_harga::text FROM pesanan) AS total_harga
-  `);
-  return hasil.rows[0];
 }
 
 /** Pesan saat perintah tidak membuat pesanan, dibedakan dari hitungan isi keranjang. */
@@ -163,6 +73,7 @@ async function batalkanPesananBaru(idTransaksi: number): Promise<void> {
  * Pelanggan membayar seluruh isi keranjang lewat Midtrans. Hanya akun berperan user.
  * Gagal jika isian salah, keranjang kosong, ada produk nonaktif atau permintaan, stok
  * tidak cukup, atau Midtrans gagal (pesanan lalu dibatalkan dan stok dikembalikan).
+ * Sebelum membuat pesanan, pesanan siapa pun yang lewat batas bayar dibatalkan lebih dulu.
  */
 export async function checkoutToko(
   _sebelumnya: HasilCheckout | null,
@@ -212,7 +123,19 @@ export async function checkoutToko(
     };
   }
 
-  // 5. Buat pesanan. Stok kurang menggagalkan seluruh perintah, jadi keranjang tetap utuh.
+  // 5. Pesanan siapa pun yang belum dibayar sampai lewat batas waktu + tenggang dibatalkan
+  //    dulu, supaya stoknya bisa dibeli di checkout ini (3.14). Kegagalan di sini hanya
+  //    dicatat: checkout tetap berjalan dengan stok yang ada.
+  try {
+    await batalkanPesananLewatBatas();
+  } catch (galat) {
+    console.error(
+      "Gagal membatalkan pesanan toko yang lewat batas waktu:",
+      galat,
+    );
+  }
+
+  // 6. Buat pesanan. Stok kurang menggagalkan seluruh perintah, jadi keranjang tetap utuh.
   const orderId = `${AWALAN_ORDER_TOKO}${cek.idUser}-${randomUUID()}`;
   let pesanan: HasilBuatPesanan | undefined;
   try {
@@ -232,7 +155,7 @@ export async function checkoutToko(
   const idTransaksi = pesanan.id_transaksi;
   revalidatePath("/toko/keranjang");
 
-  // 6. Midtrans menerima Rupiah tanpa sen. Total yang tidak bulat berarti data harga
+  // 7. Midtrans menerima Rupiah tanpa sen. Total yang tidak bulat berarti data harga
   //    rusak: pesanan dibatalkan, jangan dibulatkan.
   const total = Number(pesanan.total_harga);
   if (!(Number.isInteger(total) && total > 0)) {
@@ -248,7 +171,7 @@ export async function checkoutToko(
     };
   }
 
-  // 7. Buat transaksi Snap dengan nominal = total di database.
+  // 8. Buat transaksi Snap dengan nominal = total di database.
   let redirectUrl: string;
   try {
     redirectUrl = await buatPembayaranSnapToko({
@@ -271,7 +194,7 @@ export async function checkoutToko(
     };
   }
 
-  // 8. Simpan URL pembayaran supaya pesanan yang belum dibayar bisa dibuka lagi (3.9).
+  // 9. Simpan URL pembayaran supaya pesanan yang belum dibayar bisa dibuka lagi (3.9).
   await getDb()
     .update(pembayaranToko)
     .set({ redirectUrl })

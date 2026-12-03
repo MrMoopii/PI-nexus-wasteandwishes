@@ -3,14 +3,13 @@
 import { requireAdmin } from "@/lib/require-admin";
 import { getDb } from "@/lib/db";
 import { produk, fotoProduk } from "@/lib/db/schema";
-import { eq, asc } from "drizzle-orm";
+import { and, eq, asc } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { deleteImageKitFiles } from "@/lib/imagekit";
-import { z } from "zod";
-import { CARA_BELI } from "@/features/toko/types";
-
-/** Cara beli valid; nilai di luar daftar ditolak sebelum ditulis ke database. */
-const skemaCaraBeli = z.enum(CARA_BELI);
+import {
+  skemaCaraBeli,
+  skemaStokProduk,
+} from "@/features/toko/validasi/admin-produk";
 
 export type FotoData = {
   idFoto?: number;
@@ -39,6 +38,7 @@ export async function getFotoProduk(productId: number): Promise<FotoData[]> {
   }));
 }
 
+/** Admin menambah produk toko beserta fotonya. Hanya admin; gagal jika isian tidak valid. */
 export async function tambahProduk(formData: FormData) {
   const cek = await requireAdmin();
   if (!cek.ok) {
@@ -51,7 +51,6 @@ export async function tambahProduk(formData: FormData) {
   const jumlahStok = formData.get("jumlahStok") as string;
   const deskripsi = formData.get("deskripsi") as string;
   const berat = formData.get("berat") as string;
-  const caraBeliText = formData.get("caraBeli") as string;
   const fotoListRaw = formData.get("fotoList") as string;
   const deletedFileIdsRaw = formData.get("deletedFileIds") as string;
 
@@ -92,7 +91,10 @@ export async function tambahProduk(formData: FormData) {
     return { error: "Stok harus berupa angka tidak negatif" };
   }
 
-  const hasilCaraBeli = skemaCaraBeli.safeParse(caraBeliText ?? "keranjang");
+  // Isian tidak dikirim berarti keranjang (bawaan kolom). Nilai lain, termasuk File, ditolak.
+  const hasilCaraBeli = skemaCaraBeli.safeParse(
+    formData.get("caraBeli") ?? "keranjang",
+  );
   if (!hasilCaraBeli.success) {
     return { error: "Cara beli tidak valid" };
   }
@@ -136,6 +138,7 @@ export async function tambahProduk(formData: FormData) {
   return { success: true };
 }
 
+/** Admin mengubah produk toko dan mengganti daftar fotonya. Hanya admin; gagal jika isian tidak valid. */
 export async function updateProduk(formData: FormData) {
   const cek = await requireAdmin();
   if (!cek.ok) {
@@ -146,10 +149,8 @@ export async function updateProduk(formData: FormData) {
   const namaProduk = formData.get("namaProduk") as string;
   const jenisProduk = formData.get("jenisProduk") as string;
   const hargaProduk = formData.get("hargaProduk") as string;
-  const jumlahStok = formData.get("jumlahStok") as string;
   const deskripsi = formData.get("deskripsi") as string;
   const berat = formData.get("berat") as string;
-  const caraBeliText = formData.get("caraBeli") as string;
   const fotoListRaw = formData.get("fotoList") as string;
   const deletedFileIdsRaw = formData.get("deletedFileIds") as string;
 
@@ -171,12 +172,20 @@ export async function updateProduk(formData: FormData) {
     return { error: "Harga harus berupa angka positif" };
   }
 
-  const stok = Number(jumlahStok);
-  if (!(Number.isInteger(stok) && stok >= 0)) {
-    return { error: "Stok harus berupa angka tidak negatif" };
+  const isianStok = skemaStokProduk.safeParse({
+    jumlahStok: formData.get("jumlahStok"),
+    jumlahStokLama: formData.get("jumlahStokLama"),
+  });
+  if (!isianStok.success) {
+    const error = isianStok.error.issues[0]?.message ?? "Isian tidak valid.";
+    return { error };
   }
+  const { jumlahStok: stok, jumlahStokLama } = isianStok.data;
 
-  const hasilCaraBeli = skemaCaraBeli.safeParse(caraBeliText ?? "keranjang");
+  // Isian tidak dikirim berarti keranjang (bawaan kolom). Nilai lain, termasuk File, ditolak.
+  const hasilCaraBeli = skemaCaraBeli.safeParse(
+    formData.get("caraBeli") ?? "keranjang",
+  );
   if (!hasilCaraBeli.success) {
     return { error: "Cara beli tidak valid" };
   }
@@ -195,29 +204,43 @@ export async function updateProduk(formData: FormData) {
     }
   } catch {}
 
-  // 1. Hapus file di ImageKit jika ada yang dihapus
-  if (deletedFileIds.length > 0) {
-    await deleteImageKitFiles(deletedFileIds);
-  }
-
-  // 2. Tentukan foto utama
+  // 1. Tentukan foto utama
   const primaryFoto = fotoList.find((f) => f.isPrimary) || fotoList[0];
   const gambarUtamaUrl = primaryFoto ? primaryFoto.url : null;
 
-  // 3. Update tabel produk
-  await getDb()
+  // 2. Satu UPDATE bersyarat (6.2): stok hanya ditulis jika diubah admin dan stok di database
+  //    masih jumlahStokLama (saat form dibuka), supaya perubahan dari pesanan tidak tertimpa.
+  const stokDiubah = stok !== jumlahStokLama;
+  const [diubah] = await getDb()
     .update(produk)
     .set({
       namaProduk: namaProduk.trim(),
       jenisProduk: jenisProduk.trim(),
       hargaProduk: hargaProduk || "0",
-      jumlahStok: stok,
+      ...(stokDiubah ? { jumlahStok: stok } : {}),
       deskripsi: deskripsi?.trim() || null,
       gambarUrl: gambarUtamaUrl,
       berat: berat?.trim() || null,
       caraBeli: hasilCaraBeli.data,
     })
-    .where(eq(produk.idProduk, id));
+    .where(
+      and(
+        eq(produk.idProduk, id),
+        stokDiubah ? eq(produk.jumlahStok, jumlahStokLama) : undefined,
+      ),
+    )
+    .returning({ idProduk: produk.idProduk });
+  if (!diubah) {
+    return {
+      error:
+        "Produk sudah dihapus atau stoknya berubah sejak halaman dibuka, misalnya karena ada pesanan. Muat ulang halaman, lalu ubah lagi.",
+    };
+  }
+
+  // 3. Hapus file di ImageKit yang dihapus admin, setelah perubahan produk pasti tersimpan.
+  if (deletedFileIds.length > 0) {
+    await deleteImageKitFiles(deletedFileIds);
+  }
 
   // 4. Sinkronisasi tabel fotoProduk
   await getDb().delete(fotoProduk).where(eq(fotoProduk.productId, id));

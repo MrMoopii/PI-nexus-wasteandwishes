@@ -4,14 +4,11 @@ import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { detailKeranjang, keranjang, produk, users } from "@/lib/db/schema";
+import { stokTersediaProduk } from "@/lib/pembayaran-toko/stok";
 import { requireLogin } from "@/lib/require-login";
+import { kendalaProdukKeranjang } from "../aturan";
+import type { KendalaProduk } from "../types";
 import type { NilaiIsianCheckout } from "../validasi/checkout";
-
-/**
- * Alasan satu produk di keranjang belum bisa dibayar. Server Action checkout menolak
- * hal yang sama, jadi ini hanya supaya pelanggan tahu sebelum menekan Bayar.
- */
-export type KendalaItemCheckout = "nonaktif" | "permintaan" | "stok_kurang";
 
 /** Satu produk di ringkasan checkout, dengan harga dari database saat halaman dibuka. */
 export type ItemCheckout = {
@@ -21,8 +18,11 @@ export type ItemCheckout = {
   gambarUrl: string | null;
   hargaProduk: number;
   jumlah: number;
+  /** Stok tersedia (3.16): jumlah_stok ditambah isi pesanan yang lewat batas bayar. */
   stok: number;
-  kendala: KendalaItemCheckout | null;
+  /** Server Action checkout menolak hal yang sama, jadi ini hanya supaya pelanggan
+      tahu sebelum menekan Bayar. */
+  kendala: KendalaProduk | null;
 };
 
 /** Data halaman checkout. Admin dan akun selain user tidak mendapat isi keranjang. */
@@ -34,19 +34,6 @@ export type DataCheckout =
       total: number;
       isianAwal: NilaiIsianCheckout;
     };
-
-/** Produk nonaktif, produk permintaan, lalu stok kurang (urutan pesan yang ditampilkan). */
-function kendalaItem(item: {
-  statusProduk: string;
-  caraBeli: string;
-  jumlah: number;
-  stok: number;
-}): KendalaItemCheckout | null {
-  if (item.statusProduk !== "aktif") return "nonaktif";
-  if (item.caraBeli !== "keranjang") return "permintaan";
-  if (item.jumlah > item.stok) return "stok_kurang";
-  return null;
-}
 
 /**
  * Isi keranjang dan isian awal penerima (dari profil) untuk pelanggan yang sedang login.
@@ -71,7 +58,8 @@ export async function getDataCheckout(): Promise<DataCheckout> {
     .limit(1);
   if (!akun || akun.peran !== "user") return { keadaan: "bukan_pelanggan" };
 
-  // 3. Isi keranjang dengan harga dan stok terkini dari tabel produk.
+  // 3. Isi keranjang dengan harga terkini dan stok tersedia (3.16). Pesanan lewat batas
+  //    dibersihkan checkoutToko() sebelum buatPesanan(), jadi stoknya sudah dihitung di sini.
   const baris = await getDb()
     .select({
       idProduk: produk.idProduk,
@@ -81,7 +69,7 @@ export async function getDataCheckout(): Promise<DataCheckout> {
       hargaProduk: produk.hargaProduk,
       statusProduk: produk.statusProduk,
       caraBeli: produk.caraBeli,
-      stok: produk.jumlahStok,
+      stok: stokTersediaProduk(),
       jumlah: detailKeranjang.jumlahProduk,
     })
     .from(detailKeranjang)
@@ -102,7 +90,7 @@ export async function getDataCheckout(): Promise<DataCheckout> {
     hargaProduk: Number(item.hargaProduk),
     jumlah: item.jumlah,
     stok: item.stok,
-    kendala: kendalaItem(item),
+    kendala: kendalaProdukKeranjang(item),
   }));
   const total = items.reduce(
     (jumlah, item) => jumlah + item.hargaProduk * item.jumlah,

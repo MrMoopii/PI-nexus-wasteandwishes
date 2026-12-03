@@ -6,16 +6,27 @@ import { users } from "@/lib/db/schema";
 import { redirect } from "next/navigation";
 import ProfilForm from "./profil-form";
 import { isProfilLengkap } from "@/lib/validasi-profil";
+import { jalurKembaliAman } from "@/lib/callback-url";
 
-export default function LengkapiProfilPage() {
+type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
+
+/**
+ * Tujuan login Google. Profil belum lengkap menampilkan form; profil lengkap diteruskan ke
+ * ?callbackUrl= jika aman (3.12), selain itu ke beranda. Admin selalu ke /admin.
+ */
+export default function LengkapiProfilPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
   return (
     <Suspense>
-      <ProfileGate />
+      <ProfileGate searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function ProfileGate() {
+async function ProfileGate({ searchParams }: { searchParams: SearchParams }) {
   const session = await auth();
   const idUser = Number(session?.user?.idUser);
 
@@ -37,9 +48,13 @@ async function ProfileGate() {
     redirect("/admin");
   }
 
+  // Tujuan kembali dari tombol masuk, misalnya detail produk permintaan (3.12).
+  const { callbackUrl } = await searchParams;
+  const kembaliKe = jalurKembaliAman(callbackUrl);
+
   if (isProfilLengkap(row)) {
-    redirect("/");
+    redirect(kembaliKe ?? "/");
   }
 
-  return <ProfilForm email={row.email} />;
+  return <ProfilForm email={row.email} kembaliKe={kembaliKe} />;
 }

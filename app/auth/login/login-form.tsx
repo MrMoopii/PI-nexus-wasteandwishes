@@ -4,6 +4,7 @@ import { signIn, signOut } from "next-auth/react";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
+import { jalurKembaliAman, tambahCallbackUrl } from "@/lib/callback-url";
 
 const LAST_ACTIVITY_KEY = "waste-wishes:last-activity";
 
@@ -16,6 +17,10 @@ const pesanError: Record<string, string> = {
     "Email atau password salah. Jika Anda mendaftar dengan Google, gunakan tombol Lanjutkan dengan Google. Belum punya akun? Daftar terlebih dahulu.",
 };
 
+/**
+ * Form masuk dengan email dan password atau Google. Setelah masuk, pengguna dikembalikan ke
+ * ?callbackUrl= jika berupa path di situs sendiri (3.12), selain itu ke /admin atau beranda.
+ */
 export default function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -25,6 +30,7 @@ export default function LoginForm() {
   const searchParams = useSearchParams();
   const urlError = searchParams.get("error");
   const idleExpired = searchParams.get("reason") === "idle";
+  const kembaliKe = jalurKembaliAman(searchParams.get("callbackUrl"));
 
   useEffect(() => {
     if (!idleExpired) return;
@@ -61,15 +67,10 @@ export default function LoginForm() {
         );
       } else {
         window.localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
-        const callbackUrl = searchParams.get("callbackUrl");
         const response = await fetch("/api/auth/me", { cache: "no-store" });
         const data = response.ok ? await response.json() : null;
         const target =
-          callbackUrl && callbackUrl.startsWith("/")
-            ? callbackUrl
-            : data?.user?.peran === "admin"
-              ? "/admin"
-              : "/";
+          kembaliKe ?? (data?.user?.peran === "admin" ? "/admin" : "/");
         router.push(target);
         router.refresh();
       }
@@ -83,7 +84,10 @@ export default function LoginForm() {
   async function handleGoogleLogin() {
     setLoading(true);
     window.localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
-    await signIn("google", { redirectTo: "/lengkapi-profil" });
+    // Login Google selalu lewat /lengkapi-profil, yang meneruskan ke callbackUrl (3.12).
+    await signIn("google", {
+      redirectTo: tambahCallbackUrl("/lengkapi-profil", kembaliKe),
+    });
   }
 
   return (
@@ -174,7 +178,7 @@ export default function LoginForm() {
         <p className="mt-6 text-center text-gray-600">
           Belum punya akun?{" "}
           <Link
-            href="/auth/register"
+            href={tambahCallbackUrl("/auth/register", kembaliKe)}
             className="text-teal-600 font-semibold hover:underline"
           >
             Daftar sekarang

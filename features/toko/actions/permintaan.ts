@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { permintaanProduk, produk, users } from "@/lib/db/schema";
@@ -10,6 +10,7 @@ import { isCaraBeli } from "../types";
 import {
   ISIAN_PERMINTAAN,
   skemaPermintaan,
+  skemaBatal,
   type GalatIsianPermintaan,
   type NilaiIsianPermintaan,
 } from "../validasi/permintaan";
@@ -23,6 +24,11 @@ export type HasilPermintaan =
       galat?: GalatIsianPermintaan;
       nilai?: NilaiIsianPermintaan;
     };
+
+/** Hasil batalkanPermintaan() untuk useActionState di riwayat pelanggan. */
+export type HasilBatal =
+  | { ok: true; pesan: string }
+  | { ok: false; pesan: string };
 
 /** Teks isian apa adanya, hanya untuk dikembalikan ke form saat gagal. */
 function nilaiDariForm(formData: FormData): NilaiIsianPermintaan {
@@ -110,4 +116,61 @@ export async function ajukanPermintaan(
 
   revalidatePath(`/toko/detail/${hasil.data.idProduk}`);
   return { ok: true };
+}
+
+/**
+ * Pelanggan membatalkan permintaannya sendiri selama status masih `baru`
+ * (kode tugas 3.7). Hanya permintaan `id_user = idUser` dari sesi yang bisa
+ * dibatalkan; permintaan akun lain tidak terlihat dan tidak bisa dibatalkan.
+ * Gagal jika sudah tidak `baru` atau bukan miliknya (pesan sama, tidak
+ * membocorkan keberadaan baris akun lain — pola CONTRIBUTING 7.2 no. 8).
+ */
+export async function batalkanPermintaan(
+  _sebelumnya: HasilBatal | null,
+  formData: FormData,
+): Promise<HasilBatal> {
+  // 1. Cek sesi sebelum membaca isian apa pun (CONTRIBUTING 7.2).
+  const cek = await requireLogin();
+  if (!cek.ok) return { ok: false, pesan: cek.pesan };
+
+  // 2. Validasi isian (CONTRIBUTING 9.8). idUser dan status asal tidak masuk
+  //    skema: semuanya dari sesi dan database.
+  const hasil = skemaBatal.safeParse({
+    idPermintaan: formData.get("idPermintaan"),
+  });
+  if (!hasil.success) {
+    return {
+      ok: false,
+      pesan: hasil.error.issues[0]?.message ?? "Isian tidak valid.",
+    };
+  }
+
+  // 3. Satu UPDATE bersyarat (CONTRIBUTING 6.2): hanya permintaan milik
+  //    sendiri yang masih `baru` yang berubah. Baris kosong berarti bukan
+  //    miliknya, sudah berubah, atau tidak ada. catatan_admin tidak ikut
+  //    diubah, karena kolom itu diisi admin (3.17).
+  const [diubah] = await getDb()
+    .update(permintaanProduk)
+    .set({
+      status: "dibatalkan",
+      diperbaruiPada: sql`now()`,
+    })
+    .where(
+      and(
+        eq(permintaanProduk.idPermintaan, hasil.data.idPermintaan),
+        eq(permintaanProduk.idUser, cek.idUser),
+        eq(permintaanProduk.status, "baru"),
+      ),
+    )
+    .returning({ idPermintaan: permintaanProduk.idPermintaan });
+  if (!diubah) {
+    return {
+      ok: false,
+      pesan: "Permintaan tidak bisa dibatalkan. Muat ulang halaman.",
+    };
+  }
+
+  // 4. Segarkan riwayat permintaan pelanggan.
+  revalidatePath("/toko/permintaan");
+  return { ok: true, pesan: "Permintaan dibatalkan." };
 }

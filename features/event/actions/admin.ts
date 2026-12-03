@@ -1,13 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { events } from "@/lib/db/schema";
 import { deleteImageKitFile } from "@/lib/imagekit";
 import { requireAdmin } from "@/lib/require-admin";
-import { statusAkhirEvent } from "../aturan";
 import {
   skemaEvent,
   skemaIdEvent,
@@ -15,77 +14,10 @@ import {
   type NilaiIsianEvent,
 } from "../validasi/admin";
 
-// Aksi admin event (kode tugas 3.3): tambah dan ubah event.
-// Dipanggil lewat useActionState dari form klien di app/admin/events/_components/.
-
-/** Hasil aksi admin untuk useActionState; pesan per isian dan isian yang diketik
- *  dikembalikan ke form saat gagal. */
-export type HasilAksiEvent =
-  | { ok: true; pesan: string }
-  | {
-      ok: false;
-      pesan: string;
-      galat?: GalatIsianEvent;
-      nilai?: NilaiIsianEvent;
-    };
-
-const ISIAN_EVENT: (keyof NilaiIsianEvent)[] = [
-  "namaEvent",
-  "jenisEvent",
-  "penyelenggara",
-  "peranWw",
-  "tautanInfo",
-  "tanggalPelaksanaan",
-  "waktuMulai",
-  "waktuSelesai",
-  "lokasi",
-  "statusEvent",
-  "gambarUrl",
-  "gambarFileId",
-  "deletedPosterFileId",
-];
-
-/** Teks isian form event apa adanya, hanya untuk dikembalikan ke form saat gagal. */
-function nilaiIsian(formData: FormData): NilaiIsianEvent {
-  const teks = (nama: string) => {
-    const isian = formData.get(nama);
-    return typeof isian === "string" ? isian : undefined;
-  };
-  const nilai: NilaiIsianEvent = {};
-  for (const nama of ISIAN_EVENT) {
-    nilai[nama] = teks(nama);
-  }
-  return nilai;
-}
-
-/** Hasil gagal form event dengan pesan per isian. */
-function isianSalah(
-  galat: GalatIsianEvent,
-  nilai: NilaiIsianEvent,
-): HasilAksiEvent {
-  return {
-    ok: false,
-    pesan: "Periksa kembali isian yang ditandai.",
-    galat,
-    nilai,
-  };
-}
-
-/** Segarkan halaman admin dan halaman publik yang menampilkan event ini. */
-function segarkanHalaman(idEvent: number): void {
-  revalidatePath(`/admin/events/edit/${idEvent}`);
-  revalidatePath("/admin/events");
-  revalidatePath("/event");
-}
-
-// 1. Pengecekan status akhir berdasarkan waktu, dipakai tambah dan ubah.
-//    Jika event sudah lewat, status menjadi "lalu" walaupun admin pilih "aktif".
-
 /**
  * Admin menambah event baru.
  * Hanya admin; gagal jika isian salah.
- * kuota_peserta dan biaya_event tidak ditulis, jadi nilai default database
- * tetap (0 dan "0").
+ * Status tidak dihitung otomatis (CONTRIBUTING 3.3).
  */
 export async function tambahEvent(
   _sebelumnya: HasilAksiEvent | null,
@@ -103,33 +35,22 @@ export async function tambahEvent(
   }
   const data = hasil.data;
 
-  // 3. Bersihkan poster lama yang diganti/dihapus sebelum form disimpan.
-  if (data.deletedPosterFileId) {
-    await deleteImageKitFile(data.deletedPosterFileId);
-  }
-
-  // 4. Hitung status akhir berdasarkan waktu (sama dengan logika lama).
-  const finalStatus = statusAkhirEvent(
-    data.statusEvent,
-    data.tanggalPelaksanaan,
-    data.waktuSelesai,
-  );
-
-  // 5. Simpan event baru. kuota_peserta dan biaya_event tidak di-set,
-  //    jadi tetap default (0 dan "0").
+  // 3. Simpan event baru. kuota_peserta dan biaya_event tidak di-set,
+  //    jadi tetap default (0 dan "0"). deskripsi disimpan sebagai null jika kosong.
   const [baru] = await getDb()
     .insert(events)
     .values({
       namaEvent: data.namaEvent,
       jenisEvent: data.jenisEvent,
+      deskripsi: data.deskripsi,
       penyelenggara: data.penyelenggara,
-      peranWw: data.peranWw,
+      peranWw: data.peranWw === "lainnya" && data.peranWwCustom ? data.peranWwCustom : data.peranWw,
       tautanInfo: data.tautanInfo,
       tanggalPelaksanaan: data.tanggalPelaksanaan,
       waktuMulai: data.waktuMulai,
       waktuSelesai: data.waktuSelesai,
       lokasi: data.lokasi,
-      statusEvent: finalStatus,
+      statusEvent: data.statusEvent,
       gambarUrl: data.gambarUrl,
       gambarFileId: data.gambarFileId,
     })
@@ -139,16 +60,68 @@ export async function tambahEvent(
     return { ok: false, pesan: "Gagal menyimpan event. Silakan coba lagi." };
   }
 
-  // 6. Segarkan halaman admin dan publik.
+  // 4. Hapus poster lama yang diganti setelah simpan berhasil.
+  if (data.deletedPosterFileId) {
+    await deleteImageKitFile(data.deletedPosterFileId);
+  }
+
+  // 5. Segarkan halaman admin dan publik.
   segarkanHalaman(baru.idEvent);
   return { ok: true, pesan: "Event berhasil disimpan." };
 }
 
 /**
+ * Admin menghapus satu event yang sudah diarsipkan.
+ * Hanya admin; gagal jika event belum berstatus "lalu" atau sudah tidak ada.
+ */
+export async function hapusEvent(
+  _sebelumnya: HasilAksiEvent | null,
+  formData: FormData,
+): Promise<HasilAksiEvent> {
+  // 1. Cek admin sebelum membaca isian apa pun (CONTRIBUTING 7.2).
+  const cek = await requireAdmin();
+  if (!cek.ok) return { ok: false, pesan: cek.pesan };
+
+  // 2. Validasi ID event dari form (CONTRIBUTING 9.8).
+  const id = skemaIdEvent.safeParse({
+    idEvent: formData.get("idEvent"),
+  });
+  if (!id.success) {
+    return {
+      ok: false,
+      pesan: id.error.issues[0]?.message ?? "Event tidak valid.",
+    };
+  }
+  const { idEvent } = id.data;
+
+  // 3. Hapus hanya event yang statusnya "lalu" (sudah diarsipkan).
+  const [dihapus] = await getDb()
+    .delete(events)
+    .where(
+      and(
+        eq(events.idEvent, idEvent),
+        eq(events.statusEvent, "lalu"),
+      ),
+    )
+    .returning({ idEvent: events.idEvent });
+
+  if (!dihapus) {
+    return {
+      ok: false,
+      pesan: "Event tidak ditemukan atau belum diarsipkan, tidak dapat dihapus.",
+    };
+  }
+
+  // 4. Segarkan halaman admin dan publik.
+  revalidatePath("/admin/events");
+  revalidatePath("/event");
+  return { ok: true, pesan: "Event berhasil dihapus." };
+}
+
+/**
  * Admin mengubah event yang sudah ada.
  * Hanya admin; gagal jika isian salah atau event sudah tidak ada.
- * kuota_peserta dan biaya_event tidak ditulis, jadi nilai lama di database
- * tetap utuh.
+ * Status tidak dihitung otomatis (CONTRIBUTING 3.3).
  */
 export async function ubahEvent(
   _sebelumnya: HasilAksiEvent | null,
@@ -178,32 +151,22 @@ export async function ubahEvent(
   }
   const data = hasil.data;
 
-  // 4. Bersihkan poster lama yang diganti/dihapus sebelum menyimpan.
-  if (data.deletedPosterFileId) {
-    await deleteImageKitFile(data.deletedPosterFileId);
-  }
-
-  // 5. Hitung status akhir berdasarkan waktu.
-  const finalStatus = statusAkhirEvent(
-    data.statusEvent,
-    data.tanggalPelaksanaan,
-    data.waktuSelesai,
-  );
-
-  // 6. Ubah event. kuota_peserta dan biaya_event tidak di-set.
+  // 4. Ubah event. kuota_peserta dan biaya_event tidak di-set.
+  //    deskripsi disimpan sebagai null jika kosong.
   const [diubah] = await getDb()
     .update(events)
     .set({
       namaEvent: data.namaEvent,
       jenisEvent: data.jenisEvent,
+      deskripsi: data.deskripsi,
       penyelenggara: data.penyelenggara,
-      peranWw: data.peranWw,
+      peranWw: data.peranWw === "lainnya" && data.peranWwCustom ? data.peranWwCustom : data.peranWw,
       tautanInfo: data.tautanInfo,
       tanggalPelaksanaan: data.tanggalPelaksanaan,
       waktuMulai: data.waktuMulai,
       waktuSelesai: data.waktuSelesai,
       lokasi: data.lokasi,
-      statusEvent: finalStatus,
+      statusEvent: data.statusEvent,
       gambarUrl: data.gambarUrl,
       gambarFileId: data.gambarFileId,
     })
@@ -214,7 +177,82 @@ export async function ubahEvent(
     return { ok: false, pesan: "Event tidak ditemukan atau sudah dihapus." };
   }
 
-  // 7. Segarkan halaman admin dan publik.
+  // 5. Hapus poster lama yang diganti setelah simpan berhasil.
+  if (data.deletedPosterFileId) {
+    await deleteImageKitFile(data.deletedPosterFileId);
+  }
+
+  // 6. Segarkan halaman admin dan publik.
   segarkanHalaman(idEvent);
   return { ok: true, pesan: "Perubahan event disimpan." };
+}
+
+/**
+ * Teks isian form event apa adanya, hanya untuk dikembalikan ke form saat gagal.
+ */
+function nilaiIsian(formData: FormData): NilaiIsianEvent {
+  const teks = (nama: string) => {
+    const isian = formData.get(nama);
+    return typeof isian === "string" ? isian : undefined;
+  };
+  const nilai: NilaiIsianEvent = {};
+  for (const nama of ISIAN_EVENT) {
+    nilai[nama] = teks(nama);
+  }
+  return nilai;
+}
+
+const ISIAN_EVENT: (keyof NilaiIsianEvent)[] = [
+  "namaEvent",
+  "jenisEvent",
+  "deskripsi",
+  "penyelenggara",
+  "peranWw",
+  "peranWwCustom",
+  "tautanInfo",
+  "tanggalPelaksanaan",
+  "waktuMulai",
+  "waktuSelesai",
+  "lokasi",
+  "statusEvent",
+  "gambarUrl",
+  "gambarFileId",
+  "deletedPosterFileId",
+];
+
+/**
+ * Hasil gagal form event dengan pesan per isian.
+ */
+function isianSalah(
+  galat: GalatIsianEvent,
+  nilai: NilaiIsianEvent,
+): HasilAksiEvent {
+  return {
+    ok: false,
+    pesan: "Periksa kembali isian yang ditandai.",
+    galat,
+    nilai,
+  };
+}
+
+/**
+ * Hasil aksi admin untuk useActionState; pesan per isian dan isian yang diketik
+ * dikembalikan ke form saat gagal.
+ */
+export type HasilAksiEvent =
+  | { ok: true; pesan: string }
+  | {
+      ok: false;
+      pesan: string;
+      galat?: GalatIsianEvent;
+      nilai?: NilaiIsianEvent;
+    };
+
+/**
+ * Segarkan halaman admin dan halaman publik yang menampilkan event ini.
+ */
+function segarkanHalaman(idEvent: number): void {
+  revalidatePath(`/admin/events/edit/${idEvent}`);
+  revalidatePath("/admin/events");
+  revalidatePath("/event");
 }

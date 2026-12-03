@@ -61,8 +61,8 @@ const KOLOM_KUNJUNGAN = {
 
 /**
  * Langganan aktif akun ini (lib/langganan.ts, CONTRIBUTING 9.7) beserta tanggal akhir
- * dan kesepakatan siap_bayar-nya, atau null jika tidak aktif. `kesepakatan` null untuk
- * pelanggan aktif tanpa pengajuan siap_bayar, misalnya dari alur langganan lama.
+ * dan kesepakatan yang ditunjuk data_langganan.pengajuan_id (2.8), atau null jika tidak
+ * aktif. `kesepakatan` null jika penunjuknya kosong: bayar sebelum 2.8 atau alur lama.
  */
 async function bacaLanggananAktif(idUser: number) {
   const [baris] = await getDb()
@@ -81,7 +81,7 @@ async function bacaLanggananAktif(idUser: number) {
       pengajuanLangganan,
       and(
         eq(pengajuanLangganan.idUser, dataLangganan.userId),
-        eq(pengajuanLangganan.status, "siap_bayar"),
+        eq(pengajuanLangganan.idPengajuan, dataLangganan.pengajuanId),
       ),
     )
     .where(and(eq(dataLangganan.userId, idUser), kondisiLanggananAktif()))
@@ -160,6 +160,19 @@ async function bacaTotal(
   // Agregat tanpa GROUP BY selalu menghasilkan satu baris; tanpa baris berarti query rusak.
   if (!total) throw new Error("Total kunjungan tidak terbaca.");
   return total;
+}
+
+/**
+ * Total ember (diambil dan ditimbang) dan berat sampah dalam kg (ditimbang) milik
+ * pelanggan yang login. Belum login atau sesi idle dialihkan ke halaman login.
+ */
+export async function getTotalSampahSaya(): Promise<{
+  ember: number;
+  kg: number;
+}> {
+  const cek = await requireLogin();
+  if (!cek.ok) redirect("/auth/login");
+  return bacaTotal(cek.idUser);
 }
 
 /** Bagian kunjungan yang dibutuhkan pilihan di form laporan. */

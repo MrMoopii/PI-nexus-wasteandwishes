@@ -8,7 +8,7 @@ import type { produk } from "@/lib/db/schema";
 import { tambahKeKeranjang as tambahKeKeranjangServer } from "@/app/toko/keranjang/actions";
 import { FormPermintaan } from "@/app/toko/detail/[id]/_components/form-permintaan";
 import type { NilaiIsianPermintaan } from "@/features/toko/validasi/permintaan";
-import { isCaraBeli } from "@/features/toko/types";
+import { kendalaProdukKeranjang } from "@/features/toko/aturan";
 
 type Produk = typeof produk.$inferSelect;
 
@@ -16,27 +16,41 @@ function rupiah(nilai: number): string {
   return `Rp${nilai.toLocaleString("id-ID")}`;
 }
 
+/**
+ * Isi detail produk: produk keranjang menampilkan stok dan tombol keranjang, produk
+ * permintaan menampilkan panel permintaan tanpa stok (3.6, 3.12). Hanya menerima props.
+ * Stok, batas jumlah, dan tombol memakai stokTersedia dari server, bukan jumlahStok (3.16).
+ */
 export default function DetailProdukClient({
   produkUtama,
+  stokTersedia,
   produkLainnya,
   isianAwal,
+  sudahLogin,
 }: {
   produkUtama: Produk;
+  stokTersedia: number;
   produkLainnya: Produk[];
   isianAwal: NilaiIsianPermintaan;
+  sudahLogin: boolean;
 }) {
   const router = useRouter();
   const [jumlah, setJumlah] = useState(1);
   const [pesanKeranjang, setPesanKeranjang] = useState<string | null>(null);
   const [sedangMenambah, setSedangMenambah] = useState(false);
   const harga = Number(produkUtama.hargaProduk);
-  const stokHabis = produkUtama.jumlahStok === 0;
-  const permintaan =
-    isCaraBeli(produkUtama.caraBeli) && produkUtama.caraBeli === "permintaan";
+  const kendala = kendalaProdukKeranjang({
+    statusProduk: produkUtama.statusProduk,
+    caraBeli: produkUtama.caraBeli,
+    jumlah: 1,
+    stok: stokTersedia,
+  });
+  const stokHabis = kendala === "stok_kurang";
+  const permintaan = kendala === "permintaan";
 
   function ubahJumlah(nilai: number): void {
     if (!Number.isInteger(nilai)) return;
-    setJumlah(Math.min(Math.max(1, nilai), produkUtama.jumlahStok));
+    setJumlah(Math.min(Math.max(1, nilai), stokTersedia));
   }
 
   function tambahKeKeranjang(): void {
@@ -130,16 +144,22 @@ export default function DetailProdukClient({
               {rupiah(harga)}
             </p>
 
-            <div className="my-6 flex justify-between rounded-xl border border-(--hx-pastel)/40 bg-(--hx-sunk)/20 p-4 text-sm">
-              <span className="text-(--hx-ink-3)">Stok tersedia</span>
-              <span className="font-semibold">{produkUtama.jumlahStok}</span>
-            </div>
+            {/* Stok tidak relevan untuk produk permintaan (3.12). */}
+            {!permintaan && (
+              <div className="my-6 flex justify-between rounded-xl border border-(--hx-pastel)/40 bg-(--hx-sunk)/20 p-4 text-sm">
+                <span className="text-(--hx-ink-3)">Stok tersedia</span>
+                <span className="font-semibold">{stokTersedia}</span>
+              </div>
+            )}
 
             {permintaan ? (
-              <FormPermintaan
-                idProduk={produkUtama.idProduk}
-                isianAwal={isianAwal}
-              />
+              <div className="mt-6">
+                <FormPermintaan
+                  idProduk={produkUtama.idProduk}
+                  isianAwal={isianAwal}
+                  sudahLogin={sudahLogin}
+                />
+              </div>
             ) : (
               <div className="rounded-xl border border-(--hx-pastel)/60 p-5">
                 <label
@@ -162,7 +182,7 @@ export default function DetailProdukClient({
                     id="jumlah-produk"
                     type="number"
                     min="1"
-                    max={produkUtama.jumlahStok}
+                    max={stokTersedia}
                     value={jumlah}
                     disabled={stokHabis || sedangMenambah}
                     onChange={(event) => ubahJumlah(Number(event.target.value))}
@@ -172,7 +192,7 @@ export default function DetailProdukClient({
                     type="button"
                     onClick={() => ubahJumlah(jumlah + 1)}
                     disabled={
-                      jumlah >= produkUtama.jumlahStok ||
+                      jumlah >= stokTersedia ||
                       stokHabis ||
                       sedangMenambah
                     }

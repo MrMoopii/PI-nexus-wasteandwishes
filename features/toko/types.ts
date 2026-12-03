@@ -83,6 +83,20 @@ export const LABEL_STATUS_PERMINTAAN: Record<StatusPermintaan, string> = {
   dibatalkan: "Dibatalkan",
 };
 
+/**
+ * Penjelasan setiap status permintaan untuk pelanggan, di bawah badge riwayat (3.17).
+ * Teks ini hanya ditulis di sini. Pembayaran produk by request masih di luar website,
+ * jadi jika 3.18 memasang pembayaran online, ubah teks ini bersama teks cara bayar di
+ * app/toko/detail/[id]/_components/form-permintaan.tsx.
+ */
+export const KETERANGAN_STATUS_PERMINTAAN: Record<StatusPermintaan, string> = {
+  baru: "Menunggu ditinjau tim WW.",
+  diproses:
+    "Permintaan diterima. Tim WW akan menghubungi PIC untuk harga, ongkos kirim, dan pembayaran.",
+  selesai: "Pesanan sudah dikirim.",
+  dibatalkan: "Permintaan dibatalkan.",
+};
+
 // Bentuk data untuk tampilan. Nama kolom diambil dari skema (CONTRIBUTING 9.2),
 // lalu kolom status/pilihan diganti tipe sempitnya dan kolom numeric menjadi number.
 // Kolom timestamp tetap Date.
@@ -128,3 +142,42 @@ export type PermintaanProdukTampilan = Omit<
   status: StatusPermintaan;
   jumlahKg: number;
 };
+
+/**
+ * Alasan produk tidak bisa dibeli lewat keranjang, hasil kendalaProdukKeranjang() di
+ * aturan.ts. Halaman checkout memakainya untuk menandai produk sebelum Bayar ditekan.
+ */
+export type KendalaProduk = "nonaktif" | "permintaan" | "stok_kurang";
+
+/**
+ * Satu produk di keranjang, hasil aksi di app/toko/keranjang/actions.ts (pindah ke sini
+ * di 3.16). stok adalah stok tersedia: jumlah_stok ditambah isi pesanan yang lewat batas
+ * bayar (stokTersediaProduk() di lib/pembayaran-toko/stok.ts).
+ */
+export type ItemKeranjang = {
+  id: number;
+  nama: string;
+  harga: number;
+  jenis: string;
+  gambarUrl: string | null;
+  jumlah: number;
+  stok: number;
+  berat: string | null;
+};
+
+/** Respons gagal aksi keranjang: pesan untuk pelanggan dan status HTTP-nya (pindah di 3.16). */
+export type HasilGagalKeranjang = {
+  ok: false;
+  error: string;
+  status: 400 | 401 | 404 | 409;
+};
+
+/** Hasil ambilKeranjang(). */
+export type HasilKeranjang =
+  | { ok: true; items: ItemKeranjang[] }
+  | HasilGagalKeranjang;
+
+/** Hasil aksi tambah, ubah, dan hapus keranjang; item hanya dikirim tambahKeKeranjang(). */
+export type HasilAksiKeranjang =
+  | { ok: true; item?: ItemKeranjang }
+  | HasilGagalKeranjang;
