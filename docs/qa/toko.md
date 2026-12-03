@@ -1,6 +1,6 @@
 # Skenario uji: toko
 
-Blok nomor per kode tugas (`docs/qa/README.md`): 3.1 → `TKO-01` sampai `TKO-09` (skema tabel toko dan toko mitra), 3.6 → `TKO-10` sampai `TKO-19` (termasuk perbaikannya 3.12), 3.8 → `TKO-20` sampai `TKO-29` (termasuk lanjutannya 3.14 dan 3.16), 3.4 → `TKO-30` sampai `TKO-39`, 3.7 → `TKO-40` sampai `TKO-49` (termasuk perbaikannya 3.17), 3.9 → `TKO-50` sampai `TKO-59`, 3.15 → `TKO-60` sampai `TKO-69`, dan 3.16 → `TKO-70` sampai `TKO-79` (setelah sisa blok 3.8 habis). Kode tugas lain mengambil blok kosong berikutnya dan menuliskannya di paragraf ini.
+Blok nomor per kode tugas (`docs/qa/README.md`): 3.1 → `TKO-01` sampai `TKO-09` (skema tabel toko dan toko mitra), 3.6 → `TKO-10` sampai `TKO-19` (termasuk perbaikannya 3.12), 3.8 → `TKO-20` sampai `TKO-29` (termasuk lanjutannya 3.14 dan 3.16), 3.4 → `TKO-30` sampai `TKO-39`, 3.7 → `TKO-40` sampai `TKO-49` (termasuk perbaikannya 3.17), 3.9 → `TKO-50` sampai `TKO-59`, 3.15 → `TKO-60` sampai `TKO-69`, 3.16 → `TKO-70` sampai `TKO-79` (setelah sisa blok 3.8 habis), dan 3.5 → `TKO-80` sampai `TKO-89` (termasuk batas latitude dan link Google Maps di form toko mitra). Kode tugas lain mengambil blok kosong berikutnya dan menuliskannya di paragraf ini.
 
 Data uji diisi lewat SQL Editor Neon di branch `development` (`CONTRIBUTING.md` bagian 6.5).
 
@@ -570,20 +570,21 @@ WHERE t.status = 'menunggu_bayar'
 - **Persiapan data:** satu akun admin (`CONTRIBUTING.md` bagian 6.4), minimal dua produk aktif dan satu produk nonaktif di `/admin/produk`.
 - **Langkah:**
   1. Buka `/admin/toko-mitra`, klik **Tambah Toko**.
-  2. Isi nama, alamat, koordinat `-7.7829, 110.3671`, jam buka, kontak. Centang dua produk aktif dan centang **Toko aktif**. Simpan.
+  2. Isi nama, alamat, link Google Maps (dari tombol **Bagikan** → **Salin link** di Google Maps), koordinat `-7.7829, 110.3671`, jam buka, kontak. Centang dua produk aktif dan centang **Toko aktif**. Simpan.
   3. Di SQL Editor, jalankan:
      ```sql
-     SELECT t.id_toko, t.nama_toko, t.latitude, t.longitude, t.aktif, count(pt.produk_id) AS jumlah_produk
+     SELECT t.id_toko, t.nama_toko, t.latitude, t.longitude, t.link_maps, t.aktif, count(pt.produk_id) AS jumlah_produk
      FROM toko_mitra t LEFT JOIN produk_toko pt ON pt.toko_id = t.id_toko
      WHERE t.nama_toko = '<nama toko uji>' GROUP BY t.id_toko;
      ```
 - **Hasil yang diharapkan:**
   - Langkah 2: pesan "Toko berhasil disimpan." dan tombol menjadi "Tersimpan" (nonaktif). Buka `/admin/toko-mitra`: toko tampil dengan status Aktif dan "2 produk".
-  - Langkah 3: `latitude` -7.782900, `longitude` 110.367100, `aktif` true, `jumlah_produk` 2.
+  - Langkah 3: `latitude` -7.782900, `longitude` 110.367100, `link_maps` sama dengan link yang ditempel, `aktif` true, `jumlah_produk` 2.
 - **Keadaan gagal yang dicek:**
-  - Koordinat berupa URL Google Maps, format lain, atau lebih dari enam angka di belakang koma → ditolak dengan pesan per isian.
-  - Latitude di luar −90…90 atau longitude di luar −180…180 → ditolak dengan pesan rentang.
+  - Koordinat berupa URL Google Maps atau format lain → ditolak dengan pesan per isian. Lebih dari enam angka di belakang koma (salinan Google Maps) diterima dan dibulatkan ke enam angka (sejak 3.5, lihat TKO-85).
+  - Latitude di luar −11…6 (wilayah Indonesia, sejak 3.5, lihat TKO-85) atau longitude di luar −180…180 → ditolak dengan pesan rentang.
   - Nama atau alamat kosong → ditolak dengan pesan wajib diisi.
+  - Link Google Maps kosong atau bukan link https Google Maps → ditolak dengan pesan per isian (sejak 3.5, lihat TKO-86).
   - ID produk nonaktif yang disisipkan lewat DevTools (ubah `value` checkbox) → tidak masuk `produk_toko`.
   - Centang produk kosong → toko tetap tersimpan dengan 0 produk.
   - Belum login atau akun bukan admin → dialihkan; Server Action menolak.
@@ -595,7 +596,7 @@ WHERE t.status = 'menunggu_bayar'
 - **Peran:** admin
 - **Persiapan data:** satu toko mitra dari TKO-30 dengan dua produk, minimal tiga produk aktif.
 - **Langkah:**
-  1. Di `/admin/toko-mitra`, klik **Ubah** pada toko uji.
+  1. Di `/admin/toko-mitra`, klik **Edit** pada toko uji.
   2. Ubah nama dan koordinat, hapus centang satu produk, centang satu produk lain. Simpan.
   3. Muat ulang form ubah dan jalankan query TKO-30 untuk toko yang sama.
 - **Hasil yang diharapkan:**
@@ -605,22 +606,31 @@ WHERE t.status = 'menunggu_bayar'
   - ID toko tidak valid di URL (`/admin/toko-mitra/edit/abc`) → 404.
   - ID toko yang tidak ada (`/admin/toko-mitra/edit/999999`) → 404.
   - Isian tidak valid → pesan per isian, centang dan teks terakhir tetap tampil.
+  - Toko lama yang belum punya link Google Maps → simpan ditolak dengan "Link Google Maps wajib diisi." sampai linknya diisi (sejak 3.5, lihat TKO-86).
 - **Hasil uji terakhir:** belum diuji
 
-## TKO-32: Admin menonaktifkan toko mitra
+## TKO-32: Admin menonaktifkan dan menghapus toko mitra
 
-- **Kode tugas:** 3.4
+- **Kode tugas:** 3.4 (tombol Nonaktifkan diganti Hapus di PR #227, skenario disesuaikan di 3.5)
 - **Peran:** admin
-- **Persiapan data:** satu toko mitra aktif dari TKO-30.
+- **Persiapan data:** satu toko mitra aktif dengan dua produk dari TKO-30. Catat `id_toko`-nya: `SELECT id_toko FROM toko_mitra WHERE nama_toko = '<nama toko uji>';`.
 - **Langkah:**
-  1. Di `/admin/toko-mitra`, klik **Nonaktifkan** pada toko uji, lalu konfirmasi di dialog.
-  2. Jalankan `SELECT aktif FROM toko_mitra WHERE nama_toko = '<nama toko uji>';`.
-  3. Buka form ubah toko, centang **Toko aktif**, simpan.
+  1. Di `/admin/toko-mitra`, klik **Edit** pada toko uji, hapus centang **Toko aktif**, lalu simpan.
+  2. Buka `/toko-terdekat` di jendela penyamaran (tanpa login).
+  3. Kembali ke form ubah, centang lagi **Toko aktif**, simpan, lalu muat ulang `/toko-terdekat`.
+  4. Di `/admin/toko-mitra`, klik **Hapus** pada toko uji, lalu klik **Batal** di dialog. Ulangi dengan menekan Esc.
+  5. Klik **Hapus** lagi, lalu konfirmasi dengan **Hapus**. Jalankan:
+     ```sql
+     SELECT (SELECT count(*) FROM toko_mitra WHERE id_toko = <id_toko>) AS toko,
+            (SELECT count(*) FROM produk_toko WHERE toko_id = <id_toko>) AS produk;
+     ```
 - **Hasil yang diharapkan:**
-  - Langkah 1: dialog tertutup, status berubah menjadi Nonaktif, tombol Nonaktifkan hilang, baris toko dan produknya tetap ada.
-  - Langkah 2: `aktif` false. Tidak ada baris `toko_mitra` yang terhapus.
-  - Langkah 3: status kembali Aktif, membuktikan nonaktif bukan hapus.
-- **Keadaan gagal yang dicek:** Esc pada dialog sama dengan Batal (tidak ada perubahan); akun bukan admin tidak bisa memanggil aksi.
+  - Langkah 1: pesan "Perubahan toko disimpan.". Di daftar admin statusnya Nonaktif, dan baris toko serta produknya tetap ada.
+  - Langkah 2: toko uji tidak tampil.
+  - Langkah 3: status kembali Aktif dan toko tampil lagi di `/toko-terdekat`.
+  - Langkah 4: dialog tertutup dan tidak ada yang berubah.
+  - Langkah 5: dialog tertutup, lalu toko hilang dari daftar admin dan dari `/toko-terdekat`. Query mengembalikan `toko` 0 dan `produk` 0.
+- **Keadaan gagal yang dicek:** Batal dan Esc tidak menghapus; menghapus toko yang sudah dihapus di tab lain menampilkan "Toko tidak ditemukan atau sudah dihapus."; akun bukan admin tidak bisa memanggil aksi.
 - **Hasil uji terakhir:** belum diuji
 
 ## TKO-33: Akses halaman admin toko mitra
@@ -916,4 +926,139 @@ WHERE t.status = 'menunggu_bayar'
   - Stok desimal atau negatif dicegah browser (`min="0"` dan `step="1"`). Untuk menguji server, hapus atribut `min` dan `step` lewat DevTools, isi `1.5`, lalu simpan: pesan "Stok harus berupa angka tidak negatif", dan stok tidak berubah.
   - Menambah produk baru tetap berjalan tanpa stok lama.
   - Belum login atau bukan admin ditolak `requireAdmin()`.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-80: Pengunjung tanpa login melihat toko mitra aktif urut nama
+
+- **Kode tugas:** 3.5
+- **Peran:** publik
+- **Persiapan data:** lewat `/admin/toko-mitra/tambah` (3.4), buat toko di bawah. Link Google Maps setiap toko diambil dari tombol **Bagikan** → **Salin link** pada titik yang sama di Google Maps.
+  - "Uji 3.5 Tugu", aktif, koordinat `-7.782889, 110.367083`, jam buka dan kontak diisi, dua produk aktif dicentang.
+  - "Uji 3.5 Titik Nol", aktif, koordinat `-7.801389, 110.364722`, jam buka dan kontak kosong, tanpa produk.
+  - "Uji 3.5 Prambanan", aktif, koordinat `-7.752020, 110.491474`, satu produk aktif.
+  - "Uji 3.5 Nonaktif", koordinat `-7.790000, 110.370000`, centang **Toko aktif** dihapus.
+  - Setelah itu, nonaktifkan salah satu produk "Uji 3.5 Tugu" di `/admin/produk`.
+
+  Toko lain yang sudah ada di branch itu ikut tampil. Yang dicek adalah urutan toko "Uji 3.5" satu sama lain.
+- **Langkah:**
+  1. Logout, atau buka jendela penyamaran, lalu klik menu **Mitra** di header.
+  2. Periksa urutan dan isi setiap kartu.
+  3. Klik **Buka di Google Maps** pada "Uji 3.5 Tugu".
+- **Hasil yang diharapkan:**
+  - Langkah 1: `/toko-terdekat` terbuka tanpa dialihkan ke halaman login. Kerangka abu-abu tampil sebentar, lalu daftar toko.
+  - Langkah 2: urutannya "Uji 3.5 Prambanan", "Uji 3.5 Titik Nol", "Uji 3.5 Tugu" (menurut nama), tanpa jarak, dengan teks "Diurutkan menurut nama toko." di samping tombol. "Uji 3.5 Nonaktif" tidak tampil. "Uji 3.5 Tugu" hanya menampilkan produk yang masih aktif. "Uji 3.5 Titik Nol" menampilkan "Belum diisi" untuk jam buka dan kontak, dan "Belum ada produk yang dicatat.".
+  - Langkah 3: tab baru membuka link Google Maps yang diisi admin untuk "Uji 3.5 Tugu", di halaman tempat Tugu Yogyakarta.
+- **Keadaan gagal yang dicek:** belum login (halaman tetap terbuka), toko nonaktif dan produk nonaktif tidak tampil, jam buka dan kontak yang kosong diberi teks pengganti.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-81: Toko diurutkan dari yang terdekat dengan lokasi browser
+
+- **Kode tugas:** 3.5
+- **Peran:** publik
+- **Persiapan data:** data TKO-80. Lokasi diatur di Chrome lewat DevTools → menu ⋮ → **More tools** → **Sensors** → **Location** → **Other…**: latitude `-7.782889`, longitude `110.367083` (Tugu). Jika Sensors di Chrome-mu punya kolom **Accuracy**, isi paling banyak `1000`, karena lokasi yang melesetnya lebih dari 1 km tidak dipakai (TKO-82 langkah 5).
+- **Langkah:**
+  1. Tanpa login, buka `/toko-terdekat` dengan DevTools terbuka di tab **Network**. Klik **Gunakan lokasi saya**, lalu izinkan akses lokasi.
+  2. Ubah lokasi di Sensors menjadi latitude `-7.801389`, longitude `110.364722` (Titik Nol), lalu klik **Perbarui lokasi saya**.
+- **Hasil yang diharapkan:**
+  - Langkah 1: tombol sebentar menjadi "Mencari lokasi…", lalu "Perbarui lokasi saya". Urutannya "Uji 3.5 Tugu" 0,0 km, "Uji 3.5 Titik Nol" 2,1 km, "Uji 3.5 Prambanan" 14,1 km, dengan teks "Diurutkan dari yang terdekat dengan lokasi Anda (jarak garis lurus).". Tidak ada permintaan baru di tab Network setelah tombol diklik, karena lokasi tidak dikirim ke server.
+  - Langkah 2: "Uji 3.5 Titik Nol" 0,0 km, "Uji 3.5 Tugu" 2,1 km, "Uji 3.5 Prambanan" 15,0 km.
+- **Keadaan gagal yang dicek:**
+  - Jarak dihitung sebagai garis lurus (Haversine), jadi bisa lebih pendek dari rute jalan di Google Maps. Dibandingkan alat **Ukur jarak** di Google Maps (klik kanan pada peta), selisihnya paling banyak sekitar 0,6%.
+  - Toko dengan latitude tanpa minus, misalnya "Toko Tani Maju 1" (`7.782900`) di branch `development`, tampil sekitar 1.730 km dan berada di urutan terakhir sampai latitudenya diperbaiki (TKO-85).
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-82: Lokasi tidak bisa dipakai
+
+- **Kode tugas:** 3.5
+- **Peran:** publik
+- **Persiapan data:** data TKO-80.
+- **Langkah:**
+  1. Di Chrome, buka `/toko-terdekat`, klik **Gunakan lokasi saya**, lalu tolak izinnya (**Never allow**). Jika sebelumnya sudah diizinkan, ubah Lokasi menjadi **Blokir** lewat ikon pengaturan situs di kiri alamat, muat ulang, lalu klik tombolnya.
+  2. Izinkan lokasi lagi. Di DevTools → **Sensors** → **Location**, pilih **Location unavailable**, lalu klik tombolnya.
+  3. Kembalikan Sensors ke **No override**. Di tab **Console**, jalankan `delete Navigator.prototype.geolocation`, lalu klik tombolnya. Muat ulang halaman setelahnya.
+  4. Jalankan `pnpm build` lalu `pnpm start`. Dari HP yang tersambung ke Wi-Fi yang sama, buka `http://<IP laptop>:3000/toko-terdekat` (bukan HTTPS dan bukan localhost), lalu klik tombolnya.
+  5. Kembali ke laptop di `localhost`. Jika Sensors punya kolom **Accuracy**, isi lokasi Tugu dengan Accuracy `50000`. Jika tidak ada, pilih **No override** di laptop tanpa GPS: lokasinya ditebak dari alamat internet. Cek dulu akurasinya di Console dengan `navigator.geolocation.getCurrentPosition(p => console.log(p.coords.accuracy))`; langkah ini hanya berlaku jika angkanya di atas 1000. Lalu klik tombolnya.
+- **Hasil yang diharapkan:** daftar tetap tampil urut nama tanpa jarak, dengan pesan biru sesuai penyebabnya:
+  - Langkah 1: "Izin lokasi ditolak, jadi toko diurutkan menurut nama. Untuk memakai lokasi, izinkan akses lokasi untuk situs ini di pengaturan browser, lalu tekan tombol lagi."
+  - Langkah 2: "Lokasi Anda belum terbaca, jadi toko diurutkan menurut nama. Pastikan layanan lokasi di perangkat menyala, lalu coba lagi."
+  - Langkah 3: "Browser ini tidak bisa membaca lokasi, jadi toko diurutkan menurut nama."
+  - Langkah 4: "Lokasi hanya bisa dibaca jika halaman dibuka lewat HTTPS, jadi toko diurutkan menurut nama."
+  - Langkah 5: "Lokasi dari perangkat ini bisa meleset sampai sekitar 50 km, biasanya karena perangkat tidak punya GPS. Toko diurutkan menurut nama. Coba buka halaman ini di HP dengan GPS menyala, lalu tekan tombol lagi." Angka km mengikuti akurasi dari browser. Teks di samping tombol "Diurutkan menurut nama toko.".
+- **Keadaan gagal yang dicek:** izin ditolak, posisi tidak tersedia, browser tanpa geolocation, halaman bukan HTTPS/localhost, dan lokasi yang meleset lebih dari 1 km (misalnya laptop tanpa GPS yang lokasinya ditebak dari alamat internet). Tidak ada halaman kosong atau halaman error.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-83: Tidak ada toko aktif dan daftar gagal dimuat
+
+- **Kode tugas:** 3.5
+- **Peran:** publik
+- **Persiapan data:** branch Neon pribadi (`CONTRIBUTING.md` bagian 6.5), supaya data tim tidak berubah. Hapus centang **Toko aktif** di semua toko.
+- **Langkah:**
+  1. Tanpa login, buka `/toko-terdekat`.
+  2. Dengan `pnpm dev` tetap berjalan, matikan internet laptop (database Neon jadi tidak terjangkau), lalu muat ulang `/toko-terdekat`. Klik **Coba lagi**. Nyalakan internet lagi, lalu klik **Coba lagi** sekali lagi.
+- **Hasil yang diharapkan:**
+  - Langkah 1: pesan "Belum ada toko mitra yang aktif. Silakan kembali lagi nanti.", tanpa tombol lokasi.
+  - Langkah 2: halaman "Daftar toko mitra gagal dimuat" dengan tombol **Coba lagi** (di mode dev, tutup dulu overlay error Next.js). Selama internet mati, **Coba lagi** menampilkan halaman yang sama. Setelah internet menyala, daftar tampil lagi.
+- **Keadaan gagal yang dicek:** data kosong dibedakan dari query yang gagal (`CONTRIBUTING.md` bagian 8 no. 4).
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-84: Uji di HP lewat ngrok
+
+- **Kode tugas:** 3.5
+- **Peran:** publik
+- **Persiapan data:** data TKO-80 dan ngrok terpasang (`CONTRIBUTING.md` bagian 5.1).
+- **Langkah:**
+  1. Jalankan `pnpm build`, `pnpm start`, lalu `ngrok http 3000`.
+  2. Di HP, nyalakan layanan lokasi, buka alamat HTTPS dari ngrok ditambah `/toko-terdekat` tanpa login, klik **Gunakan lokasi saya**, lalu izinkan.
+  3. Klik **Buka di Google Maps** pada toko teratas.
+- **Hasil yang diharapkan:**
+  - Langkah 2: toko diurutkan dari yang terdekat dengan posisi HP, dan jaraknya masuk akal dibandingkan Google Maps.
+  - Langkah 3: aplikasi atau situs Google Maps terbuka di halaman tempat toko itu (dari link admin), atau di titik koordinatnya untuk toko lama yang belum punya link.
+- **Keadaan gagal yang dicek:** lokasi bisa dibaca di HP karena ngrok memakai HTTPS. Jika izin ditolak di HP, pesan langkah 1 TKO-82 tampil.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-85: Admin menyimpan koordinat tanpa tanda minus atau salinan panjang Google Maps
+
+- **Kode tugas:** 3.5 (batas latitude dan pembulatan koordinat di form toko mitra 3.4)
+- **Peran:** admin
+- **Persiapan data:** satu akun admin. "Toko Tani Maju 1" di branch `development` (latitude `7.782900`) bisa dipakai untuk langkah 3.
+- **Langkah:**
+  1. Buka `/admin/toko-mitra/tambah`, isi nama dan alamat, koordinat `7.7829, 110.3671`, lalu simpan.
+  2. Ganti koordinat menjadi `-7.7829, 110.3671`, lalu simpan.
+  3. Klik **Edit** pada toko yang latitudenya positif, lalu simpan tanpa mengubah koordinat. Setelah itu tambahkan minus di depan latitude, lalu simpan lagi.
+  4. Tambah toko lain dengan koordinat `3.5952, 98.6722` (Medan, di utara khatulistiwa).
+  5. Di Google Maps, klik kanan satu titik dan klik koordinat paling atas untuk menyalinnya (misalnya `-7.74378290384379, 110.41933406163837`). Tempel ke form tambah toko, lalu simpan. Jalankan `SELECT latitude, longitude FROM toko_mitra WHERE nama_toko = '<nama toko uji>';`.
+- **Hasil yang diharapkan:**
+  - Langkah 1: tidak tersimpan. Di bawah isian koordinat tampil "Latitude harus antara -11 dan 6 (wilayah Indonesia). Lokasi di selatan khatulistiwa diawali minus, misalnya Yogyakarta -7.7829.", dan teks yang sudah diketik tetap ada.
+  - Langkah 2: tersimpan.
+  - Langkah 3: simpan pertama ditolak dengan pesan yang sama. Setelah ditambah minus, tersimpan dan `latitude` di database menjadi negatif.
+  - Langkah 4: tersimpan, karena latitude positif sampai 6 masih di wilayah Indonesia.
+  - Langkah 5: tersimpan tanpa pesan format. Untuk contoh di atas, query mengembalikan `latitude` -7.743783 dan `longitude` 110.419334 (dibulatkan ke enam angka di belakang koma).
+- **Keadaan gagal yang dicek:**
+  - Latitude `-11.000001` dan `6.000001` ditolak, sedangkan `-11` dan `6` diterima. Pembulatan terjadi sebelum batas dicek, jadi `6.0000004` dibulatkan menjadi `6` dan diterima.
+  - Longitude di luar −180…180 tetap ditolak dengan "Longitude harus antara -180 dan 180.".
+  - Batas ini tidak menangkap minus yang hilang untuk lokasi dengan latitude antara −6 dan 0, misalnya Makassar (`-5.14`), karena `5.14` juga masih di wilayah Indonesia.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-86: Admin mengisi link Google Maps dan tombol publik membukanya
+
+- **Kode tugas:** 3.5 (kolom `link_maps` di form toko mitra 3.4)
+- **Peran:** admin, lalu publik
+- **Persiapan data:** migrasi `link_maps` sudah diterapkan (`pnpm db:migrate`). Satu toko lama yang dibuat sebelum migrasi (`link_maps` kosong), misalnya "Toko Hammer" di branch `development`. Di Google Maps, buka tempat toko itu, tekan **Bagikan**, lalu **Salin link** (`https://maps.app.goo.gl/…`).
+- **Langkah:**
+  1. Tanpa login, buka `/toko-terdekat` dan klik **Buka di Google Maps** pada toko lama.
+  2. Sebagai admin, klik **Edit** pada toko itu, lalu simpan tanpa mengisi link.
+  3. Isi link dengan `maps.app.goo.gl/AbCd1234` (tanpa `https://`), lalu `https://www.example.com/maps`, dan simpan setiap kali.
+  4. Tempel link dari Google Maps, lalu simpan. Jalankan `SELECT link_maps FROM toko_mitra WHERE nama_toko = '<nama toko>';`.
+  5. Tanpa login, buka `/toko-terdekat` lagi dan klik **Buka di Google Maps** pada toko itu.
+- **Hasil yang diharapkan:**
+  - Langkah 1: tab baru membuka `https://www.google.com/maps/search/?api=1&query=<lat>,<lng>`, yaitu pin di titik koordinat, karena toko lama belum punya link.
+  - Langkah 2: tidak tersimpan, dengan "Link Google Maps wajib diisi." di bawah isian link. Isian lain tetap berisi yang diketik.
+  - Langkah 3: keduanya ditolak dengan "Tempel link dari tombol Bagikan di Google Maps, misalnya https://maps.app.goo.gl/AbCd1234.".
+  - Langkah 4: tersimpan, dan query mengembalikan link yang ditempel.
+  - Langkah 5: tab baru membuka halaman tempat toko itu di Google Maps (nama, foto, dan tombol **Rute**), bukan sekadar pin.
+- **Keadaan gagal yang dicek:**
+  - Link `http://`, domain selain Google Maps (`maps.app.goo.gl`, `google.com/maps`, `google.co.id/maps`, `maps.google.com`), dan link yang lebih dari 2000 karakter ditolak.
+  - Alamat dari address bar Google Maps (`https://www.google.com/maps/place/…`) diterima.
+  - Di SQL Editor, `UPDATE toko_mitra SET link_maps = 'javascript:alert(1)' WHERE id_toko = <id>;` ditolak Postgres oleh `toko_mitra_link_maps_https`.
+  - Koordinat tetap wajib, karena dipakai untuk menghitung jarak; link pendek Google Maps tidak berisi koordinat.
 - **Hasil uji terakhir:** belum diuji

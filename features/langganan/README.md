@@ -29,7 +29,6 @@ Kode tugas mengikuti rencana kerja tim. Satu file dipegang pemilik kode tugasnya
 | `app/langganan/_components/negosiasi-pelanggan.tsx`                | `NegosiasiPelanggan` (klien): tanda "Perlu tindakan Anda" saat ditawarkan, tombol Setujui dan form Tawar di kartu penawaran, form pesan tanpa harga, dan riwayat; aksi dari `actions/negosiasi.ts` (1.3) | 1.3        |
 | `app/langganan/` dan `app/langganan/_components/`                  | Halaman pelanggan: `page.tsx` (mengambil riwayat negosiasi), `error.tsx`, `form-pengajuan`, `status-pengajuan` (memasang `NegosiasiPelanggan`), `rincian-pengajuan`, `tombol-batal`, `keadaan-langganan`, `kerangka-langganan`. Tombol bayar (`payment-button.tsx`, 1.6) dipasang di `status-pengajuan.tsx` dari data `getPengajuanSaya()` | 1.1, 1.3, 1.6 |
 | `app/admin/langganan/` dan `app/admin/langganan/[id]/_components/` | Halaman admin: daftar dan detail (1.4). Di detail, `panel-aksi` menampilkan harga terakhir kedua pihak dan aksi yang diizinkan status: `form-penawaran`, `tombol-status` (terima tawaran, aktifkan pembayaran), `form-pesan`, `form-tolak` (1.5) | 1.4, 1.5   |
-| `app/langganan/buat-jadwal-rutin/` dan `app/langganan/buat-jadwal-janjian/` | Halaman lama pembuatan jadwal pelanggan: `page.tsx` langsung mengalihkan ke `/langganan` lewat `redirect()`; Server Action di `actions.ts` (`simpanJadwalRutin()`, `ajukanJadwalJanjian()`) menolak setiap panggilan dan mengalihkan ke `/langganan` (pelanggan tidak lagi membuat jadwal sendiri, jadwal hanya ditentukan WW) | 1.7        |
 
 Tabel langganan (`pengajuan_langganan`, `pesan_negosiasi`, `data_langganan`, `pembayaran_langganan`) didefinisikan di `lib/db/schema-langganan.ts` dan diekspor ulang dari `lib/db/schema.ts`, jadi impor tetap dari `@/lib/db/schema`. Tabel dan migrasinya hanya diubah pemilik skema (kode tugas 0.2 dan 2.8), sesuai `CONTRIBUTING.md` bagian 6.3.
 
@@ -97,6 +96,8 @@ Pola ini dipakai `buatKunjungan()` (2.2), tracker (2.4), dan halaman jadwal pela
 - `kondisiLanggananAktif()` dan `keadaanLangganan()` dari `lib/langganan.ts` untuk keadaan langganan yang sudah dibayar.
 - `getMidtransSnap()` dari `lib/midtrans.ts`.
 - Komponen umum dari `components/ui/`.
+
+Halaman lama pembuatan jadwal pelanggan (`/langganan/buat-jadwal-rutin` dan `/langganan/buat-jadwal-janjian`, 1.7) dihapus di 4.4. Pelanggan tidak lagi membuat jadwal sendiri; jadwal hanya ditentukan WW. Kedua URL itu dialihkan ke `/langganan` lewat `next.config.ts`.
 
 ## Catatan antar-tugas
 

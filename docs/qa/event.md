@@ -149,13 +149,11 @@ $uji$;
 - **Peran:** pelanggan
 - **Persiapan data:** akun user biasa yang sedang login.
 - **Langkah:**
-  1. Panggil `registerForEvent({ eventId: 1 })` atau `confirmEventRegistration(formData)` secara langsung.
+  - Tidak ada langkah: Server Action pendaftaran event lama (`registerForEvent`, `mulaiPembayaranEvent`, `confirmEventRegistration`, `getRegistrationProof`) sudah dihapus di kode tugas 4.4, jadi tidak ada yang bisa dipanggil.
 - **Hasil yang diharapkan:**
-  - `registerForEvent` mengembalikan `{ ok: false, error: "Pendaftaran event tidak lagi tersedia..." }`.
-  - `confirmEventRegistration` dan `mulaiPembayaranEvent` mengalihkan ke `/event`.
-  - Tidak ada baris baru yang tersimpan di tabel `pendaftaran_event` atau `pembayaran_event`.
+  - Tidak ada baris baru yang tersimpan di tabel `pendaftaran_event` atau `pembayaran_event`. Tidak ada kode yang menulis kedua tabel itu.
 - **Keadaan gagal yang dicek:**
-  - Server Action menolak membuat pendaftaran walaupun dipanggil langsung via DevTools atau skrip.
+  - Tidak ada jalur lagi yang membuat pendaftaran event.
 - **Hasil uji terakhir:** belum diuji
 
 
@@ -226,20 +224,18 @@ $uji$;
   - Pengguna tidak dapat mengakses halaman peserta event lama.
 - **Hasil uji terakhir:** belum diuji
 
-## EVT-11: Server Action hapus peserta menolak setiap panggilan
+## EVT-11: Halaman peserta event dialihkan ke /admin/events (URL lama)
 
 - **Kode tugas:** 3.3
 - **Peran:** admin
 - **Persiapan data:** akun admin yang sedang login.
 - **Langkah:**
-  1. Panggil `hapusPesertaEvent({ idPendaftaran: 1, eventId: 1 })` secara langsung.
+  - Tidak ada langkah: Server Action `hapusPesertaEvent` dan folder `app/admin/peserta-event/` sudah dihapus di kode tugas 4.4. URL `/admin/peserta-event` dan `/admin/peserta-event/[id]` kini dialihkan ke `/admin/events` lewat `next.config.ts` (dikutip skenario EVT-10).
 - **Hasil yang diharapkan:**
-  - Mengembalikan `{ error: "Pendaftaran event tidak lagi tersedia..." }`.
-  - Tidak ada baris yang dihapus dari `pendaftaran_event`.
+  - Tidak ada baris yang dihapus dari `pendaftaran_event`. Tidak ada kode yang menulis tabel itu lagi.
   - Kuota event tidak berubah.
 - **Keadaan gagal yang dicek:**
-  - Server Action menolak walaupun dipanggil langsung via DevTools.
-  - Data pendaftaran lama tidak terhapus.
+  - URL lama peserta event tidak bisa dibuka, melainkan dialihkan.
 - **Hasil uji terakhir:** belum diuji
 
 ## EVT-12: Akun bukan admin ditolak di setiap aksi event admin

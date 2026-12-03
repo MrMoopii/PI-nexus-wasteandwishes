@@ -1,21 +1,17 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import {
   skemaNotifikasiMidtrans,
   skemaPayloadNotifikasi,
 } from "@/features/langganan/validasi/pembayaran";
 import { getDb } from "@/lib/db";
-import {
-  pembayaranEvent,
-  pembayaranLangganan,
-} from "@/lib/db/schema";
+import { pembayaranLangganan } from "@/lib/db/schema";
 import { tanggalHariIniJakarta } from "@/lib/format-tanggal";
 import { getMidtransSnap } from "@/lib/midtrans";
-import { selesaikanPembayaranEvent } from "@/lib/pembayaran-event";
 import { prosesNotifikasiToko } from "@/lib/pembayaran-toko/notifikasi";
 
 /**
- * Notifikasi pembayaran dari Midtrans untuk pembayaran event, toko, dan langganan.
+ * Notifikasi pembayaran dari Midtrans untuk pembayaran toko dan langganan.
  * Dipanggil Midtrans, bukan pengguna. Status transaksi selalu dibaca ulang dari
  * Midtrans, bukan dari body. Kontrak lengkapnya di docs/api/midtrans.md.
  */
@@ -61,84 +57,7 @@ export async function POST(request: Request) {
     }
     const notification = hasilVerifikasi.data;
 
-    // 4. Pembayaran event: order_id dicari di pembayaran_event lebih dulu.
-    const [eventPayment] = await getDb()
-      .select({
-        id: pembayaranEvent.idPembayaranEvent,
-        eventId: pembayaranEvent.eventId,
-        userId: pembayaranEvent.userId,
-        amount: pembayaranEvent.jumlah,
-        status: pembayaranEvent.statusPembayaran,
-      })
-      .from(pembayaranEvent)
-      .where(eq(pembayaranEvent.orderId, notification.order_id))
-      .limit(1);
-
-    if (eventPayment) {
-      const grossAmount = Number(notification.gross_amount);
-      if (
-        !Number.isFinite(grossAmount) ||
-        grossAmount !== Number(eventPayment.amount)
-      ) {
-        return NextResponse.json(
-          { error: "Nominal transaksi tidak cocok." },
-          { status: 400 },
-        );
-      }
-
-      const sukses =
-        notification.transaction_status === "settlement" ||
-        (notification.transaction_status === "capture" &&
-          notification.fraud_status === "accept");
-
-      if (
-        sukses &&
-        (eventPayment.status === "pending" ||
-          eventPayment.status === "memproses")
-      ) {
-        await selesaikanPembayaranEvent(
-          eventPayment.id,
-          notification.transaction_id ?? null,
-        );
-      } else if (
-        (eventPayment.status === "pending" ||
-          eventPayment.status === "memproses") &&
-        (notification.transaction_status === "expire" ||
-          notification.transaction_status === "cancel")
-      ) {
-        await getDb()
-          .update(pembayaranEvent)
-          .set({
-            statusPembayaran:
-              notification.transaction_status === "expire"
-                ? "kedaluwarsa"
-                : "dibatalkan",
-            midtransTransactionId: notification.transaction_id ?? null,
-          })
-          .where(
-            and(
-              eq(pembayaranEvent.idPembayaranEvent, eventPayment.id),
-              inArray(pembayaranEvent.statusPembayaran, [
-                "pending",
-                "memproses",
-              ]),
-            ),
-          );
-      } else if (
-        notification.transaction_status === "pending" &&
-        (eventPayment.status === "pending" ||
-          eventPayment.status === "memproses")
-      ) {
-        await getDb()
-          .update(pembayaranEvent)
-          .set({ midtransTransactionId: notification.transaction_id ?? null })
-          .where(eq(pembayaranEvent.idPembayaranEvent, eventPayment.id));
-      }
-
-      return NextResponse.json({ received: true });
-    }
-
-    // 5. Pembayaran toko (3.8), diproses di lib/pembayaran-toko/notifikasi.ts. "tidak_ada"
+    // 4. Pembayaran toko (3.8), diproses di lib/pembayaran-toko/notifikasi.ts. "tidak_ada"
     //    berarti order_id bukan milik pembayaran_toko, jadi dicari di pembayaran langganan.
     const hasilToko = await prosesNotifikasiToko(notification);
     if (hasilToko === "nominal_tidak_cocok") {
@@ -149,7 +68,7 @@ export async function POST(request: Request) {
     }
     if (hasilToko === "diterima") return NextResponse.json({ received: true });
 
-    // 6. Pembayaran langganan: order_id dan nominal harus cocok dengan yang dicatat
+    // 5. Pembayaran langganan: order_id dan nominal harus cocok dengan yang dicatat
     //    Server Action mulaiPembayaranLangganan().
     const [payment] = await getDb()
       .select({
@@ -185,7 +104,7 @@ export async function POST(request: Request) {
       (notification.transaction_status === "capture" &&
         notification.fraud_status === "accept");
 
-    // 7. Ubah status menurut hasil transaksi. Status lain (deny, refund, …) diabaikan.
+    // 6. Ubah status menurut hasil transaksi. Status lain (deny, refund, …) diabaikan.
     if (sukses) {
       if (payment.status === "pending") {
         const hariIniJakarta = tanggalHariIniJakarta();

@@ -31,15 +31,8 @@ Daftar ini diambil dari `app/api/` saat folder `docs/` dibuat. Kontraknya belum 
 | Method       | Route                                           | Kontrak          |
 | ------------ | ----------------------------------------------- | ---------------- |
 | GET          | `/api/admin/imagekit-auth`                      | belum            |
-| GET          | `/api/admin/jadwal-pengambilan`                 | belum            |
-| PATCH DELETE | `/api/admin/jadwal-pengambilan/[id]`            | belum            |
-| POST         | `/api/admin/jadwal-pengambilan/[id]/collection` | belum            |
-| GET          | `/api/admin/jadwal-pengambilan/stats`           | belum            |
 | GET          | `/api/admin/pelanggan`                          | belum            |
 | GET          | `/api/admin/recent-users`                       | belum            |
-| GET          | `/api/admin/reports`                            | belum            |
-| PATCH DELETE | `/api/admin/reports/[id]`                       | belum            |
-| GET          | `/api/admin/reports/users`                      | belum            |
 | GET          | `/api/admin/stats`                              | belum            |
 | GET          | `/api/admin/users`                              | belum            |
 | PATCH DELETE | `/api/admin/users/[id]`                         | belum            |

@@ -18,7 +18,7 @@ Laporan bulanan untuk admin: pilih bulan dan satu instansi atau semua, tampilkan
 - Data kunjungan dibaca langsung dari tabelnya lewat `lib/db/schema.ts`, bukan dengan mengimpor dari `features/kunjungan/`.
 - Emisi karbon belum dihitung sistem. Rumusnya menunggu dari WW.
 - Dropdown instansi hanya berisi pengajuan yang pernah punya kunjungan "ditimbang" (keputusan di #185), karena hanya kunjungan itu yang masuk laporan. Instansi baru muncul setelah timbangan pertamanya; sebelum itu `?instansi=<id>` menghasilkan 404.
-- Menu "Laporan Bulanan" ada di `AdminNav.tsx`, kategori NAVIGATION, setelah "Pencatatan Kunjungan" (#185). Menu "Laporan" lama (`/admin/reports`) dihapus bersama halaman lamanya setelah rilis.
+- Menu "Laporan Bulanan" ada di `AdminNav.tsx`, kategori NAVIGATION, setelah "Pencatatan Kunjungan" (#185). Menu dan halaman "Laporan" lama (`/admin/reports` beserta route API-nya) dihapus di 4.4; URL `/admin/reports` dialihkan ke `/admin/laporan-bulanan` lewat `next.config.ts`.
 
 ## Catatan antar-tugas
 

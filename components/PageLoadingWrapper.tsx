@@ -1,17 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useLoading } from "./LoadingContext";
 import LoadingPage from "./LoadingPage";
 
 export default function PageLoadingWrapper({ children }: { children: React.ReactNode }) {
-  const [showSplash, setShowSplash] = useState(true);
+  const { isLoading } = useLoading();
 
-  useEffect(() => {
-    const timer = setTimeout(() => setShowSplash(false), 1200);
-    return () => clearTimeout(timer);
-  }, []);
-
-  if (showSplash) {
+  if (isLoading) {
     return <LoadingPage />;
   }
 

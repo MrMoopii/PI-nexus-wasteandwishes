@@ -751,16 +751,15 @@ FROM pengajuan_langganan WHERE id_pengajuan = <id pengajuan>;
 - **Keadaan gagal yang dicek:** belum login, sesi idle.
 - **Hasil uji terakhir:** belum diuji
 
-## LGN-50: Server Action jadwal lama tidak lagi mengubah data
+## LGN-50: Server Action jadwal lama dihapus dan tidak dipakai lagi
 
-- **Kode tugas:** 1.7
+- **Kode tugas:** 1.7, 4.4
 - **Peran:** reviewer
 - **Persiapan data:** tidak ada.
 - **Langkah:**
-  1. Buka `app/langganan/buat-jadwal-rutin/actions.ts` dan `app/langganan/buat-jadwal-janjian/actions.ts`.
-  2. Pastikan tidak ada import `getDb`, tabel dari `lib/db/schema`, atau `revalidatePath`, dan isi setiap fungsi hanya `requireLogin()` lalu `redirect("/langganan")`.
-  3. Cari `simpanJadwalRutin` dan `ajukanJadwalJanjian` di seluruh `app/`, `components/`, dan `features/`.
-  4. Setelah menjalankan LGN-49, periksa jumlah baris `jadwal`, `jadwal_rutin`, dan `jadwal_janjian` di SQL Editor.
-- **Hasil yang diharapkan:** langkah 2 sesuai. Langkah 3 hanya menemukan kedua file `actions.ts` itu sendiri, karena tidak ada halaman yang masih memakai action lama. Jumlah baris di langkah 4 tidak bertambah.
-- **Keadaan gagal yang dicek:** action lama masih bisa menyimpan jadwal, atau masih dipakai halaman lain (CONTRIBUTING 7.1).
+  1. Pastikan folder `app/langganan/buat-jadwal-rutin/` dan `app/langganan/buat-jadwal-janjian/` tidak ada lagi (dihapus di 4.4).
+  2. Cari `simpanJadwalRutin` dan `ajukanJadwalJanjian` di seluruh `app/`, `components/`, `features/`, dan `lib/`.
+  3. Setelah menjalankan LGN-49, periksa jumlah baris `jadwal`, `jadwal_rutin`, dan `jadwal_janjian` di SQL Editor.
+- **Hasil yang diharapkan:** langkah 1 folder sudah tidak ada. Langkah 2 tidak menemukan apa-apa, karena action lama sudah dihapus dan tidak ada halaman yang memakainya. Jumlah baris di langkah 3 tidak bertambah.
+- **Keadaan gagal yang dicek:** action lama masih ada atau masih dipakai halaman lain (CONTRIBUTING 7.1).
 - **Hasil uji terakhir:** belum diuji

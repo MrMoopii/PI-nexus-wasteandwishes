@@ -3,6 +3,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Card } from "@/components/ui/card";
 import { getTrackerSaya } from "@/features/kunjungan/queries/pelanggan";
+import PageLoadingWrapper from "@/components/PageLoadingWrapper";
+import FadeInOnMount from "@/components/FadeInOnMount";
 import { DaftarKunjungan } from "./_components/daftar-kunjungan";
 import { KerangkaTracker } from "./_components/kerangka-tracker";
 import { Pemberitahuan } from "./_components/pemberitahuan";
@@ -15,23 +17,29 @@ import { StatusHariIni } from "./_components/status-hari-ini";
  */
 export default function HalamanTracker() {
   return (
-    <div className="mx-auto w-full max-w-6xl px-5 py-10 sm:py-14">
-      <header className="mb-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-waste">
-          Tracker pengambilan
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-          Pengambilan Sampah Saya
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-slate-600">
-          Pantau jadwal dan hasil pengambilan sampah organik Anda, sampaikan
-          kendala, atau minta satu pengambilan dilewati.
-        </p>
-      </header>
-      <Suspense fallback={<KerangkaTracker />}>
-        <IsiTracker />
-      </Suspense>
-    </div>
+    <PageLoadingWrapper>
+      <div className="mx-auto w-full max-w-6xl px-5 py-10 sm:py-14">
+        <FadeInOnMount delay={100}>
+          <header className="mb-8">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-waste">
+              Tracker pengambilan
+            </p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+              Pengambilan Sampah Saya
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm text-slate-600">
+              Pantau jadwal dan hasil pengambilan sampah organik Anda, sampaikan
+              kendala, atau minta satu pengambilan dilewati.
+            </p>
+          </header>
+        </FadeInOnMount>
+        <Suspense fallback={<KerangkaTracker />}>
+          <FadeInOnMount delay={200} waitForScroll>
+            <IsiTracker />
+          </FadeInOnMount>
+        </Suspense>
+      </div>
+    </PageLoadingWrapper>
   );
 }
 
