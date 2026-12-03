@@ -497,9 +497,11 @@ Proyek ini memakai Auth.js `5.0.0-beta.32` dengan sesi JWT. Jangan mengubah vers
 
 | Lapis                     | Berkas                 | Menjaga                                                                            |
 | ------------------------- | ---------------------- | ---------------------------------------------------------------------------------- |
-| Middleware `authorized()` | `auth.config.ts`       | Navigasi **halaman** (`/admin`, `/event`, `/profil`, `/langganan`, `/tracker`)     |
+| Middleware `authorized()` | `auth.config.ts`       | Navigasi **halaman** (`/admin`, `/profil`, `/langganan`, `/tracker`)               |
 | `requireLogin()`          | `lib/require-login.ts` | Server Action pengguna (dan route API pengguna jika nanti ada)                     |
 | `requireAdmin()`          | `lib/require-admin.ts` | Route `app/api/admin/*` dan Server Action admin. Dibangun di atas `requireLogin()` |
+
+Halaman yang tidak disebut di tabel, misalnya `/event` dan `/toko-terdekat`, terbuka tanpa login.
 
 `requireLogin()` memeriksa sesi ada, sesi tidak idle, dan `idUser` valid, lalu mengembalikan `idUser` sebagai **angka**. `requireAdmin()` memanggil `requireLogin()` terlebih dahulu, lalu menambahkan pengecekan peran (di sesi dan di database). Jadi aturan "siapa yang dianggap login" hanya ditulis di satu tempat. Jika aturan itu berubah, ubah `requireLogin()` saja.
 
