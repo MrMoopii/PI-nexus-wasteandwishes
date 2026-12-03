@@ -5,68 +5,12 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BadgeStatusKunjungan } from "@/features/kunjungan/components/badge-status-kunjungan";
 import { namaHari, type KunjunganTracker } from "@/features/kunjungan/types";
-import { formatTanggal, formatWaktu } from "@/lib/format-tanggal";
+import { keteranganKunjungan, teksJam, teksTanggal } from "./format-kunjungan";
+
+export { keteranganKunjungan, teksAngka, teksJam, teksTanggal } from "./format-kunjungan";
 
 // Teks kecil yang dipakai bersama komponen tracker. Tanpa database dan sesi, jadi
 // juga aman dipakai form klien.
-
-/** "Senin, 30 November 2026" dari tanggal kolom date dan nomor hari ISO-nya. */
-export function teksTanggal(tanggal: string, hari: number): string {
-  return `${namaHari(hari)}, ${formatTanggal(tanggal)}`;
-}
-
-/** Rentang jam kunjungan, atau "Jam menyesuaikan Waste and Wishes" jika kosong (keputusan mitra). */
-export function teksJam(jamMulai: string | null, jamSelesai: string | null): string {
-  // Jam diisi berpasangan (CHECK di skema), jadi cukup cek keduanya.
-  if (jamMulai !== null && jamSelesai !== null) {
-    return formatWaktu(jamMulai, jamSelesai);
-  }
-  return "Jam menyesuaikan Waste and Wishes";
-}
-
-/** Angka dengan pemisah Indonesia, paling banyak dua desimal, misalnya "1.234,5". */
-export function teksAngka(angka: number): string {
-  return angka.toLocaleString("id-ID", { maximumFractionDigits: 2 });
-}
-
-/**
- * Keterangan hasil atau kendala satu kunjungan untuk pelanggan, atau null jika tidak
- * ada yang perlu ditulis (dijadwalkan). Kolom yang dijamin CHECK tetap dicek null,
- * supaya data yang rusak tidak tampil sebagai angka karangan.
- */
-export function keteranganKunjungan(kunjungan: KunjunganTracker): string | null {
-  const { jumlahEmber, beratKg, alasanKendala, tanggalPalingLambat } = kunjungan;
-  const ember = jumlahEmber === null ? null : `${jumlahEmber} ember`;
-
-  switch (kunjungan.status) {
-    case "dijadwalkan":
-      return null;
-    case "diambil":
-      return ember
-        ? `${ember} sudah diambil. Berat menyusul setelah ditimbang.`
-        : "Sudah diambil. Berat menyusul setelah ditimbang.";
-    case "ditimbang":
-      return [ember, beratKg === null ? null : `${teksAngka(beratKg)} kg`]
-        .filter((bagian) => bagian !== null)
-        .join(" · ");
-    case "tertunda":
-      // Format pesan tertunda dari keputusan mitra: "Ditunda: alasan. Diambil paling lambat tanggal."
-      return [
-        alasanKendala ? `Ditunda: ${alasanKendala}.` : "Ditunda.",
-        tanggalPalingLambat
-          ? `Diambil paling lambat ${formatTanggal(tanggalPalingLambat)}.`
-          : null,
-      ]
-        .filter((bagian) => bagian !== null)
-        .join(" ");
-    case "batal":
-      return alasanKendala
-        ? `Pengambilan dibatalkan: ${alasanKendala}.`
-        : "Pengambilan dibatalkan.";
-    case "dilewati":
-      return "Dilewati atas permintaan Anda.";
-  }
-}
 
 /** Kotak tanggal kecil berisi singkatan hari dan tanggal, misalnya "SEN 30". */
 function KotakTanggal({
