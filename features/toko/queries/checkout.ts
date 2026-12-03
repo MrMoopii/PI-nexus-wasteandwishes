@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { detailKeranjang, keranjang, produk, users } from "@/lib/db/schema";
+import { stokTersediaProduk } from "@/lib/pembayaran-toko/stok";
 import { requireLogin } from "@/lib/require-login";
 import { kendalaProdukKeranjang } from "../aturan";
 import type { KendalaProduk } from "../types";
@@ -17,6 +18,7 @@ export type ItemCheckout = {
   gambarUrl: string | null;
   hargaProduk: number;
   jumlah: number;
+  /** Stok tersedia (3.16): jumlah_stok ditambah isi pesanan yang lewat batas bayar. */
   stok: number;
   /** Server Action checkout menolak hal yang sama, jadi ini hanya supaya pelanggan
       tahu sebelum menekan Bayar. */
@@ -56,7 +58,8 @@ export async function getDataCheckout(): Promise<DataCheckout> {
     .limit(1);
   if (!akun || akun.peran !== "user") return { keadaan: "bukan_pelanggan" };
 
-  // 3. Isi keranjang dengan harga dan stok terkini dari tabel produk.
+  // 3. Isi keranjang dengan harga terkini dan stok tersedia (3.16). Pesanan lewat batas
+  //    dibersihkan checkoutToko() sebelum buatPesanan(), jadi stoknya sudah dihitung di sini.
   const baris = await getDb()
     .select({
       idProduk: produk.idProduk,
@@ -66,7 +69,7 @@ export async function getDataCheckout(): Promise<DataCheckout> {
       hargaProduk: produk.hargaProduk,
       statusProduk: produk.statusProduk,
       caraBeli: produk.caraBeli,
-      stok: produk.jumlahStok,
+      stok: stokTersediaProduk(),
       jumlah: detailKeranjang.jumlahProduk,
     })
     .from(detailKeranjang)

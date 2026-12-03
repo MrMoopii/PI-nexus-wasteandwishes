@@ -148,3 +148,36 @@ export type PermintaanProdukTampilan = Omit<
  * aturan.ts. Halaman checkout memakainya untuk menandai produk sebelum Bayar ditekan.
  */
 export type KendalaProduk = "nonaktif" | "permintaan" | "stok_kurang";
+
+/**
+ * Satu produk di keranjang, hasil aksi di app/toko/keranjang/actions.ts (pindah ke sini
+ * di 3.16). stok adalah stok tersedia: jumlah_stok ditambah isi pesanan yang lewat batas
+ * bayar (stokTersediaProduk() di lib/pembayaran-toko/stok.ts).
+ */
+export type ItemKeranjang = {
+  id: number;
+  nama: string;
+  harga: number;
+  jenis: string;
+  gambarUrl: string | null;
+  jumlah: number;
+  stok: number;
+  berat: string | null;
+};
+
+/** Respons gagal aksi keranjang: pesan untuk pelanggan dan status HTTP-nya (pindah di 3.16). */
+export type HasilGagalKeranjang = {
+  ok: false;
+  error: string;
+  status: 400 | 401 | 404 | 409;
+};
+
+/** Hasil ambilKeranjang(). */
+export type HasilKeranjang =
+  | { ok: true; items: ItemKeranjang[] }
+  | HasilGagalKeranjang;
+
+/** Hasil aksi tambah, ubah, dan hapus keranjang; item hanya dikirim tambahKeKeranjang(). */
+export type HasilAksiKeranjang =
+  | { ok: true; item?: ItemKeranjang }
+  | HasilGagalKeranjang;

@@ -240,6 +240,9 @@ Pemberitahuan pola di tracker (2.4) membaca `perubahan_jadwal` per `pengajuan_id
 - `requireLogin()` dari `lib/require-login.ts`: query dan aksi tracker pelanggan.
 - `tanggalHariIniJakarta()` dan fungsi format dari `lib/format-tanggal.ts`.
 - Data pola hari dan rentang jam pelanggan dibaca langsung dari tabelnya lewat `lib/db/schema.ts`, bukan dengan mengimpor dari `features/langganan/`. Pengajuannya dipilih lewat `data_langganan.pengajuan_id` (2.8).
+
+Halaman admin lama "Jadwal Pengambilan" (`/admin/jadwal-pengambilan` beserta route API-nya) dihapus di 4.4 karena digantikan alur kunjungan; URL-nya dialihkan ke `/admin/kunjungan` lewat `next.config.ts`. Query dan validasi di `actions/jadwal.ts` dan `validasi/jadwal.ts` (2.2) tetap dipakai halaman `/admin/buat-kunjungan`, jadi tidak ikut dihapus.
+
 ## Catatan antar-tugas
  
 Catatan untuk tugas lain yang belum di-merge. Format entri dan cara menulisnya ada di `CONTRIBUTING.md` bagian 4.7. Hapus entri di PR yang mengerjakannya.

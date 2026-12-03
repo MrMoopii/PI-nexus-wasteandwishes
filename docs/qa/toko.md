@@ -1,6 +1,6 @@
 # Skenario uji: toko
 
-Blok nomor per kode tugas (`docs/qa/README.md`): 3.1 → `TKO-01` sampai `TKO-09` (skema tabel toko dan toko mitra), 3.6 → `TKO-10` sampai `TKO-19` (termasuk perbaikannya 3.12), 3.8 → `TKO-20` sampai `TKO-29` (termasuk lanjutannya 3.14), 3.4 → `TKO-30` sampai `TKO-39`, 3.7 → `TKO-40` sampai `TKO-49` (termasuk perbaikannya 3.17), 3.9 → `TKO-50` sampai `TKO-59`, dan 3.15 → `TKO-60` sampai `TKO-69`. Kode tugas lain mengambil blok kosong berikutnya dan menuliskannya di paragraf ini.
+Blok nomor per kode tugas (`docs/qa/README.md`): 3.1 → `TKO-01` sampai `TKO-09` (skema tabel toko dan toko mitra), 3.6 → `TKO-10` sampai `TKO-19` (termasuk perbaikannya 3.12), 3.8 → `TKO-20` sampai `TKO-29` (termasuk lanjutannya 3.14 dan 3.16), 3.4 → `TKO-30` sampai `TKO-39`, 3.7 → `TKO-40` sampai `TKO-49` (termasuk perbaikannya 3.17), 3.9 → `TKO-50` sampai `TKO-59`, 3.15 → `TKO-60` sampai `TKO-69`, dan 3.16 → `TKO-70` sampai `TKO-79` (setelah sisa blok 3.8 habis). Kode tugas lain mengambil blok kosong berikutnya dan menuliskannya di paragraf ini.
 
 Data uji diisi lewat SQL Editor Neon di branch `development` (`CONTRIBUTING.md` bagian 6.5).
 
@@ -307,24 +307,13 @@ $uji$;
   - Login admin dari tombol masuk kembali ke produk dan form tampil, tetapi pengiriman ditolak "Hanya akun pelanggan yang dapat mengajukan permintaan." (`TKO-11`).
 - **Hasil uji terakhir:** belum diuji
 
-## TKO-60: Keranjang menolak produk yang cara belinya diubah admin
-
-- **Kode tugas:** 3.15
-- **Peran:** pelanggan dan admin
-- **Persiapan data:** satu akun `user`, satu akun `admin`, dan satu produk aktif `cara_beli = 'keranjang'` dengan stok cukup. Masukkan produk ke keranjang pelanggan.
-- **Langkah:**
-  1. Sebagai admin, ubah cara beli produk tersebut menjadi `permintaan` di `/admin/produk`.
-  2. Sebagai pelanggan, buka `/toko/keranjang` lalu ubah jumlah produk itu.
-  3. Periksa isi keranjang di halaman dan jalankan `SELECT jumlah_produk FROM detail_keranjang WHERE produk_id = <id produk>;`.
-- **Hasil yang diharapkan:** langkah 2 ditolak dengan status 400 dan pesan "Produk ini diajukan lewat permintaan, bukan keranjang." Langkah 3 jumlah tersimpan tidak berubah.
-- **Keadaan gagal yang dicek:** produk nonaktif menghasilkan 404 "Produk tidak ditemukan."; jumlah melebihi stok menghasilkan 409 "Jumlah melebihi stok yang tersedia."; produk aktif dengan cara beli keranjang tetap dapat diubah. Server tetap menolak meskipun aksi dipanggil langsung tanpa UI.
-- **Hasil uji terakhir:** belum diuji
-
 ## Data uji bersama untuk checkout (3.8)
 
 Jalankan di SQL Editor branch Neon pribadimu (`CONTRIBUTING.md` bagian 6.5). Ganti `<email akun uji>` dengan email akun berperan `user`. Skenario yang menunggu notifikasi Midtrans memakai `pnpm build`, `pnpm start`, dan ngrok, dengan URL notifikasi di dashboard Midtrans sandbox diarahkan ke `https://<domain-ngrok>/api/midtrans/notification` (`CONTRIBUTING.md` bagian 5.1). Permintaan yang masuk dan responsnya terlihat di `http://127.0.0.1:4040`.
 
 Sejak 3.14, setiap checkout juga membatalkan pesanan `menunggu_bayar` milik siapa pun yang batas bayarnya sudah lewat lebih dari 15 menit, lalu mengembalikan stoknya. Sebelum skenario yang menghitung stok, pastikan query pesanan tertinggal di bawah tidak mengembalikan baris. Jika ada, stok produk uji bisa bertambah saat checkout.
+
+Sejak 3.16, detail produk, keranjang, dan checkout menampilkan stok tersedia: `jumlah_stok` ditambah isi pesanan seperti itu yang belum dibersihkan. Jadi angka di halaman bisa lebih besar daripada hasil query stok di bawah sampai ada checkout berikutnya. Halaman admin produk tetap menampilkan `jumlah_stok`.
 
 ```sql
 -- Dua produk keranjang untuk checkout: stok 5 dan stok 1 (kasus batas: dibeli sampai 0).
@@ -479,7 +468,7 @@ WHERE t.status = 'menunggu_bayar'
 
 ## TKO-27: Pesanan lewat batas dibatalkan saat checkout berikutnya
 
-- **Kode tugas:** 3.14
+- **Kode tugas:** 3.14, 3.16
 - **Peran:** pelanggan (dua akun)
 - **Persiapan data:** data uji bersama checkout dengan stok awal (Kompos 5, Pupuk 1), dan query pesanan tertinggal tidak mengembalikan baris. Dua akun berperan `user` dengan profil lengkap: akun A (akun uji) dan akun B. Skenario ini tidak menunggu notifikasi Midtrans, jadi ngrok tidak wajib.
 - **Langkah:**
@@ -496,7 +485,7 @@ WHERE t.status = 'menunggu_bayar'
 - **Hasil yang diharapkan:**
   - Langkah 1: kedua pesanan A `menunggu_bayar` dengan pembayaran `pending`. Stok Kompos 2.
   - Langkah 3: kedua pesanan A tetap `menunggu_bayar`, karena batasnya belum lewat 15 menit. Stok Kompos 2, Pupuk 0.
-  - Langkah 4: detail Kompos masih menampilkan stok 2, karena belum ada checkout sejak batasnya lewat (batasan 3.14, diperbaiki di 3.16, #207).
+  - Langkah 4: detail Kompos menampilkan stok 5: `jumlah_stok` 2 ditambah 3 Kompos dari kedua pesanan A yang sudah lewat batas tetapi belum dibersihkan (stok tersedia, 3.16). Database belum berubah karena belum ada checkout sejak batasnya lewat.
   - Langkah 5: pesan "Nomor telepon 9–15 angka…" di isian telepon. Kedua pesanan A tetap `menunggu_bayar`, karena pembersihan baru berjalan setelah isian valid.
   - Langkah 6: kedua pesanan A dan pembayarannya `kedaluwarsa`. Stok Kompos 4: 3 Kompos dari kedua pesanan A kembali, lalu berkurang 1 untuk pesanan baru B. Pesanan Pupuk milik B tetap `menunggu_bayar`, Pupuk tetap 0. Keranjang A tetap kosong.
 - **Keadaan gagal yang dicek:** pesanan yang masih dalam tenggang tidak dibatalkan; isian tidak valid tidak menjalankan pembersihan; dua pesanan berisi produk yang sama mengembalikan stok sebanyak jumlah keduanya, bukan salah satunya.
@@ -528,6 +517,50 @@ WHERE t.status = 'menunggu_bayar'
   - Langkah 5: pesanan A tetap `kedaluwarsa`, dan stok Kompos tetap 5, **bukan** 7.
   - Langkah 6: pesanan A yang baru sudah `kedaluwarsa` sebelum dibayar. Notifikasi pembayarannya dijawab `200`, pesanan tetap `kedaluwarsa`, stok Kompos tetap 4, dan log server menulis "Pembayaran toko … berhasil, tetapi pembayarannya sudah berstatus kedaluwarsa." Di production, admin mengembalikan uang pembayaran seperti ini.
 - **Keadaan gagal yang dicek:** notifikasi `expire` dan kiriman ulangnya setelah pembersihan tidak mengembalikan stok lagi; pembayaran berhasil yang datang terlambat tidak menghidupkan pesanan yang sudah dibersihkan.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-29: Stok tersedia menghitung pesanan lewat batas sebelum dibersihkan
+
+- **Kode tugas:** 3.16
+- **Peran:** publik, pelanggan (dua akun), admin
+- **Persiapan data:** seperti TKO-27: data uji bersama checkout dengan stok awal (Kompos 5, Pupuk 1), query pesanan tertinggal tidak mengembalikan baris, dan akun A dan B berperan `user` dengan profil lengkap. Keranjang B kosong. Satu akun admin (`CONTRIBUTING.md` bagian 6.4). Skenario ini tidak menunggu notifikasi Midtrans, jadi ngrok tidak wajib.
+- **Langkah:**
+  1. Login sebagai A. Checkout 2 Kompos, klik **Bayar**, lalu tutup Snap tanpa memilih cara bayar. Catat `order_id` dari query periksa.
+  2. Login sebagai B di browser lain, lalu buka detail "Uji 3.8 Kompos". Buka juga detail yang sama di jendela samaran tanpa login.
+  3. Mundurkan batas bayar pesanan A sehingga baru lewat 10 menit, masih dalam tenggang 15 menit:
+     ```sql
+     UPDATE pembayaran_toko SET tanggal_kedaluwarsa = now() - interval '10 minutes'
+     WHERE order_id = '<order_id>';
+     ```
+     Dalam 5 menit setelah `UPDATE` itu, muat ulang detail Kompos sebagai B.
+  4. Jalankan lagi `UPDATE` di langkah 3 dengan `interval '16 minutes'`. Muat ulang detail Kompos sebagai B dan di jendela samaran. Jalankan query stok dan query periksa untuk akun A.
+  5. Login sebagai admin, buka `/admin/produk`, lalu klik **Edit** pada "Uji 3.8 Kompos". Klik **Update Produk** tanpa mengubah isian, lalu jalankan query stok.
+  6. Sebagai B, naikkan jumlah di detail Kompos dengan tombol **+** sampai tombolnya mati. Sebelum menekan **+ Keranjang**, kembalikan batas bayar pesanan A ke masa depan:
+     ```sql
+     UPDATE pembayaran_toko SET tanggal_kedaluwarsa = now() + interval '1 hour'
+     WHERE order_id = '<order_id>';
+     ```
+     Tanpa memuat ulang halaman, klik **+ Keranjang**.
+  7. Jalankan lagi `UPDATE` di langkah 3 dengan `interval '16 minutes'`. Sebagai B, muat ulang detail Kompos, naikkan jumlah sampai tombol **+** mati, lalu klik **+ Keranjang**. Buka `/toko/keranjang`, lalu `/toko/checkout`.
+  8. Klik **Bayar**, lalu tutup Snap. Jalankan query periksa untuk akun A dan B, dan query stok.
+  9. Sebagai B, buka lagi detail Kompos.
+- **Hasil yang diharapkan:**
+  - Langkah 2: B dan pengunjung tanpa login sama-sama melihat "Stok tersedia" 3.
+  - Langkah 3: tetap 3, karena batasnya belum lewat 15 menit.
+  - Langkah 4: B dan pengunjung melihat 5. Query stok: Kompos tetap 3. Pesanan A tetap `menunggu_bayar` dengan pembayaran `pending`, karena database baru berubah saat ada checkout.
+  - Langkah 5: kartu produk admin dan form Edit menampilkan stok 3 (`jumlah_stok`), bukan 5. Setelah disimpan, query stok tetap 3.
+  - Langkah 6: tombol **+** mati di 5. Setelah **+ Keranjang** diklik, pesan "Jumlah melebihi stok yang tersedia." tampil di atas tombol dan keranjang B tetap kosong, karena server menghitung ulang stok tersedia (3), bukan memakai angka di halaman.
+  - Langkah 7: detail kembali menampilkan 5 dan produk masuk keranjang. Keranjang berisi 5 Kompos dengan tombol **+** mati. Checkout tidak menandai stok kurang, dan tombol **Bayar** aktif.
+  - Langkah 8: pesanan A dan pembayarannya `kedaluwarsa`. Pesanan baru B `menunggu_bayar` berisi 5 Kompos. Stok Kompos 0: 3 ditambah 2 dari pesanan A, lalu dikurangi 5. Hasil 2 berarti stok tersedia ikut tersimpan di langkah 5.
+  - Langkah 9: "Stok tersedia" 0 dan tombol "Stok Habis", karena pesanan A yang sudah `kedaluwarsa` tidak dihitung lagi.
+- **Keadaan gagal yang dicek:**
+  - Pesanan yang masih dalam tenggang 15 menit tidak menambah stok tersedia.
+  - Server memeriksa stok tersedia saat aksi keranjang dipanggil, bukan angka yang sudah tampil di halaman.
+  - Halaman admin produk tetap membaca dan menyimpan `jumlah_stok`.
+  - Pesanan yang sudah dibersihkan tidak dihitung dua kali.
+  - Pengunjung tanpa login melihat stok tersedia yang sama, dan **+ Keranjang** mengarah ke `/auth/login`. Sesi B yang idle juga diarahkan ke `/auth/login` saat menekan **+ Keranjang**.
+  - `/toko/detail/abc`, `/toko/detail/0`, `/toko/detail/1.5`, `/toko/detail/-3`, `/toko/detail/999999`, `/toko/detail/99999999999999999999`, dan detail produk nonaktif tetap 404. ID dicek `skemaIdProduk` di `page.tsx` sebelum query.
+  - Produk tanpa pesanan lewat batas menampilkan stok yang sama dengan `jumlah_stok` (TKO-12 langkah 4).
 - **Hasil uji terakhir:** belum diuji
 
 ## TKO-30: Admin menambah toko mitra beserta produk yang dijual
@@ -821,13 +854,66 @@ WHERE t.status = 'menunggu_bayar'
 
 ## TKO-60: Keranjang menolak produk yang cara belinya diubah admin
 
-- **Kode tugas:** 3.15
+- **Kode tugas:** 3.15, 3.16
 - **Peran:** pelanggan dan admin
 - **Persiapan data:** satu akun `user`, satu akun `admin`, dan satu produk aktif `cara_beli = 'keranjang'` dengan stok cukup. Masukkan produk ke keranjang pelanggan.
 - **Langkah:**
   1. Sebagai admin, ubah cara beli produk tersebut menjadi `permintaan` di `/admin/produk`.
   2. Sebagai pelanggan, buka `/toko/keranjang` lalu ubah jumlah produk itu.
   3. Periksa isi keranjang di halaman dan jalankan `SELECT jumlah_produk FROM detail_keranjang WHERE produk_id = <id produk>;`.
-- **Hasil yang diharapkan:** langkah 2 ditolak dengan status 400 dan pesan "Produk ini diajukan lewat permintaan, bukan keranjang." Langkah 3 jumlah tersimpan tidak berubah.
-- **Keadaan gagal yang dicek:** produk nonaktif menghasilkan 404 "Produk tidak ditemukan."; jumlah melebihi stok menghasilkan 409 "Jumlah melebihi stok yang tersedia."; produk aktif dengan cara beli keranjang tetap dapat diubah. Server tetap menolak meskipun aksi dipanggil langsung tanpa UI.
+- **Hasil yang diharapkan:** langkah 2 menampilkan pesan "Produk ini diajukan lewat permintaan, bukan keranjang." Langkah 3 jumlah tersimpan tidak berubah.
+- **Keadaan gagal yang dicek:**
+  - Produk nonaktif menampilkan "Produk tidak ditemukan."; jumlah melebihi stok tersedia (3.16, lihat TKO-29) menampilkan "Jumlah melebihi stok yang tersedia."; produk aktif dengan cara beli keranjang tetap dapat diubah.
+  - Untuk menguji server tanpa UI, ikuti pemanggilan aksi langsung di TKO-13. Sejak 3.16, argumen yang bukan angka bulat lebih dari 0 (misalnya `"3"`, `1.5`, `0`, atau tidak dikirim) ditolak skema Zod dengan "Produk atau jumlah tidak valid." di `tambahKeKeranjang` dan `ubahJumlahKeranjang`, dan "ID produk tidak valid." di `hapusDariKeranjang`. Keranjang tidak berubah.
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-70: Tambahan ke keranjang dari dua tab dijumlahkan
+
+- **Kode tugas:** 3.16
+- **Peran:** pelanggan
+- **Persiapan data:** data uji bersama checkout dengan stok awal (Kompos 5), query pesanan tertinggal tidak mengembalikan baris, dan akun A berperan `user` dengan keranjang kosong.
+- **Langkah:**
+  1. Login sebagai A. Buka detail "Uji 3.8 Kompos" di dua tab.
+  2. Di tab 1, naikkan jumlah menjadi 2 dengan tombol **+**, lalu klik **+ Keranjang**.
+  3. Di tab 2, tanpa memuat ulang, naikkan jumlah menjadi 2, lalu klik **+ Keranjang**. Jalankan query isi keranjang akun A.
+  4. Masih di tab 2 tanpa memuat ulang, dengan jumlah tetap 2, klik **+ Keranjang** lagi. Jalankan lagi query isi keranjang.
+  5. Hapus Kompos dari `/toko/keranjang`. Di kedua tab, jumlah masih 2. Klik **+ Keranjang** di tab 1, lalu segera di tab 2, berselang kurang dari setengah detik. Jalankan query isi keranjang. Ulangi langkah ini tiga kali.
+- **Hasil yang diharapkan:**
+  - Langkah 2: notifikasi "Uji 3.8 Kompos berhasil ditambahkan ke keranjang!".
+  - Langkah 3: notifikasi yang sama. Keranjang A berisi 4 Kompos (2 dari tab 1 ditambah 2 dari tab 2), bukan 2.
+  - Langkah 4: pesan "Jumlah melebihi stok yang tersedia." tampil di atas tombol, karena 4 + 2 melebihi stok tersedia 5. Keranjang tetap 4.
+  - Langkah 5: setiap kali, kedua klik berhasil dan keranjang berisi 4. Tidak pernah 2, dan tidak ada halaman error.
+- **Keadaan gagal yang dicek:**
+  - Tambahan dari tab lain tidak hilang, karena jumlah baru dihitung database dari jumlah yang tersimpan di perintah yang sama (`CONTRIBUTING.md` bagian 6.2).
+  - Jumlah total yang melebihi stok tersedia ditolak perintah itu sendiri, walaupun halaman masih menampilkan angka lama.
+  - Produk yang belum ada di keranjang dan diklik hampir bersamaan dari dua tab tidak gagal karena primary key `detail_keranjang`.
+  - Belum login atau sesi idle tetap diarahkan ke `/auth/login` (TKO-29).
+- **Hasil uji terakhir:** belum diuji
+
+## TKO-71: Admin mengubah stok yang sudah berubah karena pesanan
+
+- **Kode tugas:** 3.16
+- **Peran:** admin dan pelanggan
+- **Persiapan data:** data uji bersama checkout dengan stok awal (Kompos 5), query pesanan tertinggal tidak mengembalikan baris, akun A berperan `user` dengan profil lengkap dan keranjang kosong, dan satu akun admin. Pesanan A dari langkah 2 tetap `menunggu_bayar` setelah skenario ini dan muncul di query pesanan tertinggal, seperti setelah TKO-29.
+- **Langkah:**
+  1. Login sebagai admin dan buka `/admin/produk` di dua tab. Di tab 1, klik **Edit** pada "Uji 3.8 Kompos".
+  2. Sebagai A di browser lain, checkout 2 Kompos, klik **Bayar**, lalu tutup Snap. Jalankan query stok.
+  3. Di tab 1, ubah stok menjadi 10, lalu klik **Update Produk**. Jalankan query stok.
+  4. Masih di form yang sama, kembalikan stok menjadi 5, ubah deskripsi, lalu klik **Update Produk**. Jalankan query stok dan `SELECT deskripsi FROM produk WHERE nama_produk = 'Uji 3.8 Kompos';`.
+  5. Di halaman yang sudah dimuat ulang, klik **Edit** pada Kompos, ubah stok menjadi 10, lalu klik **Update Produk**. Jalankan query stok.
+  6. Di tab 2, yang belum dimuat ulang sejak langkah 1, klik **Edit** pada Kompos, ubah stok menjadi 7, lalu klik **Update Produk**. Jalankan query stok.
+- **Hasil yang diharapkan:**
+  - Langkah 1: form Edit menampilkan stok 5.
+  - Langkah 2: Kompos 3.
+  - Langkah 3: form tetap terbuka dengan isian yang diketik, dan pesan "Produk sudah dihapus atau stoknya berubah sejak halaman dibuka, misalnya karena ada pesanan. Muat ulang halaman, lalu ubah lagi." tampil. Query stok tetap 3, bukan 10.
+  - Langkah 4: tersimpan dan halaman dimuat ulang. Kartu Kompos menampilkan stok 3, query stok 3, dan deskripsi berubah, karena stok yang tidak diubah admin tidak ditulis.
+  - Langkah 5: form menampilkan stok 3. Setelah disimpan, query stok 10.
+  - Langkah 6: form di tab 2 masih menampilkan stok 5, dan pesan yang sama dengan langkah 3 tampil. Query stok tetap 10.
+- **Keadaan gagal yang dicek:**
+  - Stok yang berubah karena checkout sejak form dibuka tidak tertimpa (`CONTRIBUTING.md` bagian 6.2).
+  - Perubahan stok dari tab admin yang datanya sudah lama ditolak.
+  - Produk lain tanpa pesanan yang dihapus di tab 2 selagi form Edit-nya terbuka di tab 1: **Update Produk** menampilkan pesan yang sama, bukan "Terjadi kesalahan saat menyimpan produk".
+  - Stok desimal atau negatif dicegah browser (`min="0"` dan `step="1"`). Untuk menguji server, hapus atribut `min` dan `step` lewat DevTools, isi `1.5`, lalu simpan: pesan "Stok harus berupa angka tidak negatif", dan stok tidak berubah.
+  - Menambah produk baru tetap berjalan tanpa stok lama.
+  - Belum login atau bukan admin ditolak `requireAdmin()`.
 - **Hasil uji terakhir:** belum diuji
