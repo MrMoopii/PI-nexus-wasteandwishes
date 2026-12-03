@@ -1,10 +1,17 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { BadgeStatusLaporan } from "@/features/kunjungan/components/badge-status-laporan";
 import {
   LABEL_JENIS_LAPORAN,
   type LaporanTracker,
 } from "@/features/kunjungan/types";
 import { formatTanggal } from "@/lib/format-tanggal";
+import { EditLaporan } from "./edit-laporan";
+import { HapusLaporan } from "./hapus-laporan";
 import { teksTanggal } from "./daftar-kunjungan";
 
 /** Tanggal kirim laporan. Kolom timestamp diformat di zona Jakarta (CONTRIBUTING 9.2). */
@@ -75,21 +82,37 @@ function ItemLaporan({ laporan }: { laporan: LaporanTracker }) {
           </p>
         </div>
       )}
+      <EditLaporan laporan={laporan} />
+      {laporan.status === "menunggu" && <HapusLaporan idLaporan={laporan.idLaporan} />}
     </li>
   );
 }
 
 /** Kartu 10 laporan terakhir pelanggan beserta tanggapan admin. Hanya menerima props. */
-export function PermintaanSaya({ daftar }: { daftar: LaporanTracker[] }) {
+export function PermintaanSaya({ daftar, tanggal }: { daftar: LaporanTracker[]; tanggal: string }) {
+  const router = useRouter();
+  const [batas, setBatas] = useState(5);
+  const tampil = daftar.slice(0, batas);
+
+  function ubahTanggal(nilai: string) {
+    setBatas(5);
+    router.push(nilai ? `/tracker/laporan?tanggal=${nilai}` : "/tracker/laporan");
+  }
+
   return (
     <Card>
       <div className="px-1 pb-3">
         <h2 className="text-base font-semibold text-slate-900">
           Permintaan saya
         </h2>
-        <p className="mt-0.5 text-xs text-slate-500">
-          10 laporan terakhir dan tanggapan admin.
-        </p>
+        <p className="mt-0.5 text-xs text-slate-500">{tanggal ? "Laporan pada tanggal kunjungan terpilih." : "10 laporan terakhir dan tanggapan admin."}</p>
+      </div>
+      <div className="mb-3 flex flex-wrap items-end gap-3 border-b border-slate-100 pb-3">
+        <label className="space-y-1 text-xs text-slate-600">
+          <span>Filter tanggal kunjungan</span>
+          <input type="date" value={tanggal} onChange={(event) => ubahTanggal(event.target.value)} className="block rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900" />
+        </label>
+        {tanggal && <Button type="button" varian="garis" onClick={() => ubahTanggal("")}>Hapus filter</Button>}
       </div>
       {daftar.length === 0 ? (
         <p className="border-t border-slate-100 py-10 text-center text-sm text-slate-500">
@@ -97,10 +120,15 @@ export function PermintaanSaya({ daftar }: { daftar: LaporanTracker[] }) {
         </p>
       ) : (
         <ul className="divide-y divide-slate-100 border-t border-slate-100">
-          {daftar.map((laporan) => (
+          {tampil.map((laporan) => (
             <ItemLaporan key={laporan.idLaporan} laporan={laporan} />
           ))}
         </ul>
+      )}
+      {batas < daftar.length && (
+        <div className="pt-4 text-center">
+          <Button type="button" varian="garis" onClick={() => setBatas((jumlah) => jumlah + 5)}>Tampilkan 5 lainnya</Button>
+        </div>
       )}
     </Card>
   );

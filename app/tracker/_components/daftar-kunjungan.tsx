@@ -1,4 +1,8 @@
+"use client";
+
+import { useState } from "react";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { BadgeStatusKunjungan } from "@/features/kunjungan/components/badge-status-kunjungan";
 import { namaHari, type KunjunganTracker } from "@/features/kunjungan/types";
 import { formatTanggal, formatWaktu } from "@/lib/format-tanggal";
@@ -139,6 +143,8 @@ export function DaftarKunjungan({
   daftar,
   kosong,
 }: DaftarKunjunganProps) {
+  const [batas, setBatas] = useState(5);
+  const tampil = daftar.slice(0, batas);
   return (
     <Card>
       <div className="px-1 pb-3">
@@ -151,10 +157,17 @@ export function DaftarKunjungan({
         </p>
       ) : (
         <ol className="divide-y divide-slate-100 border-t border-slate-100">
-          {daftar.map((kunjungan) => (
+          {tampil.map((kunjungan) => (
             <BarisKunjungan key={kunjungan.idKunjungan} kunjungan={kunjungan} />
           ))}
         </ol>
+      )}
+      {batas < daftar.length && (
+        <div className="pt-4 text-center">
+          <Button type="button" varian="garis" onClick={() => setBatas((jumlah) => jumlah + 5)}>
+            Tampilkan 5 lainnya
+          </Button>
+        </div>
       )}
     </Card>
   );

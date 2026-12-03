@@ -12,7 +12,7 @@ import {
 import {
   LABEL_STATUS_KUNJUNGAN,
   PANJANG_PESAN_LAPORAN_MAKS,
-  type IsiTracker,
+  type DataLaporanTracker,
   type PilihanKunjungan,
 } from "@/features/kunjungan/types";
 import type { IsianKendala } from "@/features/kunjungan/validasi/lapor-kendala";
@@ -47,7 +47,7 @@ function KelompokPilihan({
 }
 
 /** Form kendala: pilih kunjungan (hari ini, mendatang, atau riwayat) dan tulis pesan. */
-function FormKendala({ pilihan }: { pilihan: IsiTracker["pilihanKendala"] }) {
+function FormKendala({ pilihan }: { pilihan: DataLaporanTracker["pilihanKendala"] }) {
   const [idKunjungan, setIdKunjungan] = useState("");
   const [pesan, setPesan] = useState("");
 
@@ -130,7 +130,7 @@ export function FormLaporan({
   pilihanKendala,
   pilihanLewati,
   akhirLangganan,
-}: Pick<IsiTracker, "pilihanKendala" | "pilihanLewati" | "akhirLangganan">) {
+}: Pick<DataLaporanTracker, "pilihanKendala" | "pilihanLewati" | "akhirLangganan">) {
   const [jenis, setJenis] = useState<JenisForm>("kendala");
 
   return (

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { isHariKerja } from "@/features/kunjungan/jadwal";
 import {
@@ -116,12 +117,12 @@ export function StatusHariIni({
             </p>
           )}
           <div className="mt-6">
-            <a
-              href="#laporan"
+            <Link
+              href="/tracker/laporan"
               className="inline-flex rounded-lg bg-white px-4 py-2 text-sm font-semibold text-waste-dark transition hover:bg-teal-50"
             >
               Lapor kendala atau minta lewati
-            </a>
+            </Link>
           </div>
         </section>
 

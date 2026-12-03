@@ -204,8 +204,9 @@ export type PerubahanPolaTracker = Omit<
 /** Laporan pelanggan beserta tanggapan admin dan tanggal pengganti yang disetujui (2.6). */
 export type LaporanTracker = Omit<
   LaporanKendalaTampilan,
-  "kunjunganId"
+  "kunjunganId" | "statusAsalKunjungan"
 > & {
+  kunjunganId: number;
   tanggalKunjungan: string;
   hariKunjungan: number;
   tanggalPenggantiDisetujui: string | null;
@@ -223,16 +224,22 @@ export type IsiTracker = {
   tertunda: KunjunganTracker[];
   libur: PemberitahuanLibur[];
   perubahanPola: PerubahanPolaTracker[];
-  permintaan: LaporanTracker[];
+};
+
+/** Data khusus halaman laporan Tracker untuk pelanggan dengan langganan aktif. */
+export type DataLaporanTracker = {
   pilihanKendala: {
     hariIni: PilihanKunjungan | null;
     mendatang: PilihanKunjungan[];
     riwayat: PilihanKunjungan[];
   };
   pilihanLewati: PilihanLewati[];
-  /** Tanggal akhir langganan aktif: batas usulan tanggal pengganti di form lewati (2.6). */
+  /** Tanggal akhir langganan aktif: batas usulan tanggal pengganti di form lewati. */
   akhirLangganan: string;
 };
+
+/** Hasil query riwayat permintaan untuk tampilan pelanggan. */
+export type DataPermintaanSaya = { daftar: LaporanTracker[]; tanggal: string };
 
 /** Hasil getTrackerSaya(): akun tanpa langganan aktif tidak menerima data apa pun. */
 export type DataTracker = { aktif: false } | ({ aktif: true } & IsiTracker);

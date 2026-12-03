@@ -1,0 +1,2 @@
+ALTER TABLE "laporan_kendala" ADD COLUMN "status_asal_kunjungan" text;--> statement-breakpoint
+ALTER TABLE "laporan_kendala" ADD CONSTRAINT "laporan_kendala_status_asal_valid" CHECK ("status_asal_kunjungan" IS NULL OR "status_asal_kunjungan" IN ('dijadwalkan', 'diambil', 'ditimbang', 'tertunda', 'batal'));
