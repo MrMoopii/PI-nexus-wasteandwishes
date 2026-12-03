@@ -600,6 +600,7 @@ Proyek ini menyalakan `cacheComponents`. Saat build, Next.js mencoba membuat ver
   | Pembayaran pesanan toko            | `lib/pembayaran-toko/`: `snap.ts`, `pesanan.ts`, `pembatalan.ts` (stok, pesanan lewat batas), `stok.ts`, `notifikasi.ts` |
   | Stok produk toko untuk pelanggan   | `stokTersediaProduk()` di `lib/pembayaran-toko/stok.ts`, bukan `produk.jumlahStok` (yang tetap dipakai admin produk dan `buatPesanan()`). Syarat pesanan lewat batas: `kondisiPesananLewatBatas()` |
   | URL dan penghapusan file ImageKit  | `lib/imagekit.ts`                                                                         |
+  | Unggah gambar ke ImageKit (klien admin) | `cekFileGambar()` dan `unggahFileGambar()` di `lib/unggah-imagekit.ts`. Tampilannya: `ZonaUnggah`, `AntreanUnggah`, `KartuFoto` di `components/ui/` |
   | Gambar event dari URL              | `components/GambarEvent.tsx`                                                              |
   | Gambar produk                      | `GambarProduk` di `components/GambarProduk.tsx`                                           |
   | Menu header dengan penanda aktif   | `components/header/NavLink.tsx` dan kelas `navKelas`                                      |
