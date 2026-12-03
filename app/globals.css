@@ -151,8 +151,7 @@ h6 {
 
 /* ==========================================================================
    HELIX DRIFT TEMPLATE STYLES
-   Dipakai oleh app/page.tsx, app/event/page.tsx,
-   app/event/detail/page.tsx, dan app/event/checkout/page.tsx
+   Dipakai oleh app/page.tsx, app/event/page.tsx, dan app/event/detail/[id]/page.tsx
    ========================================================================== */
 
 /* ── Helix Ambient Washes & Grain Overlay ── */

@@ -1,6 +1,6 @@
 # Skenario uji: laporan bulanan
 
-Nomor `LPR-01` ke atas disediakan untuk halaman laporan bulanan admin (kode tugas 2.5).
+Nomor `LPR-01` ke atas disediakan untuk halaman laporan bulanan admin (kode tugas 2.5). Nomor `LPR-13` ke atas disediakan untuk pengalihan URL lama (kode tugas 4.4).
 
 Data uji diisi lewat SQL Editor Neon di branch pribadi (`CONTRIBUTING.md` bagian 6.5). Ganti `<bulan ini>` dengan `YYYY-MM` bulan ini, `<bulan kemarin>` dengan `YYYY-MM` bulan kemarin, dan ID-nya dengan nilai sebenarnya.
 
@@ -139,9 +139,9 @@ Data uji diisi lewat SQL Editor Neon di branch pribadi (`CONTRIBUTING.md` bagian
 - **Langkah:**
   1. Login sebagai admin, buka `/admin`.
   2. Klik **Laporan Bulanan** di sidebar (kategori Navigation, di bawah **Pencatatan Kunjungan**). Pilih bulan, lalu klik **Tampilkan**.
-  3. Klik setiap menu sidebar satu per satu: Dashboard, Data Pengguna, Langganan, Buat Kunjungan, Hari Libur, Ubah Jadwal, Pencatatan Kunjungan, Laporan Bulanan, Data Event, Peserta Event, Produk, Laporan.
+  3. Klik setiap menu sidebar satu per satu: Dashboard, Data Pengguna, Langganan, Buat Kunjungan, Hari Libur, Ubah Jadwal, Pencatatan Kunjungan, Laporan Bulanan, Data Event, Produk, Mitra Toko.
   4. Buka halaman di bawah salah satu menu, misalnya `/admin/langganan/<id pengajuan>`.
-- **Hasil yang diharapkan:** di langkah 2 menu **Laporan Bulanan** aktif, juga setelah URL berisi `?bulan=` dan `?instansi=`. Di langkah 3 setiap menu membuka halamannya dan hanya menu itu yang aktif; **Laporan** (`/admin/reports`) dan **Laporan Bulanan** tidak pernah aktif bersamaan. Berpindah lewat sidebar tidak memuat ulang seluruh halaman: sidebar tetap di tempat dan layar memuat admin tidak muncul lagi. Di langkah 4 menu **Langganan** aktif.
+- **Hasil yang diharapkan:** di langkah 2 menu **Laporan Bulanan** aktif, juga setelah URL berisi `?bulan=` dan `?instansi=`. Di langkah 3 setiap menu membuka halamannya dan hanya menu itu yang aktif. Tidak ada menu **Peserta Event** maupun **Laporan** di sidebar (dihapus di 4.4). Berpindah lewat sidebar tidak memuat ulang seluruh halaman: sidebar tetap di tempat dan layar memuat admin tidak muncul lagi. Di langkah 4 menu **Langganan** aktif.
 - **Keadaan gagal yang dicek:** menu tidak aktif karena ada query string, dua menu aktif bersamaan, menu tidak bisa diklik setelah impor diganti ke `next/link` dan `next/navigation`.
 - **Hasil uji terakhir:** belum diuji
 
@@ -157,4 +157,31 @@ Data uji diisi lewat SQL Editor Neon di branch pribadi (`CONTRIBUTING.md` bagian
   4. Kembalikan `DATABASE_URL`, jalankan ulang `pnpm dev`, lalu muat ulang halaman.
 - **Hasil yang diharapkan:** langkah 2 dan 3 menampilkan "Laporan bulanan gagal dimuat" dengan tombol **Coba lagi** di dalam tampilan admin (sidebar tetap ada), bukan "This page couldn't load". Log server berisi error koneksi database. Setelah langkah 4, laporan tampil lagi.
 - **Keadaan gagal yang dicek:** query database gagal (`CONTRIBUTING.md` bagian 9.4).
+- **Hasil uji terakhir:** belum diuji
+
+## LPR-13: URL lama alur lama dialihkan ke halaman pengganti
+
+- **Kode tugas:** 4.4
+- **Peran:** admin / pelanggan
+- **Persiapan data:** tidak ada.
+- **Langkah:**
+  1. Buka `/admin/reports` di browser.
+  2. Buka `/admin/jadwal-pengambilan`.
+  3. Buka `/admin/peserta-event` dan `/admin/peserta-event/1`.
+  4. Buka `/event/checkout/1` dan `/event/bukti/1`.
+  5. Login sebagai pelanggan, buka `/langganan/buat-jadwal-rutin` dan `/langganan/buat-jadwal-janjian`.
+- **Hasil yang diharapkan:** masing-masing dialihkan (HTTP 308) ke pengganti: langkah 1 ke `/admin/laporan-bulanan`, langkah 2 ke `/admin/kunjungan`, langkah 3 ke `/admin/events`, langkah 4 ke `/event`, langkah 5 ke `/langganan`. Halaman lama tidak dirender, dan tidak ada form jadwal atau laporan lama yang bisa dibuka lewat URL.
+- **Keadaan gagal yang dicek:** URL lama masih menampilkan form atau halaman lama; pengalihan tidak terjadi.
+- **Hasil uji terakhir:** belum diuji
+
+## LPR-14: Tombol cetak bukti lama tidak lagi ada
+
+- **Kode tugas:** 4.4
+- **Peran:** reviewer
+- **Persiapan data:** tidak ada.
+- **Langkah:**
+  1. Cari `PrintProofButton` dan kelas `.print-button` di seluruh `app/`, `components/`, dan `features/`.
+  2. Cari import `components/PrintProofButton.tsx` dan `lib/pembayaran-event.ts`.
+- **Hasil yang diharapkan:** langkah 1 tidak menemukan komponen "Cetak Bukti" di halaman mana pun. Langkah 2 tidak menemukan apa-apa, karena kedua file sudah dihapus.
+- **Keadaan gagal yang dicek:** tombol cetak bukti lama masih bisa dirender, atau file terhapus masih diimpor.
 - **Hasil uji terakhir:** belum diuji
