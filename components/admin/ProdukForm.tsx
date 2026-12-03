@@ -168,6 +168,7 @@ export function ProdukForm({ isOpen, onClose, produk }: ProdukFormProps) {
       const formDataToSend = new FormData();
       if (produk) {
         formDataToSend.append("idProduk", produk.id.toString());
+        formDataToSend.append("jumlahStokLama", String(produk.stok)); // stok saat form dibuka (6.2)
       }
       formDataToSend.append("namaProduk", formData.nama);
       formDataToSend.append("jenisProduk", formData.jenis);
