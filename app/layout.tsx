@@ -8,6 +8,7 @@ import Footer from "@/components/Footer";
 import HideOnAdmin from "@/components/HideOnAdmin";
 import SessionIdleTimeout from "@/components/SessionIdleTimeout";
 import { ToastProvider } from "@/components/ToastProvider";
+import { LoadingProvider } from "@/components/LoadingContext";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta-sans",
@@ -33,15 +34,17 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-transparent">
         <ToastProvider />
         <SessionIdleTimeout />
-        <HideOnAdmin fallback={<HeaderKerangka />}>
-          <Suspense fallback={<HeaderKerangka />}>
-            <Header />
-          </Suspense>
-        </HideOnAdmin>
-        <main className="flex-1 bg-transparent">{children}</main>
-        <HideOnAdmin>
-          <Footer />
-        </HideOnAdmin>
+        <LoadingProvider>
+          <HideOnAdmin fallback={<HeaderKerangka />}>
+            <Suspense fallback={<HeaderKerangka />}>
+              <Header />
+            </Suspense>
+          </HideOnAdmin>
+          <main className="flex-1 bg-transparent">{children}</main>
+          <HideOnAdmin>
+            <Footer />
+          </HideOnAdmin>
+        </LoadingProvider>
       </body>
     </html>
   );
