@@ -162,6 +162,19 @@ async function bacaTotal(
   return total;
 }
 
+/**
+ * Total ember (diambil dan ditimbang) dan berat sampah dalam kg (ditimbang) milik
+ * pelanggan yang login. Belum login atau sesi idle dialihkan ke halaman login.
+ */
+export async function getTotalSampahSaya(): Promise<{
+  ember: number;
+  kg: number;
+}> {
+  const cek = await requireLogin();
+  if (!cek.ok) redirect("/auth/login");
+  return bacaTotal(cek.idUser);
+}
+
 /** Bagian kunjungan yang dibutuhkan pilihan di form laporan. */
 function kePilihan(kunjungan: KunjunganTracker): PilihanKunjungan {
   const { idKunjungan, tanggal, hari, status } = kunjungan;

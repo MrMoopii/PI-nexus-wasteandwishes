@@ -1,145 +1,87 @@
-import { Suspense } from "react";
-import { auth } from "@/lib/auth";
-import { getDb } from "@/lib/db";
-import { eq, desc, count, sum } from "drizzle-orm";
-import { users } from "@/lib/db/schema";
-import { pendaftaranEvent } from "@/lib/db/schema";
-import { transaksi, detailTransaksi, produk } from "@/lib/db/schema";
-import { jadwal, dataLangganan, riwayatPengambilan } from "@/lib/db/schema";
-import { events } from "@/lib/db/schema";
-import { formatTanggal } from "@/lib/format-tanggal";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import ProfilKerangka from "./ProfilKerangka";
+import { formatRupiah } from "@/lib/format-angka";
+import { formatTanggal } from "@/lib/format-tanggal";
+import type { KeadaanLangganan } from "@/lib/langganan";
 
-async function ProfilStats() {
-  const session = await auth();
-  const idUser = Number(session?.user?.idUser);
+/** Data akun pengguna yang ditampilkan di halaman /profil. */
+export type ProfilPenggunaTampilan = {
+  username: string | null;
+  namaPelanggan: string | null;
+  peran: string;
+  email: string;
+  nomorTelp: string | null;
+  tanggalLahir: string | null;
+  createdAt: Date;
+  alamat: string | null;
+};
 
-  if (!idUser) {
-    redirect("/auth/login");
-  }
+/** Keadaan dan masa berlaku langganan untuk kartu Status Langganan. */
+export type LanggananProfilTampilan = {
+  keadaan: KeadaanLangganan;
+  tanggalMulai: string | null;
+  tanggalAkhir: string | null;
+};
 
-  const db = getDb();
+/** Satu item pembelian terakhir yang ditampilkan di riwayat profil. */
+export type PembelianProfilTampilan = {
+  idDetailTransaksi: number;
+  namaProduk: string;
+  jumlahProduk: number;
+  hargaBeli: number;
+  tanggalTransaksi: Date;
+};
 
-  // Get user data
-  const [user] = await db
-    .select({
-      username: users.username,
-      namaPelanggan: users.namaPelanggan,
-      peran: users.peran,
-      email: users.email,
-      nomorTelp: users.nomorTelp,
-      tanggalLahir: users.tanggalLahir,
-      createdAt: users.createdAt,
-      alamat: users.alamat,
-    })
-    .from(users)
-    .where(eq(users.idUser, idUser))
-    .limit(1);
+/** Props tampilan halaman /profil. Data diambil di Server Component route. */
+export type ProfilContentProps = {
+  user: ProfilPenggunaTampilan;
+  langganan: LanggananProfilTampilan;
+  totalProdukDibeli: number;
+  totalSampahDiambil: number;
+  pembelianTerakhir: PembelianProfilTampilan[];
+};
 
-  if (!user) {
-    redirect("/auth/login");
-  }
+const TAMPILAN_KEADAAN: Record<
+  KeadaanLangganan,
+  { label: string; textClass: string; bgClass: string }
+> = {
+  aktif: { label: "Aktif", textClass: "text-[#2D7D46]", bgClass: "bg-[#E8F5E9]" },
+  berakhir: { label: "Berakhir", textClass: "text-[#B45309]", bgClass: "bg-[#FEF3C7]" },
+  dihentikan: { label: "Dihentikan", textClass: "text-[#C62828]", bgClass: "bg-[#FDEAE8]" },
+  belum_berlangganan: { label: "Belum Berlangganan", textClass: "text-[#93A0B2]", bgClass: "bg-[#E8EDF2]" },
+};
 
-  // Get stats in parallel
-  const [
-    produkDibeliResult,
-    eventDiikutiResult,
-    sampahDiambilResult,
-    langgananResult,
-    recentEventsResult,
-    recentPurchasesResult,
-  ] = await Promise.all([
-    // Total products purchased
-    db
-      .select({ total: count(detailTransaksi.idDetailTransaksi) })
-      .from(detailTransaksi)
-      .innerJoin(transaksi, eq(detailTransaksi.transaksiId, transaksi.idTransaksi))
-      .where(eq(transaksi.userId, idUser)),
-
-    // Total events followed
-    db
-      .select({ total: count(pendaftaranEvent.idPendaftaran) })
-      .from(pendaftaranEvent)
-      .where(eq(pendaftaranEvent.userId, idUser)),
-
-    // Total waste picked up (sum of bobot_sampah)
-    db
-      .select({ total: sum(riwayatPengambilan.bobotSampah) })
-      .from(riwayatPengambilan)
-      .innerJoin(jadwal, eq(riwayatPengambilan.jadwalId, jadwal.idJadwal))
-      .innerJoin(dataLangganan, eq(jadwal.langgananId, dataLangganan.idLangganan))
-      .where(eq(dataLangganan.userId, idUser)),
-
-    // Subscription status
-    db
-      .select({
-        statusLangganan: dataLangganan.statusLangganan,
-        tanggalMulai: dataLangganan.tanggalMulaiLangganan,
-        tanggalAkhir: dataLangganan.tanggalAkhirLangganan,
-      })
-      .from(dataLangganan)
-      .where(eq(dataLangganan.userId, idUser))
-      .limit(1),
-
-    // Recent events joined (last 5)
-    db
-      .select({
-        namaEvent: events.namaEvent,
-        tanggalPelaksanaan: events.tanggalPelaksanaan,
-        tanggalDaftar: pendaftaranEvent.tanggalDaftar,
-        statusEvent: events.statusEvent,
-      })
-      .from(pendaftaranEvent)
-      .innerJoin(events, eq(pendaftaranEvent.eventId, events.idEvent))
-      .where(eq(pendaftaranEvent.userId, idUser))
-      .orderBy(desc(pendaftaranEvent.tanggalDaftar))
-      .limit(5),
-
-    // Recent purchases (last 5)
-    db
-      .select({
-        namaProduk: produk.namaProduk,
-        jumlahProduk: detailTransaksi.jumlahProduk,
-        tanggalTransaksi: transaksi.tanggalTransaksi,
-        hargaProduk: produk.hargaProduk,
-      })
-      .from(detailTransaksi)
-      .innerJoin(transaksi, eq(detailTransaksi.transaksiId, transaksi.idTransaksi))
-      .innerJoin(produk, eq(detailTransaksi.produkId, produk.idProduk))
-      .where(eq(transaksi.userId, idUser))
-      .orderBy(desc(transaksi.tanggalTransaksi))
-      .limit(5),
-  ]);
-
-  const totalProdukDibeli = Number(produkDibeliResult[0]?.total || 0);
-  const totalEventDiikuti = Number(eventDiikutiResult[0]?.total || 0);
-  const totalSampahDiambil = Number(sampahDiambilResult[0]?.total || 0);
-  const langganan = langgananResult[0];
-  const recentEvents = recentEventsResult;
-  const recentPurchases = recentPurchasesResult;
-
-  // Determine subscription status
-  let statusLabel = "Belum Berlangganan";
-  let statusClass = "text-[#93A0B2]";
-  let statusBg = "bg-[#E8EDF2]";
-
-  if (langganan) {
-    const now = new Date();
-    const mulai = langganan.tanggalMulai ? new Date(langganan.tanggalMulai) : null;
-    const akhir = langganan.tanggalAkhir ? new Date(langganan.tanggalAkhir) : null;
-
-    if (mulai && akhir && mulai <= now && akhir >= now) {
-      statusLabel = "Aktif";
-      statusClass = "text-[#2D7D46]";
-      statusBg = "bg-[#E8F5E9]";
-    } else {
-      statusLabel = "Tidak Aktif";
-      statusClass = "text-[#C62828]";
-      statusBg = "bg-[#FDEAE8]";
-    }
-  }
+/**
+ * Tampilan halaman /profil: info akun, ringkasan produk dibeli dan sampah diambil,
+ * status langganan dari keadaanLangganan(), serta 5 pembelian produk terakhir.
+ * Hanya menerima props tanpa query database langsung.
+ */
+export default function ProfilContent({
+  user,
+  langganan,
+  totalProdukDibeli,
+  totalSampahDiambil,
+  pembelianTerakhir,
+}: ProfilContentProps) {
+  const statusTampil = TAMPILAN_KEADAAN[langganan.keadaan];
+  const daftarInfo = [
+    { label: "Username", value: user.username || "-" },
+    { label: "Nama Lengkap", value: user.namaPelanggan || "-" },
+    { label: "Email", value: user.email },
+    { label: "Nomor Telepon", value: user.nomorTelp || "-" },
+    {
+      label: "Tanggal Lahir",
+      value: user.tanggalLahir ? formatTanggal(user.tanggalLahir) : "-",
+    },
+    {
+      label: "Bergabung",
+      value: user.createdAt.toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Jakarta",
+      }),
+    },
+  ];
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-(--hx-canvas)">
@@ -166,7 +108,7 @@ async function ProfilStats() {
 
       <div className="relative z-10 mx-auto max-w-6xl px-5 py-12 sm:py-16">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[340px_minmax(0,1fr)]">
-          {/* Left column: avatar + info */}
+          {/* Kolom kiri: avatar dan informasi profil */}
           <aside className="space-y-6">
             <section className="rounded-sm border border-[rgba(150,177,208,0.35)] bg-white p-6 text-center">
               <div className="mx-auto mb-5 flex h-28 w-28 items-center justify-center rounded-full border-2 border-[#96B1D0]/40 bg-white text-5xl font-light text-[#4A6E96] shadow-[0_6px_18px_-6px_rgba(27,34,51,0.3)]">
@@ -191,31 +133,16 @@ async function ProfilStats() {
                 Informasi Profil
               </h3>
               <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
-                <ProfileInfoItem label="Username" value={user.username || "-"} />
-                <ProfileInfoItem
-                  label="Nama Lengkap"
-                  value={user.namaPelanggan || "-"}
-                />
-                <ProfileInfoItem label="Email" value={user.email} />
-                <ProfileInfoItem
-                  label="Nomor Telepon"
-                  value={user.nomorTelp || "-"}
-                />
-                <ProfileInfoItem
-                  label="Tanggal Lahir"
-                  value={
-                    user.tanggalLahir ? formatTanggal(user.tanggalLahir) : "-"
-                  }
-                />
-                <ProfileInfoItem
-                  label="Bergabung"
-                  value={user.createdAt.toLocaleDateString("id-ID", {
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                    timeZone: "Asia/Jakarta",
-                  })}
-                />
+                {daftarInfo.map((info) => (
+                  <div key={info.label}>
+                    <dt className="mb-1 text-[0.66rem] uppercase tracking-[0.16em] text-[#93A0B2]">
+                      {info.label}
+                    </dt>
+                    <dd className="font-(family-name:--font-plus-jakarta-sans) text-base font-light text-[#1B2233]">
+                      {info.value}
+                    </dd>
+                  </div>
+                ))}
               </dl>
               <div className="mt-6 border-t border-[rgba(150,177,208,0.35)] pt-5">
                 <h4 className="mb-2 text-[0.66rem] font-medium uppercase tracking-[0.16em] text-[#93A0B2]">
@@ -228,9 +155,9 @@ async function ProfilStats() {
             </section>
           </aside>
 
-          {/* Right column: stats + status + history */}
+          {/* Kolom kanan: ringkasan, status langganan, dan pembelian terakhir */}
           <div className="space-y-6">
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <StatCard
                 label="Produk Dibeli"
                 value={totalProdukDibeli.toLocaleString("id-ID")}
@@ -239,15 +166,10 @@ async function ProfilStats() {
                 iconColor="text-[#4A6E96]"
               />
               <StatCard
-                label="Event Diikuti"
-                value={totalEventDiikuti.toLocaleString("id-ID")}
-                icon="📅"
-                iconBg="bg-[#E8F5E9]"
-                iconColor="text-[#2D7D46]"
-              />
-              <StatCard
                 label="Sampah Diambil"
-                value={`${totalSampahDiambil.toLocaleString("id-ID")} kg`}
+                value={`${totalSampahDiambil.toLocaleString("id-ID", {
+                  maximumFractionDigits: 2,
+                })} kg`}
                 icon="♻️"
                 iconBg="bg-[#FFF3E0]"
                 iconColor="text-[#E67E22]"
@@ -260,26 +182,22 @@ async function ProfilStats() {
               </h3>
               <div className="space-y-4">
                 <div
-                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ${statusBg} ${statusClass}`}
+                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ${statusTampil.bgClass} ${statusTampil.textClass}`}
                 >
-                  {statusLabel}
+                  {statusTampil.label}
                 </div>
-                {langganan && (
+                {langganan.keadaan !== "belum_berlangganan" && (
                   <div className="space-y-2 text-sm text-[#5B6879]">
                     {langganan.tanggalMulai && (
                       <div className="flex justify-between gap-4">
                         <span className="text-[#93A0B2]">Mulai</span>
-                        <span>
-                          {formatTanggal(langganan.tanggalMulai as string)}
-                        </span>
+                        <span>{formatTanggal(langganan.tanggalMulai)}</span>
                       </div>
                     )}
                     {langganan.tanggalAkhir && (
                       <div className="flex justify-between gap-4">
                         <span className="text-[#93A0B2]">Berakhir</span>
-                        <span>
-                          {formatTanggal(langganan.tanggalAkhir as string)}
-                        </span>
+                        <span>{formatTanggal(langganan.tanggalAkhir)}</span>
                       </div>
                     )}
                   </div>
@@ -296,75 +214,41 @@ async function ProfilStats() {
             <section className="rounded-sm border border-[rgba(150,177,208,0.35)] bg-white">
               <div className="border-b border-[rgba(150,177,208,0.35)] px-6 py-4">
                 <h3 className="font-(family-name:--font-plus-jakarta-sans) text-lg font-medium text-[#1B2233]">
-                  Riwayat Aktivitas
+                  Pembelian Terakhir
                 </h3>
               </div>
-              <div className="divide-y divide-[rgba(150,177,208,0.35)]">
-                {recentEvents.length > 0 && (
-                  <ActivitySection title="Event yang Diikuti" icon="📅">
-                    {recentEvents.map((event, idx) => (
-                      <ActivityItem
-                        key={`${event.namaEvent}-${event.tanggalDaftar}-${idx}`}
-                        title={event.namaEvent}
-                        date={
-                          event.tanggalPelaksanaan
-                            ? formatTanggal(event.tanggalPelaksanaan)
-                            : "Tanggal belum ditentukan"
-                        }
-                        time={new Date(event.tanggalDaftar).toLocaleDateString(
-                          "id-ID",
-                          {
-                            day: "numeric",
-                            month: "long",
-                            year: "numeric",
-                            timeZone: "Asia/Jakarta",
-                          },
-                        )}
-                        status={
-                          event.statusEvent === "aktif"
-                            ? {
-                                label: "Akan Datang",
-                                className: "bg-[#E8F5E9] text-[#2D7D46]",
-                              }
-                            : event.statusEvent === "selesai"
-                              ? {
-                                  label: "Selesai",
-                                  className: "bg-[#E8EDF2] text-[#4A6E96]",
-                                }
-                              : {
-                                  label: "Draft",
-                                  className: "bg-[#FFF3E0] text-[#E67E22]",
-                                }
-                        }
-                      />
-                    ))}
-                  </ActivitySection>
-                )}
-                {recentPurchases.length > 0 && (
-                  <ActivitySection title="Pembelian Produk" icon="📦">
-                    {recentPurchases.map((purchase, idx) => (
-                      <ActivityItem
-                        key={`${purchase.namaProduk}-${purchase.tanggalTransaksi}-${idx}`}
-                        title={purchase.namaProduk}
-                        date={`${purchase.jumlahProduk} item · ${Number(purchase.hargaProduk).toLocaleString("id-ID")} IDR`}
-                        time={new Date(
-                          purchase.tanggalTransaksi,
-                        ).toLocaleDateString("id-ID", {
+              {pembelianTerakhir.length > 0 ? (
+                <div className="divide-y divide-[rgba(150,177,208,0.35)]">
+                  {pembelianTerakhir.map((purchase) => (
+                    <div
+                      key={purchase.idDetailTransaksi}
+                      className="flex flex-col gap-2 px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex-1">
+                        <p className="font-medium text-[#1B2233]">
+                          {purchase.namaProduk}
+                        </p>
+                        <p className="text-sm text-[#5B6879]">
+                          {purchase.jumlahProduk} item ·{" "}
+                          {formatRupiah(purchase.hargaBeli)}
+                        </p>
+                      </div>
+                      <span className="text-sm text-[#93A0B2]">
+                        {purchase.tanggalTransaksi.toLocaleDateString("id-ID", {
                           day: "numeric",
                           month: "long",
                           year: "numeric",
                           timeZone: "Asia/Jakarta",
                         })}
-                      />
-                    ))}
-                  </ActivitySection>
-                )}
-                {recentEvents.length === 0 && recentPurchases.length === 0 && (
-                  <div className="px-6 py-12 text-center text-[#93A0B2]">
-                    Belum ada aktivitas tercatat
-                  </div>
-                )}
-              </div>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="px-6 py-12 text-center text-[#93A0B2]">
+                  Belum ada pembelian tercatat
+                </div>
+              )}
             </section>
           </div>
         </div>
@@ -389,7 +273,9 @@ function StatCard({
   return (
     <div className="rounded-sm border border-[rgba(150,177,208,0.35)] bg-white p-5">
       <div className="flex items-center gap-3">
-        <div className={`flex h-12 w-12 items-center justify-center rounded-lg ${iconBg} ${iconColor} text-xl`}>
+        <div
+          className={`flex h-12 w-12 items-center justify-center rounded-lg ${iconBg} ${iconColor} text-xl`}
+        >
           {icon}
         </div>
         <div>
@@ -402,75 +288,5 @@ function StatCard({
         </div>
       </div>
     </div>
-  );
-}
-
-function ProfileInfoItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="mb-1 text-[0.66rem] uppercase tracking-[0.16em] text-[#93A0B2]">
-        {label}
-      </dt>
-      <dd className="font-(family-name:--font-plus-jakarta-sans) text-base font-light text-[#1B2233]">
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-function ActivitySection({
-  title,
-  icon,
-  children,
-}: {
-  title: string;
-  icon: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="px-6 py-4 bg-[rgba(150,177,208,0.05)]">
-      <h4 className="flex items-center gap-2 text-sm font-medium uppercase tracking-[0.1em] text-[#4A6E96]">
-        <span>{icon}</span>
-        {title}
-      </h4>
-      <div className="mt-3">{children}</div>
-    </div>
-  );
-}
-
-function ActivityItem({
-  title,
-  date,
-  time,
-  status,
-}: {
-  title: string;
-  date: string;
-  time: string;
-  status?: { label: string; className: string };
-}) {
-  return (
-    <div className="px-6 py-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex-1">
-        <p className="font-medium text-[#1B2233]">{title}</p>
-        <p className="text-sm text-[#5B6879]">{date}</p>
-      </div>
-      <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4">
-        <span className="text-sm text-[#93A0B2]">{time}</span>
-        {status && (
-          <span className={`inline-flex items-center px-2 py-1 rounded-full text-[0.6rem] font-medium ${status.className}`}>
-            {status.label}
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export default async function ProfilContent() {
-  return (
-    <Suspense fallback={<ProfilKerangka />}>
-      <ProfilStats />
-    </Suspense>
   );
 }

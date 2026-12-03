@@ -41,7 +41,6 @@ const eslintConfig = defineConfig([
       "components/admin/ImageKitEventUpload.tsx",
       "app/admin/users/UsersManagementContent.tsx",
       "components/event-slider/EventSlider.tsx",
-      "components/profile/ProfilContent.tsx",
       "components/admin/ProdukForm.tsx",
       "app/admin/jadwal-pengambilan/JadwalManagementContent.tsx",
       "app/admin/reports/page.tsx",
@@ -65,7 +64,6 @@ const eslintConfig = defineConfig([
       "components/admin/ImageKitEventUpload.tsx",
       "components/event-slider/EventSlider.tsx",
       "components/header/ProfileDropdown.tsx",
-      "components/profile/ProfilContent.tsx",
     ],
     rules: {
       "@typescript-eslint/consistent-type-assertions": [
