@@ -35,7 +35,7 @@ export function TombolHapusLibur({ idHariLibur, tanggal }: TombolHapusLiburProps
   return (
     <form action={aksi} onSubmit={tanyaDulu} className="space-y-2">
       <input type="hidden" name="idHariLibur" value={idHariLibur} />
-      <Button type="submit" varian="garis" disabled={sedangMenghapus}>
+      <Button type="submit" varian="bahaya" disabled={sedangMenghapus}>
         {sedangMenghapus ? "Menghapus…" : "Hapus"}
       </Button>
       {hasil?.ok === false && <Alert varian="gagal">{hasil.pesan}</Alert>}
