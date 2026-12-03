@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { tokoMitra } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/require-admin";
 import {
   ISIAN_TEKS_TOKO,
@@ -228,7 +227,7 @@ export async function ubahToko(
  * Admin menonaktifkan toko mitra. Toko tidak dihapus, hanya aktif = false,
  * supaya riwayat dan produknya tetap ada. Hanya admin.
  */
-export async function nonaktifkanToko(
+export async function hapusToko(
   _sebelumnya: HasilAksiToko | null,
   formData: FormData,
 ): Promise<HasilAksiToko> {
@@ -244,19 +243,36 @@ export async function nonaktifkanToko(
       pesan: id.error.issues[0]?.message ?? "Toko tidak valid.",
     };
   }
+  const { idToko } = id.data;
 
-  // 3. Nonaktifkan, bukan hapus. RETURNING kosong berarti tokonya tidak ada.
-  const [diubah] = await getDb()
-    .update(tokoMitra)
-    .set({ aktif: false })
-    .where(eq(tokoMitra.idToko, id.data.idToko))
-    .returning({ idToko: tokoMitra.idToko });
+  // 3. Satu perintah: hapus relasi di produk_toko lalu hapus toko_mitra.
+  //    CTE hapus_produk dirujuk di SELECT akhir supaya ikut dieksekusi (CONTRIBUTING 6.2).
+  const hasilHapus = await getDb().execute<{
+    id_toko: number;
+    jumlah_produk_dihapus: number;
+  }>(sql`
+    WITH hapus_produk AS (
+      DELETE FROM produk_toko
+      WHERE toko_id = ${idToko}
+      RETURNING produk_id
+    ),
+    hapus_toko AS (
+      DELETE FROM toko_mitra
+      WHERE id_toko = ${idToko}
+      RETURNING id_toko
+    )
+    SELECT hapus_toko.id_toko,
+      (SELECT count(*) FROM hapus_produk)::int AS jumlah_produk_dihapus
+    FROM hapus_toko
+  `);
 
-  if (!diubah) {
+  const terhapus = hasilHapus.rows[0];
+  if (!terhapus) {
     return { ok: false, pesan: "Toko tidak ditemukan atau sudah dihapus." };
   }
 
-  // 4. Segarkan daftar admin dan halaman publik.
-  segarkanHalaman();
-  return { ok: true, pesan: "Toko dinonaktifkan." };
+  // 4. Segarkan daftar admin, halaman ubah, dan halaman publik.
+  segarkanHalaman(idToko);
+  return { ok: true, pesan: "Toko berhasil dihapus." };
 }
+
