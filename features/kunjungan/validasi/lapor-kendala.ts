@@ -66,3 +66,29 @@ type KunciGabungan<T> = T extends unknown ? keyof T : never;
 
 /** Nama isian form lewati; sama dengan atribut name di form. */
 export type IsianLewati = KunciGabungan<z.input<typeof skemaLewati>>;
+
+/** Isian edit laporan menunggu; jenis dan identitas pelapor tetap dari database/sesi. */
+const dasarEdit = z.object({
+  idLaporan: z.coerce.number({ error: "Laporan tidak valid." }).int().positive(),
+  kunjunganId: idKunjungan,
+  pesanLama: z.string().min(1),
+  pesan: teksWajib("Pesan"),
+});
+const tanggalEdit = z.union([tanggalWajib("Tanggal pengganti"), z.literal("")]);
+
+/** Isian edit laporan menunggu, dipisahkan menurut jenis. */
+export const skemaEditLaporan = z.discriminatedUnion("jenis", [
+  dasarEdit.extend({ jenis: z.literal("kendala"), tanggalPenggantiLama: z.literal("") }),
+  dasarEdit.extend({
+    jenis: z.literal("lewati"),
+    tanggalPenggantiLama: tanggalEdit,
+    pengganti: z.enum(["tidak", "ya"]),
+    tanggalPengganti: tanggalEdit,
+  }).superRefine((isian, konteks) => {
+    if (isian.pengganti === "ya" && !isian.tanggalPengganti) {
+      konteks.addIssue({ code: "custom", path: ["tanggalPengganti"], message: "Tanggal pengganti wajib diisi." });
+    }
+  }),
+]);
+
+export type IsianEditLaporan = KunciGabungan<z.input<typeof skemaEditLaporan>>;

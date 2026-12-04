@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { hariLibur, kunjunganPengambilan } from "@/lib/db/schema";
+import { hariLibur, kunjunganPengambilan, laporanKendala } from "@/lib/db/schema";
 import { formatTanggal } from "@/lib/format-tanggal";
 import { requireLogin } from "@/lib/require-login";
 import { bolehMintaLewati } from "../jadwal";
@@ -30,6 +30,7 @@ export type HasilLaporan<K extends string> =
 const TIDAK_AKTIF =
   "Laporan hanya untuk pelanggan dengan langganan aktif. Muat ulang halaman.";
 const KUNJUNGAN_TIDAK_ADA = "Kunjungan tidak ditemukan. Muat ulang halaman.";
+const SUDAH_ADA_LAPORAN = "Anda sudah membuat laporan untuk kunjungan ini. Edit laporan yang ada di Permintaan saya.";
 const PERIKSA_ISIAN = "Periksa kembali isian yang ditandai.";
 const ISIAN_KENDALA: IsianKendala[] = ["kunjunganId", "pesan"];
 const ISIAN_LEWATI: IsianLewati[] = [
@@ -78,10 +79,13 @@ export async function laporKendala(
     FROM kunjungan_pengambilan
     WHERE id_kunjungan = ${kunjunganId}
       AND id_user = ${cek.idUser}
+      AND NOT EXISTS (SELECT 1 FROM laporan_kendala WHERE kunjungan_id = ${kunjunganId})
     RETURNING id_laporan
   `);
   if (hasilSql.rows.length === 0) {
-    return { ok: false, pesan: KUNJUNGAN_TIDAK_ADA };
+    const [kunjungan] = await getDb().select({ id: k.idKunjungan }).from(k)
+      .where(and(eq(k.idKunjungan, kunjunganId), eq(k.idUser, cek.idUser))).limit(1);
+    return { ok: false, pesan: kunjungan ? SUDAH_ADA_LAPORAN : KUNJUNGAN_TIDAK_ADA };
   }
 
   // 5. Segarkan tracker supaya laporan muncul di daftar permintaan.
@@ -223,18 +227,27 @@ export async function mintaLewati(
         AND id_user = ${cek.idUser}
         AND status = 'dijadwalkan'
         AND tanggal = ${kunjungan.tanggal}
+        AND NOT EXISTS (
+          SELECT 1 FROM laporan_kendala
+          WHERE kunjungan_id = ${isian.kunjunganId}
+        )
       RETURNING id_kunjungan, id_user
     )
     INSERT INTO laporan_kendala
-      (id_user, kunjungan_id, jenis, pesan, tanggal_pengganti)
-    SELECT id_user, id_kunjungan, 'lewati', ${isian.alasan}, ${tanggalPengganti}
+      (id_user, kunjungan_id, jenis, pesan, tanggal_pengganti, status_asal_kunjungan)
+    SELECT id_user, id_kunjungan, 'lewati', ${isian.alasan}, ${tanggalPengganti}, 'dijadwalkan'
     FROM dilewati
+    WHERE NOT EXISTS (SELECT 1 FROM laporan_kendala WHERE kunjungan_id = ${isian.kunjunganId})
     RETURNING id_laporan
   `);
   if (hasilSql.rows.length === 0) {
+    const [ada] = await db.select({ id: laporanKendala.idLaporan }).from(laporanKendala)
+      .where(and(eq(laporanKendala.kunjunganId, isian.kunjunganId), eq(laporanKendala.idUser, cek.idUser))).limit(1);
+    const [kunjunganAda] = await db.select({ id: k.idKunjungan }).from(k)
+      .where(and(eq(k.idKunjungan, isian.kunjunganId), eq(k.idUser, cek.idUser))).limit(1);
     return {
       ok: false,
-      pesan: "Status kunjungan sudah berubah. Muat ulang halaman.",
+      pesan: ada ? SUDAH_ADA_LAPORAN : kunjunganAda ? "Status kunjungan sudah berubah. Muat ulang halaman." : KUNJUNGAN_TIDAK_ADA,
     };
   }
 

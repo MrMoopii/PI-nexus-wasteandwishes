@@ -177,6 +177,7 @@ export const laporanKendala = pgTable(
     idUser: integer("id_user").notNull(),
     kunjunganId: integer("kunjungan_id").notNull(),
     jenis: text("jenis").notNull(),
+    statusAsalKunjungan: text("status_asal_kunjungan"),
     // Alasan atau isi kendala, wajib supaya admin tahu kenapa.
     pesan: text("pesan").notNull(),
     // Usulan pelanggan. Tanggal yang disetujui admin ada di kunjungan pengganti.
@@ -190,6 +191,7 @@ export const laporanKendala = pgTable(
   },
   (table) => [
     index("laporan_kendala_kunjungan_id_idx").on(table.kunjunganId),
+    unique("laporan_kendala_kunjungan_unique").on(table.kunjunganId),
     check(
       "laporan_kendala_jenis_valid",
       sql`${table.jenis} IN ('kendala', 'lewati')`,
@@ -197,6 +199,10 @@ export const laporanKendala = pgTable(
     check(
       "laporan_kendala_status_valid",
       sql`${table.status} IN ('menunggu', 'ditanggapi')`,
+    ),
+    check(
+      "laporan_kendala_status_asal_valid",
+      sql`${table.statusAsalKunjungan} IS NULL OR ${table.statusAsalKunjungan} IN ('dijadwalkan', 'diambil', 'ditimbang', 'tertunda', 'batal')`,
     ),
     check(
       "laporan_kendala_pesan_tidak_kosong",

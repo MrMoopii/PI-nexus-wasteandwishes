@@ -120,7 +120,10 @@ async function bacaPerubahanPola(
  * dan tanggal pengganti yang disetujui admin (2.6), yaitu kunjungan baru dengan
  * pengganti_dari berisi kunjungan yang dilewati. Jenis atau status asing dilempar.
  */
-async function bacaPermintaan(idUser: number): Promise<LaporanTracker[]> {
+export async function bacaPermintaan(
+  idUser: number,
+  tanggalKunjungan?: string,
+): Promise<LaporanTracker[]> {
   const db = getDb();
   const pengganti = alias(kunjunganPengambilan, "pengganti");
   const penggantiDisetujui = db
@@ -133,9 +136,10 @@ async function bacaPermintaan(idUser: number): Promise<LaporanTracker[]> {
       ),
     );
 
-  const daftar = await db
+  const kueri = db
     .select({
       idLaporan: laporanKendala.idLaporan,
+      kunjunganId: laporanKendala.kunjunganId,
       jenis: laporanKendala.jenis,
       status: laporanKendala.status,
       pesan: laporanKendala.pesan,
@@ -151,9 +155,17 @@ async function bacaPermintaan(idUser: number): Promise<LaporanTracker[]> {
       kunjunganPengambilan,
       eq(kunjunganPengambilan.idKunjungan, laporanKendala.kunjunganId),
     )
-    .where(eq(laporanKendala.idUser, idUser))
+    .where(
+      and(
+        eq(laporanKendala.idUser, idUser),
+        tanggalKunjungan
+          ? eq(kunjunganPengambilan.tanggal, tanggalKunjungan)
+          : undefined,
+      ),
+    )
     .orderBy(desc(laporanKendala.dibuatPada), desc(laporanKendala.idLaporan))
-    .limit(BATAS_PERMINTAAN);
+    .$dynamic();
+  const daftar = await (tanggalKunjungan ? kueri : kueri.limit(BATAS_PERMINTAAN));
 
   return daftar.map((baris) => {
     if (!isJenisLaporan(baris.jenis) || !isStatusLaporan(baris.status)) {
@@ -176,13 +188,12 @@ export async function bacaPemberitahuan(isi: {
   idPengajuan: number | null;
   hariPengambilan: readonly number[];
   hariIni: string;
-}): Promise<Pick<IsiTracker, "libur" | "perubahanPola" | "permintaan">> {
-  const [libur, perubahanPola, permintaan] = await Promise.all([
+}): Promise<Pick<IsiTracker, "libur" | "perubahanPola">> {
+  const [libur, perubahanPola] = await Promise.all([
     bacaLibur(isi.hariPengambilan, isi.hariIni),
     isi.idPengajuan === null
       ? Promise.resolve([])
       : bacaPerubahanPola(isi.idPengajuan, isi.hariIni),
-    bacaPermintaan(isi.idUser),
   ]);
-  return { libur, perubahanPola, permintaan };
+  return { libur, perubahanPola };
 }

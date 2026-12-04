@@ -21,10 +21,18 @@ File dipisah per proses supaya setiap pemilik kode tugas memegang file sendiri (
 | `actions/tertunda.ts`          | `tandaiTertunda()`, `ubahTertunda()`, `batalkanTertunda()`                             | 2.3        |
 | `validasi/pencatatan.ts`       | `skemaFilterTanggal`, `skemaCatatEmber`, `skemaCatatBerat`, `skemaUbahPencatatan`, `skemaTandaiTertunda`, `skemaUbahTertunda`, `skemaBatalkanTertunda` | 2.3 |
 | `queries/pelanggan.ts`         | Status hari ini, jadwal berikutnya, riwayat, total ember dan kg milik pelanggan. `getTotalSampahSaya()` untuk total di `/profil` (3.11). `akhirLanggananAktif()` untuk batas usulan tanggal pengganti (2.6). Jadwal tetap dari kesepakatan di `data_langganan.pengajuan_id` (2.8) | 2.4, 2.6, 2.8, 3.11 |
-| `queries/pemberitahuan.ts`     | `bacaPemberitahuan()`: libur di hari pola, perubahan pola dari admin, dan 10 laporan terakhir untuk tracker. Dipanggil `getTrackerSaya()` setelah cek sesi dan langganan aktif | 2.4        |
-| `actions/lapor-kendala.ts`     | Pelanggan melaporkan kendala dan meminta lewati. Batas usulan tanggal sampai akhir langganan ditambahkan 2.6 | 2.4, 2.6 |
-| `validasi/lapor-kendala.ts`    | Skema Zod isi laporan kendala                                                          | 2.4        |
+| `queries/pemberitahuan.ts`     | `bacaPemberitahuan()`: libur dan perubahan pola; `bacaPermintaan()`: laporan terakhir atau semua laporan pada tanggal terpilih | 2.4, mandiri |
+| `queries/laporan-pelanggan.ts` | `getLaporanTrackerSaya()`: pilihan kunjungan yang belum dilaporkan dan batas tanggal pengganti | mandiri |
+| `queries/permintaan.ts`        | `getPermintaanSaya()`: validasi filter tanggal dan laporan pelanggan | mandiri |
+| `actions/lapor-kendala.ts`     | Pelanggan mengajukan kendala atau meminta lewati; satu laporan per kunjungan, termasuk constraint database | 2.4, 2.6, mandiri |
+| `actions/edit-laporan.ts`      | `editLaporan()`: mengubah laporan milik pelanggan yang masih menunggu dengan syarat nilai lama | mandiri |
+| `actions/hapus-laporan.ts`     | `hapusLaporan()`: hapus laporan menunggu; laporan lewati memulihkan status kunjungan asal | mandiri |
+| `validasi/lapor-kendala.ts`    | Skema Zod pengajuan laporan kendala dan permintaan lewati | 2.4 |
+| `validasi/edit-laporan.ts`     | `skemaEditLaporan`: validasi edit laporan sesuai jenis kendala/lewati | mandiri |
+| `validasi/hapus-laporan.ts`    | `skemaHapusLaporan`: validasi ID laporan untuk penghapusan | mandiri |
+| `validasi/permintaan.ts`       | `skemaFilterPermintaan`: tanggal kunjungan pada filter seluruh riwayat | mandiri |
 | `components/`                  | Komponen tracker (hanya menerima props)                                                | 2.4        |
+| `app/tracker/_components/format-kunjungan.ts` | Fungsi format tanggal, jam, angka, dan keterangan kunjungan yang dipakai komponen server dan client | mandiri |
 | `queries/kendala.ts`           | `getHalamanKendala()`: kotak masuk dan 20 tanggapan terakhir. `bacaLaporanPengganti()` dan `bacaBentrokTanggal()` untuk aksi. Hanya admin | 2.6 |
 | `actions/tanggapi-kendala.ts`  | `tanggapiLaporan()` (kendala, lewati tanpa pengganti), `putuskanPengganti()` (setujui, tanggal lain, tolak) | 2.6 |
 | `validasi/tanggapi-kendala.ts` | `skemaTanggapiLaporan`, `skemaPutusanPengganti`, `tanggalPenggantiMin()`, `syaratTanggalPengganti()` | 2.6 |
@@ -35,7 +43,8 @@ File dipisah per proses supaya setiap pemilik kode tugas memegang file sendiri (
 | `app/admin/jadwal-kunjungan/`  | Halaman admin jadwal kunjungan: filter tanggal atau nama instansi, tabel hanya-baca dengan status | 2.2        |
 | `app/admin/jadwal-pelanggan/`  | Halaman admin ubah pola jadwal tetap pelanggan aktif                                   | 2.7, 2.8   |
 | `app/admin/kunjungan/`         | Halaman admin pencatatan harian: daftar per tanggal, catat ember/foto, catat berat, tandai tertunda | 2.3 |
-| `app/tracker/`                 | Halaman tracker pelanggan                                                              | 2.4        |
+| `app/tracker/`                 | Tracker utama: status hari ini, pemberitahuan, jadwal mendatang, dan riwayat | 2.4 |
+| `app/tracker/laporan/`         | Halaman terpisah untuk form laporan dan Permintaan saya | mandiri |
 | `app/admin/kendala/`           | Halaman admin laporan kendala: kotak masuk tiga kelompok dengan form tanggapan, riwayat "Terakhir ditanggapi" | 2.6 |
  
 `types.ts` berisi `STATUS_KUNJUNGAN`, `JENIS_LAPORAN`, `STATUS_LAPORAN`, dan `ATURAN_HARI_LIBUR`, masing-masing dengan tipe, `LABEL_…`, dan pemeriksa `is…()` tanpa `as`. Tipe tampilannya `KunjunganTampilan`, `LaporanKendalaTampilan`, `HariLiburTampilan`, dan `PerubahanJadwalTampilan`, diturunkan dari skema (kolom `numeric` menjadi `number`, `id_user` tidak ikut).
@@ -86,20 +95,24 @@ Fungsi murni tanpa database dan sesi, jadi bisa dipakai di server maupun klien. 
 Batas tampilan disepakati di 2.4:
  
 - **Hari ini:** kunjungan tanggal hari ini (WIB). Jika tidak ada, kartu menulis Sabtu/Minggu, hari libur di hari pola, atau "Tidak ada jadwal pengambilan hari ini".
-- **Jadwal mendatang:** 20 kunjungan berikutnya, semua status. "Jadwal berikutnya" adalah yang pertama berstatus `dijadwalkan`.
-- **Riwayat:** 20 kunjungan terakhir sebelum hari ini.
+- **Jadwal mendatang:** 20 kunjungan berikutnya, semua status; awalnya menampilkan 5, tombol menambah 5 sampai habis. "Jadwal berikutnya" adalah yang pertama berstatus `dijadwalkan`.
+- **Riwayat:** 20 kunjungan terakhir sebelum hari ini; awalnya menampilkan 5, tombol menambah 5 sampai habis.
 - **Total:** dihitung dari seluruh riwayat. Ember dari status `diambil` dan `ditimbang`, kg dari status `ditimbang`.
 - **Jadwal tetap:** pola, jam, dan nama instansi dari kesepakatan yang ditunjuk `data_langganan.pengajuan_id` (2.8). Tidak tampil untuk pelanggan aktif tanpa penunjuk (pembayaran sebelum 2.8, atau alur lama).
 - **Pemberitahuan:**
   - kunjungan `tertunda` selain hari ini ("Ditunda: alasan. Diambil paling lambat tanggal.");
   - hari libur sampai 30 hari ke depan yang jatuh di hari pola, dengan tanggal dari `hariKerjaBerikutnya()` untuk aturan `geser`;
   - baris `perubahan_jadwal` milik kesepakatan itu yang `berlaku_mulai`-nya 30 hari terakhir atau sesudahnya.
-- **Permintaan saya:** 10 laporan terakhir dengan status, `tanggapan_admin`, dan tanggal pengganti yang disetujui. Tanggal itu adalah kunjungan dengan `pengganti_dari` berisi kunjungan yang dilewati.
+- **Permintaan saya:** 10 laporan terbaru secara default di `/tracker/laporan`; filter tanggal mencari seluruh laporan berdasarkan tanggal kunjungan. Hasil awal menampilkan 5 laporan dan tombol menambah 5. Laporan yang masih `menunggu` dapat diedit atau dihapus.
 Kunjungan yang dibuat sebelum hari liburnya ditambahkan tetap tampil di jadwal (keputusan 2.2), dan pemberitahuan liburnya tetap muncul. Admin yang memutuskan kunjungan itu.
  
 ### Laporan kendala dan permintaan lewati
  
-`laporKendala()` dan `mintaLewati()` di `actions/lapor-kendala.ts` dipanggil lewat `useActionState` dari form di `/tracker`. Keduanya memanggil `requireLogin()`, memvalidasi isian dengan skema di `validasi/lapor-kendala.ts`, lalu mengecek langganan aktif. `id_user` selalu dari sesi.
+`laporKendala()` dan `mintaLewati()` di `actions/lapor-kendala.ts` dipanggil dari `/tracker/laporan`. Keduanya memanggil `requireLogin()`, memvalidasi isian dengan skema di `validasi/lapor-kendala.ts`, lalu mengecek langganan aktif. `id_user` selalu dari sesi. Satu kunjungan hanya dapat memiliki satu laporan, apa pun jenisnya; unique constraint `laporan_kendala_kunjungan_unique` menjadi perlindungan database terhadap pengiriman ganda.
+
+`editLaporan()` di `actions/edit-laporan.ts` mengizinkan pemilik mengubah pesan dan usulan tanggal laporan saat statusnya masih `menunggu`. Jenis laporan tidak dapat diganti. Satu `UPDATE … WHERE … RETURNING` mensyaratkan nilai pesan/tanggal lama yang ditampilkan di halaman, sehingga tab usang tidak menimpa edit terbaru. Laporan lewati tetap berstatus kunjungan `dilewati`; edit tidak membatalkan atau mengubah status kunjungan.
+
+`hapusLaporan()` hanya menghapus laporan yang masih `menunggu`. Laporan kendala dihapus tanpa mengubah status kunjungan. Pengajuan lewati baru menyimpan `status_asal_kunjungan`; saat laporan itu dihapus, satu perintah SQL menghapus laporan dan memulihkan status asal hanya jika kunjungan masih `dilewati`. Laporan lewati lama tanpa status asal tidak dihapus karena status yang benar tidak dapat diketahui.
  
 - **Kendala:** boleh untuk kunjungan mana pun milik pelanggan (hari ini, mendatang, atau riwayat). Satu `INSERT … SELECT … WHERE id_kunjungan = … AND id_user = …`, jadi kunjungan akun lain diperlakukan seperti kunjungan yang tidak ada.
 - **Lewati:**
@@ -126,7 +139,7 @@ Didefinisikan di `lib/db/schema-kunjungan.ts` (2.1) dan diekspor ulang dari `lib
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `hari_libur`            | Satu baris per `tanggal` (`hari_libur_tanggal_unique`). `aturan` `geser` (bawaan) atau `lewati`.                                                                                                                                                                                                                                                                                                                                |
 | `kunjungan_pengambilan` | Satu baris per pelanggan per `tanggal` (`kunjungan_pengambilan_user_tanggal_unique`), termasuk baris `batal` dan `dilewati`. `pengajuan_id` wajib dan harus milik pelanggan yang sama (`kunjungan_pengambilan_pengajuan_user_fkey`). `tanggal` hanya Senin–Jumat. Jam kosong keduanya, atau terisi keduanya dengan jam mulai lebih awal. `jumlah_ember` dan `berat_kg` tidak negatif. Syarat lain ada di daftar di bawah tabel. |
-| `laporan_kendala`       | `jenis` `kendala` atau `lewati`. `status` `menunggu` (bawaan) atau `ditanggapi`. `pesan` wajib dan tidak boleh kosong. `tanggal_pengganti` hanya untuk `lewati`. Kunjungan yang dilaporkan harus milik pelapor (`laporan_kendala_kunjungan_user_fkey`).                                                                                                                                                                         |
+| `laporan_kendala`       | Satu laporan per kunjungan (`laporan_kendala_kunjungan_unique`). `jenis` `kendala` atau `lewati`; `status` `menunggu` atau `ditanggapi`; `status_asal_kunjungan` hanya untuk memulihkan lewati saat laporan menunggu dihapus. `tanggal_pengganti` hanya untuk `lewati`. Kunjungan yang dilaporkan harus milik pelapor. |
 | `perubahan_jadwal`      | `hari_pengambilan` minimal satu hari, setiap hari 1–5. Rentang jam seperti kunjungan. `berlaku_mulai`, `alasan`, dan `diubah_oleh` wajib.                                                                                                                                                                                                                                                                                       |
  
 Syarat lain di `kunjungan_pengambilan`:
