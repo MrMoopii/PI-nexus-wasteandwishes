@@ -10,10 +10,26 @@ Didaftarkan ke Tailwind lewat `@theme inline`, jadi bisa dipakai sebagai kelas.
 | -------------------- | --------- | ---------------------------------------- | --------------------------------------------- |
 | `--color-waste`      | `#17afb0` | `bg-waste`, `text-waste`, `border-waste` | Warna utama tema                              |
 | `--color-waste-dark` | `#118586` | `bg-waste-dark`, `hover:bg-waste-dark`   | Versi gelap warna utama, misalnya untuk hover |
+| `--color-action`     | `#0f766e` | `bg-action`, `text-action` (baru)        | Warna aksi lebih gelap untuk latar tombol dan teks tautan (5,5:1 dengan teks putih). `waste` tetap untuk aksen dan dekorasi |
 | `--background`       | `#f4f7fa` | `bg-background`                          | Latar                                         |
 | `--foreground`       | `#171717` | `text-foreground`                        | Teks utama                                    |
 
 Komponen umum di `components/ui/` memakai warna `waste` (lihat `components/ui/README.md`).
+
+## Kontras warna (WCAG 2.2)
+
+Semua teks minimal 4,5:1 (SC 1.4.3); garis tepi komponen minimal 3:1 terhadap latar (SC 1.4.11).
+
+| Elemen | Latar | Teks | Rasio | Keterangan |
+| ------ | ----- | ---- | ----- | ---------- |
+| Garis isian (`border-gray-500`) | putih `#ffffff` | abu-abu gelap `#5f5f5f` | 4,8:1 | >= 3:1 lolos. `gray-200`/`gray-300`/`gray-400` tidak lolos (1,2–2,5:1) |
+| Tombol utama (`bg-waste`) | `#17afb0` | putih | 2,7:1 | di bawah 4,5:1, jangan pakai teks putih langsung di atas waste |
+| Tombol utama (ganti) | `#0f766e` | putih | 5,5:1 | pakai `--color-action` / `bg-action` untuk tombol aksi utama |
+| Tombol edit (`bg-yellow-400`) | `#eab308` | `#111827` | 11,6:1 | lolos |
+| Tombol bahaya (`bg-red-600`) | `#dc2626` | putih | 4,8:1 | lolos |
+| Teks abu-abu kecil | — | `text-gray-500` | >= 4,5:1 | minimum teks abu-abu. `text-gray-400` dan `--hx-ink-3` hanya 2,5–2,7:1 |
+
+`waste` (#17afb0) dengan teks putih hanya 2,7:1, padahal minimum teks adalah 4,5:1. `waste-dark` (#118586) masih 4,45:1, sedikit di bawah batas. Karena itu tambahkan token aksi yang lebih gelap (`#0f766e`, 5,5:1) di `app/globals.css` untuk latar tombol dan teks tautan; `waste` tetap dipakai aksen dan dekorasi.
 
 ## Font
 
