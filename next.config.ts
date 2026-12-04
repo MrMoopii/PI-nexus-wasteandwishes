@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
       { source: "/langganan/buat-jadwal-janjian", destination: "/langganan", permanent: true },
       { source: "/admin/reports", destination: "/admin/laporan-bulanan", permanent: true },
       { source: "/admin/jadwal-pengambilan", destination: "/admin/kunjungan", permanent: true },
+      // Halaman "Buat kunjungan" diganti "Jadwal kunjungan" yang hanya menampilkan
+      // data. Tautan lama diarahkan ke halaman baru.
+      { source: "/admin/buat-kunjungan", destination: "/admin/jadwal-kunjungan", permanent: true },
     ];
   },
   images: {

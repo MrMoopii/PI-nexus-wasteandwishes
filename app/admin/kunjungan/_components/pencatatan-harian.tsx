@@ -62,8 +62,8 @@ export function PencatatanHarian({ tanggal, daftar }: PencatatanHarianProps) {
       {daftar.length === 0 ? (
         <div className="flex min-h-64 items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50">
           <p className="text-center font-medium text-gray-500">
-            Belum ada kunjungan pada tanggal ini. Buat kunjungan lewat halaman
-            Buat Kunjungan, atau pilih tanggal lain.
+            Belum ada kunjungan pada tanggal ini. Jadwal dibuat lewat halaman
+            Ubah Jadwal, atau pilih tanggal lain.
           </p>
         </div>
       ) : (
