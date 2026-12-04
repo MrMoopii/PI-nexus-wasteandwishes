@@ -18,20 +18,28 @@ export default function HalamanHariLibur() {
       <header className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Hari Libur</h1>
         <p className="mt-1 text-sm text-gray-500">
-          Tanggal libur dipakai saat membuat kunjungan di halaman{" "}
+          Tanggal libur dipakai saat jadwal pelanggan dibuat ulang di halaman{" "}
           <Link
-            href="/admin/buat-kunjungan"
+            href="/admin/jadwal-pelanggan"
             className="font-medium text-(--hx-accent) hover:underline"
           >
-            Buat Kunjungan
+            Ubah Jadwal
+          </Link>
+          , lalu hasilnya bisa dilihat di{" "}
+          <Link
+            href="/admin/jadwal-kunjungan"
+            className="font-medium text-(--hx-accent) hover:underline"
+          >
+            Jadwal Kunjungan
           </Link>
           .
         </p>
       </header>
       <Alert className="mb-6">
-        Isi hari libur sebelum membuat kunjungan. Kunjungan yang sudah dibuat
-        tidak ikut berubah saat hari libur ditambah, diubah, atau dihapus.
-        Aturan bawaan &quot;geser&quot; masih usulan dan belum dikonfirmasi WW.
+        Isi hari libur sebelum jadwal pelanggan dibuat ulang. Kunjungan yang
+        sudah dibuat tidak ikut berubah saat hari libur ditambah, diubah, atau
+        dihapus. Aturan bawaan &quot;geser&quot; masih usulan dan belum
+        dikonfirmasi WW.
       </Alert>
       <Suspense fallback={<KerangkaHariLibur />}>
         <IsiHariLibur />

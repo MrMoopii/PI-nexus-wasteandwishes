@@ -11,8 +11,9 @@ File dipisah per proses supaya setiap pemilik kode tugas memegang file sendiri (
 | `types.ts`                     | Daftar status, jenis, dan aturan (label dan `is…()`), tipe tampilan tabel dan tracker  | 2.1, 2.4, 2.6 |
 | `jadwal.ts`                    | Fungsi murni: tanggal kunjungan, aturan hari libur, batas minta lewati (lihat bawah)   | 2.2        |
 | `queries/hari-libur.ts`        | `getDaftarHariLibur()`: hari libur mulai hari ini, urut naik. Hanya admin              | 2.2        |
-| `actions/jadwal.ts`            | `buatKunjungan()`: kunjungan satu rentang dari pola pelanggan aktif dan hari libur. Pola dari kesepakatan di `data_langganan.pengajuan_id` (2.8) | 2.2, 2.8   |
-| `validasi/jadwal.ts`           | `skemaRentangKunjungan`, `tanggalWajib()`, `teksIsian()`, `NilaiIsian`, `GalatIsian`   | 2.2        |
+| `validasi/jadwal.ts`           | Pembantu validasi bersama: `tanggalWajib()`, `teksIsian()`, `NilaiIsian`, `GalatIsian` | 2.2        |
+| `queries/jadwal-admin.ts`      | `getJadwalKunjungan()` (filter tanggal atau instansi) dan `getDaftarInstansi()`. Hanya admin, hanya membaca | 2.2        |
+| `validasi/jadwal-admin.ts`     | `skemaFilterJadwal`, `MODE_FILTER_JADWAL`, `ModeFilterJadwal`, `FilterJadwal`           | 2.2        |
 | `actions/hari-libur.ts`        | `tambahHariLibur()`, `ubahHariLibur()`, `hapusHariLibur()`                             | 2.2        |
 | `validasi/hari-libur.ts`       | `skemaHariLibur` (tanggal, keterangan, aturan) dan `skemaIdHariLibur`                  | 2.2        |
 | `queries/admin.ts`             | `getKunjunganPerTanggal()`: daftar kunjungan satu tanggal beserta nama instansi      | 2.3        |
@@ -39,7 +40,7 @@ File dipisah per proses supaya setiap pemilik kode tugas memegang file sendiri (
 | `actions/ubah-pola.ts`         | `ubahPolaJadwal()`: catat perubahan, perbarui pola, batalkan dan buat ulang kunjungan. Hanya untuk pengajuan yang ditunjuk `data_langganan.pengajuan_id` (2.8) | 2.7, 2.8   |
 | `validasi/ubah-pola.ts`        | `skemaUbahPola`, `IsianUbahPola`, `NilaiIsianUbahPola`, `GalatIsianUbahPola`            | 2.7        |
 | `app/admin/hari-libur/`        | Halaman admin hari libur: tambah, daftar mendatang, ubah, hapus                        | 2.2        |
-| `app/admin/buat-kunjungan/`    | Halaman admin buat kunjungan: form rentang, ringkasan hasil, hari libur dihitung       | 2.2, 2.8   |
+| `app/admin/jadwal-kunjungan/`  | Halaman admin jadwal kunjungan: filter tanggal atau nama instansi, tabel hanya-baca dengan status | 2.2        |
 | `app/admin/jadwal-pelanggan/`  | Halaman admin ubah pola jadwal tetap pelanggan aktif                                   | 2.7, 2.8   |
 | `app/admin/kunjungan/`         | Halaman admin pencatatan harian: daftar per tanggal, catat ember/foto, catat berat, tandai tertunda | 2.3 |
 | `app/tracker/`                 | Tracker utama: status hari ini, pemberitahuan, jadwal mendatang, dan riwayat | 2.4 |
@@ -61,21 +62,22 @@ Fungsi murni tanpa database dan sesi, jadi bisa dipakai di server maupun klien. 
   - Libur `geser` pindah ke `hariKerjaBerikutnya()`, boleh jatuh setelah `selesai`.
   - Libur `lewati` tidak menghasilkan kunjungan.
   - Hasil geser yang jatuh di hari jadwal pelanggan menjadi satu kunjungan saja.
-  - Hasilnya urut dan tanpa tanggal ganda. Dipakai `buatKunjungan()`, dan oleh 2.7 untuk membuat ulang kunjungan dari pola baru mulai `berlaku_mulai`.
+  - Hasilnya urut dan tanpa tanggal ganda. Dipakai 2.7 untuk membuat ulang kunjungan dari pola baru mulai `berlaku_mulai`.
 - `hariKerjaBerikutnya(tanggal, hariLibur): string`: hari kerja pertama setelah `tanggal` yang bukan hari libur, apa pun aturan liburnya.
 - `isHariKerja(tanggal): boolean`: Senin sampai Jumat. Dipakai 2.4 dan 2.6 untuk memeriksa tanggal pengganti.
 - `tambahHari(tanggal, jumlah): string`: tanggal ditambah sejumlah hari kalender, boleh negatif.
 - `batasMintaLewati(tanggalKunjungan): Date`: batas meminta lewati, yaitu `<H-1>T17:00:00+07:00`, untuk ditampilkan tracker (2.4).
 - `bolehMintaLewati(tanggalKunjungan, sekarang: Date): boolean`: `true` jika `sekarang` masih sebelum batas. Kunjungan Senin: Minggu 16.59 WIB boleh, Minggu 17.00 WIB tidak. Status kunjungan (misalnya hanya `dijadwalkan`) dicek pemanggil (2.4).
-### Buat kunjungan
- 
-`buatKunjungan()` di `actions/jadwal.ts` dipanggil dari `/admin/buat-kunjungan`:
- 
-1. Rentang divalidasi `skemaRentangKunjungan`: mulai tidak sebelum hari ini (WIB), selesai tidak sebelum mulai, paling panjang `PANJANG_RENTANG_MAKS` (31) hari.
-2. Pelanggan diambil dari `data_langganan` yang aktif (`kondisiLanggananAktif()`), digabung dengan kesepakatan yang ditunjuk `data_langganan.pengajuan_id` (2.8). Pelanggan aktif tanpa penunjuk (pembayaran terakhirnya sebelum 2.8, atau alur lama) atau tanpa pola hari dilewati, lalu jumlahnya dilaporkan di hasil (`tanpaPola`).
-3. Tanggal dihitung dengan `tanggalKunjungan()`. Jam diambil dari pengajuan, jadi rentang jam MOU ikut berlaku di hari pengganti. Tanggal setelah `tanggal_akhir_langganan` tidak dibuat; setelah langganan diperpanjang, admin menjalankan aksi ini lagi.
-4. Baris disisipkan per 500 dengan `ON CONFLICT (id_user, tanggal) DO NOTHING`, jadi aksi aman dijalankan ulang.
-Keputusan 2.2: kunjungan yang sudah ada tidak diubah, apa pun statusnya, termasuk saat hari libur ditambah, diubah, atau dihapus setelah kunjungan dibuat. Karena itu kedua halaman admin meminta hari libur diisi sebelum membuat kunjungan, dan `/admin/buat-kunjungan` menampilkan hari libur yang akan dihitung.
+### Jadwal kunjungan (hanya-baca)
+
+`/admin/jadwal-kunjungan` (menu **Jadwal Kunjungan**) menggantikan halaman "Buat kunjungan". Halaman ini **hanya menampilkan** kunjungan; tidak ada form atau Server Action yang mengubah data. Pembuatan kunjungan rutin lewat halaman itu dihapus; kunjungan sekarang dibuat lewat ubah pola jadwal (2.7) dan kunjungan pengganti dari laporan lewati (2.6).
+
+- Filter dari URL divalidasi `skemaFilterJadwal` di `validasi/jadwal-admin.ts`: `mode` (`tanggal` atau `instansi`, bawaan `tanggal`), `tanggal`, dan `instansi`. Mode `instansi` tanpa nama ditolak (404). Filter tidak valid juga 404.
+- **Filter tanggal** (tanpa `?tanggal=` berarti hari ini WIB): tabel berisi nama instansi, jam, dan status untuk semua kunjungan pada tanggal itu.
+- **Filter instansi**: dropdown berisi nama instansi yang punya kunjungan (`getDaftarInstansi()`, dari `pengajuan_langganan` yang dirujuk kunjungan). Tabel berisi tanggal, hari, jam, dan status untuk semua kunjungan instansi itu, semua tanggal dan status.
+- Semua status ditampilkan (`dijadwalkan`, `diambil`, `ditimbang`, `tertunda`, `batal`, `dilewati`) lewat `BadgeStatusKunjungan`. Jam kosong ditulis "Menyesuaikan Waste and Wishes"; selain itu `formatWaktu()`.
+- Kedua filter tidak bisa dipakai bersamaan: memilih satu menonaktifkan isian yang lain, sehingga isian yang tidak dipakai tidak ikut terkirim.
+- URL lama `/admin/buat-kunjungan` dialihkan ke halaman ini lewat `next.config.ts`.
  
 ### Hari libur
  
@@ -244,17 +246,17 @@ Halaman bekerja seperti kotak masuk:
 3. Tanggal kunjungan baru dihitung dengan `tanggalKunjungan()` dari 2.2, mulai `berlaku_mulai` sampai `tanggal_akhir_langganan`, memakai hari libur yang sudah ada (`bacaPetaHariLibur()` di `queries/jadwal-pelanggan.ts`).
 4. **Satu perintah SQL** (CONTRIBUTING 6.2): `UPDATE pengajuan_langganan` (pola dan `diperbarui_pada`), `INSERT perubahan_jadwal` dengan `pengajuan_id` itu, `UPDATE kunjungan_pengambilan` menjadi `batal` untuk baris `dijadwalkan` sejak tanggal berlaku yang tidak ada di pola baru, lalu `INSERT … ON CONFLICT (id_user, tanggal) DO UPDATE` untuk kunjungan pola baru. Semuanya dalam satu `WITH`, jadi tidak ada keadaan setengah jadi. `WHERE` CTE `ubah` juga mensyaratkan `diperbarui_pada = <versi dari form>`, sehingga kiriman dari tab yang datanya sudah berubah tidak mengembalikan baris: tidak ada pola yang tertimpa dan tidak ada baris `perubahan_jadwal` kedua, lalu muncul "Data pelanggan sudah berubah. Muat ulang halaman lalu coba lagi." (skenario KJG-27 langkah 8).
 5. Kunjungan berstatus `diambil`, `ditimbang`, `tertunda`, dan `dilewati` tidak diubah. Kunjungan pengganti (`pengganti_dari` terisi) juga tidak dibatalkan atau ditimpa, karena tanggalnya berasal dari persetujuan lewati 2.6.
-6. Halaman `/admin/jadwal-pelanggan`, `/admin/kunjungan`, `/admin/buat-kunjungan`, dan `/tracker` disegarkan.
+6. Halaman `/admin/jadwal-pelanggan`, `/admin/kunjungan`, `/admin/jadwal-kunjungan`, dan `/tracker` disegarkan.
 Pemberitahuan pola di tracker (2.4) membaca `perubahan_jadwal` per `pengajuan_id` kesepakatan yang berlaku; `alasan` ditampilkan apa adanya. Sesuai issue 2.7, `pengajuan_langganan.hari_pengambilan` langsung diganti walaupun `berlaku_mulai` masih beberapa hari lagi. Akibatnya pemberitahuan hari libur 2.4 yang memakai pola dari kolom itu bisa menghitung libur di antara hari ini dan `berlaku_mulai` dengan pola baru. Kasus ini jarang dan sudah dijelaskan di bagian "Tracker pelanggan (2.4)".
  
 ## Yang dipakai dari luar fitur ini
  
-- `kondisiLanggananAktif()` dari `lib/langganan.ts`: tracker hanya untuk pelanggan yang langganannya aktif, "Buat kunjungan" hanya membuat kunjungan untuk pelanggan aktif, dan kunjungan pengganti (2.6) hanya dibuat untuk pelanggan aktif.
+- `kondisiLanggananAktif()` dari `lib/langganan.ts`: tracker hanya untuk pelanggan yang langganannya aktif, dan kunjungan pengganti (2.6) hanya dibuat untuk pelanggan aktif.
 - `requireLogin()` dari `lib/require-login.ts`: query dan aksi tracker pelanggan.
 - `tanggalHariIniJakarta()` dan fungsi format dari `lib/format-tanggal.ts`.
 - Data pola hari dan rentang jam pelanggan dibaca langsung dari tabelnya lewat `lib/db/schema.ts`, bukan dengan mengimpor dari `features/langganan/`. Pengajuannya dipilih lewat `data_langganan.pengajuan_id` (2.8).
 
-Halaman admin lama "Jadwal Pengambilan" (`/admin/jadwal-pengambilan` beserta route API-nya) dihapus di 4.4 karena digantikan alur kunjungan; URL-nya dialihkan ke `/admin/kunjungan` lewat `next.config.ts`. Query dan validasi di `actions/jadwal.ts` dan `validasi/jadwal.ts` (2.2) tetap dipakai halaman `/admin/buat-kunjungan`, jadi tidak ikut dihapus.
+Halaman admin lama "Jadwal Pengambilan" (`/admin/jadwal-pengambilan` beserta route API-nya) dihapus di 4.4 karena digantikan alur kunjungan; URL-nya dialihkan ke `/admin/kunjungan` lewat `next.config.ts`. Halaman "Buat kunjungan" diganti `/admin/jadwal-kunjungan` yang hanya menampilkan data; URL lamanya dialihkan ke sana. `validasi/jadwal.ts` tetap berisi pembantu yang dipakai validasi dan aksi kunjungan lain.
 
 ## Catatan antar-tugas
  
