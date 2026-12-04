@@ -22,12 +22,10 @@ import {
 import { tanggalHariIniJakarta } from "@/lib/format-tanggal";
 import { kondisiLanggananAktif } from "@/lib/langganan";
 import { requireLogin } from "@/lib/require-login";
-import { batasMintaLewati, bolehMintaLewati } from "../jadwal";
 import {
   isStatusKunjungan,
   type DataTracker,
   type KunjunganTracker,
-  type PilihanKunjungan,
   type StatusKunjungan,
 } from "../types";
 import { bacaPemberitahuan } from "./pemberitahuan";
@@ -175,25 +173,6 @@ export async function getTotalSampahSaya(): Promise<{
   return bacaTotal(cek.idUser);
 }
 
-/** Bagian kunjungan yang dibutuhkan pilihan di form laporan. */
-function kePilihan(kunjungan: KunjunganTracker): PilihanKunjungan {
-  const { idKunjungan, tanggal, hari, status } = kunjungan;
-  return { idKunjungan, tanggal, hari, status };
-}
-
-/** Batas lewati dalam WIB, diformat di server supaya teksnya sama di server dan browser. */
-function formatBatas(batas: Date): string {
-  const teks = batas.toLocaleString("id-ID", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Jakarta",
-  });
-  return `${teks} WIB`;
-}
-
 /**
  * Isi halaman /tracker untuk pelanggan yang login: kunjungan hari ini, jadwal
  * mendatang, riwayat, total, pemberitahuan, dan pilihan untuk form laporan.
@@ -212,7 +191,6 @@ export async function getTrackerSaya(): Promise<DataTracker> {
   const langganan = await bacaLanggananAktif(idUser);
   if (!langganan || langganan.tanggalAkhir === null) return { aktif: false };
   const { kesepakatan } = langganan;
-  const akhirLangganan = langganan.tanggalAkhir;
   const hariPengambilan = kesepakatan?.hariPengambilan ?? [];
 
   // 3. Baca semua bagian bersamaan. Kolom date dibandingkan sebagai teks (CONTRIBUTING 9.2).
@@ -250,20 +228,6 @@ export async function getTrackerSaya(): Promise<DataTracker> {
     .slice(kunjunganHariIni ? 1 : 0)
     .slice(0, BATAS_MENDATANG);
 
-  // 5. Pilihan lewati: hanya kunjungan dijadwalkan yang masih sebelum batas H-1
-  //    pukul 17.00 WIB (bolehMintaLewati() dari 2.2). mintaLewati() mengecek ulang.
-  const sekarang = new Date();
-  const pilihanLewati = mendatang
-    .filter(
-      (kunjungan) =>
-        kunjungan.status === "dijadwalkan" &&
-        bolehMintaLewati(kunjungan.tanggal, sekarang),
-    )
-    .map((kunjungan) => ({
-      ...kePilihan(kunjungan),
-      batas: formatBatas(batasMintaLewati(kunjungan.tanggal)),
-    }));
-
   return {
     aktif: true,
     hariIni,
@@ -281,13 +245,5 @@ export async function getTrackerSaya(): Promise<DataTracker> {
     total,
     tertunda,
     ...pemberitahuan,
-    // Kendala boleh untuk kunjungan mana pun yang tampil di tracker (keputusan 2.4).
-    pilihanKendala: {
-      hariIni: kunjunganHariIni ? kePilihan(kunjunganHariIni) : null,
-      mendatang: mendatang.map(kePilihan),
-      riwayat: riwayat.map(kePilihan),
-    },
-    pilihanLewati,
-    akhirLangganan,
   };
 }

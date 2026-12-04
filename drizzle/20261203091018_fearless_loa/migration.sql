@@ -1,0 +1,1 @@
+ALTER TABLE "laporan_kendala" ADD CONSTRAINT "laporan_kendala_kunjungan_unique" UNIQUE("kunjungan_id");

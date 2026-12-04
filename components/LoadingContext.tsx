@@ -64,6 +64,7 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Mengambil status indikator loading dari provider root. */
 export function useLoading() {
   return useContext(LoadingContext);
 }

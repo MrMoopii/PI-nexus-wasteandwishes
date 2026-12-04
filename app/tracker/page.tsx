@@ -6,10 +6,8 @@ import { getTrackerSaya } from "@/features/kunjungan/queries/pelanggan";
 import PageLoadingWrapper from "@/components/PageLoadingWrapper";
 import FadeInOnMount from "@/components/FadeInOnMount";
 import { DaftarKunjungan } from "./_components/daftar-kunjungan";
-import { FormLaporan } from "./_components/form-laporan";
 import { KerangkaTracker } from "./_components/kerangka-tracker";
 import { Pemberitahuan } from "./_components/pemberitahuan";
-import { PermintaanSaya } from "./_components/permintaan-saya";
 import { StatusHariIni } from "./_components/status-hari-ini";
 
 /**
@@ -88,29 +86,19 @@ async function IsiTracker() {
         perubahanPola={data.perubahanPola}
         adaKunjunganHariIni={data.kunjunganHariIni !== null}
       />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="space-y-6">
-          <DaftarKunjungan
-            judul="Jadwal mendatang"
-            keterangan="20 kunjungan berikutnya yang sudah dibuat tim Waste and Wishes."
-            daftar={data.mendatang}
-            kosong="Belum ada jadwal mendatang."
-          />
-          <DaftarKunjungan
-            judul="Riwayat"
-            keterangan="20 kunjungan terakhir. Total di atas dihitung dari seluruh riwayat."
-            daftar={data.riwayat}
-            kosong="Belum ada riwayat pengambilan."
-          />
-        </div>
-        <div className="space-y-6">
-          <FormLaporan
-            pilihanKendala={data.pilihanKendala}
-            pilihanLewati={data.pilihanLewati}
-            akhirLangganan={data.akhirLangganan}
-          />
-          <PermintaanSaya daftar={data.permintaan} />
-        </div>
+      <div className="space-y-6">
+        <DaftarKunjungan
+          judul="Jadwal mendatang"
+          keterangan="20 kunjungan berikutnya yang sudah dibuat tim Waste and Wishes."
+          daftar={data.mendatang}
+          kosong="Belum ada jadwal mendatang."
+        />
+        <DaftarKunjungan
+          judul="Riwayat"
+          keterangan="20 kunjungan terakhir. Total di atas dihitung dari seluruh riwayat."
+          daftar={data.riwayat}
+          kosong="Belum ada riwayat pengambilan."
+        />
       </div>
     </div>
   );
