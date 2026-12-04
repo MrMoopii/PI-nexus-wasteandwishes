@@ -15,9 +15,9 @@ type DaftarTokoProps = {
 };
 
 /**
-- Daftar toko mitra di halaman admin. Menyediakan tautan ubah dan tombol
-- hapus dengan dialog konfirmasi. Data masuk lewat props;
-- perubahan lewat Server Action hapusToko().
+ * Daftar toko mitra di halaman admin. Menyediakan tautan ubah dan tombol
+ * hapus dengan dialog konfirmasi. Data masuk lewat props;
+ * perubahan lewat Server Action hapusToko().
  */
 export function DaftarToko({ tokoList }: DaftarTokoProps) {
   const router = useRouter();

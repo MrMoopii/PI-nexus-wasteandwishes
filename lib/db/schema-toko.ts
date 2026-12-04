@@ -213,7 +213,8 @@ export const permintaanProduk = pgTable(
 );
 
 /** Toko mitra yang menjual produk WW (3.4), ditampilkan di /toko-terdekat (3.5).
-    Tanpa stok. Toko dinonaktifkan lewat aktif, tidak dihapus. */
+    Tanpa stok. Toko disembunyikan lewat aktif = false, atau dihapus permanen
+    beserta baris produk_toko-nya. */
 export const tokoMitra = pgTable(
   "toko_mitra",
   {
@@ -225,6 +226,9 @@ export const tokoMitra = pgTable(
     // Teks bebas, misalnya "Senin–Sabtu 08.00–17.00".
     jamBuka: text("jam_buka"),
     kontak: text("kontak"),
+    // Link "Bagikan" Google Maps untuk tombol di /toko-terdekat (3.5). Wajib di
+    // form admin; kosong hanya untuk toko yang dibuat sebelum kolom ini ada.
+    linkMaps: text("link_maps"),
     aktif: boolean("aktif").notNull().default(true),
     dibuatPada: timestamp("dibuat_pada", { withTimezone: true })
       .notNull()
@@ -238,6 +242,12 @@ export const tokoMitra = pgTable(
     check(
       "toko_mitra_longitude_valid",
       sql`${table.longitude} BETWEEN -180 AND 180`,
+    ),
+    // Link tampil di halaman publik; skema Zod membatasi ke domain Google Maps,
+    // CHECK ini menjaga data yang diisi di luar form.
+    check(
+      "toko_mitra_link_maps_https",
+      sql`${table.linkMaps} IS NULL OR ${table.linkMaps} LIKE 'https://%'`,
     ),
   ],
 );

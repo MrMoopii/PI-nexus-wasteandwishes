@@ -29,7 +29,8 @@ type FormTokoProps = {
 /**
  * Form admin untuk menambah toko, atau mengubah toko jika prop toko diisi.
  * Koordinat diketik sebagai satu isian hasil tempel Google Maps, lalu dipecah
- * server menjadi latitude dan longitude.
+ * server menjadi latitude dan longitude untuk menghitung jarak. Link Google
+ * Maps dipakai tombol "Buka di Google Maps" di /toko-terdekat.
  */
 export function FormToko({
   toko,
@@ -98,6 +99,17 @@ export function FormToko({
           error={gagal?.galat?.alamat?.[0]}
           defaultValue={nilaiTeks("alamat", toko?.alamat ?? "")}
           placeholder="Contoh: Jl. Kaliurang Km 5, Sleman"
+          className="md:col-span-2"
+        />
+
+        <InputToko
+          nama="linkMaps"
+          label="Link Google Maps"
+          maxLength={2000}
+          error={gagal?.galat?.linkMaps?.[0]}
+          defaultValue={nilaiTeks("linkMaps", toko?.linkMaps ?? "")}
+          placeholder="https://maps.app.goo.gl/…"
+          petunjuk="Buka toko di Google Maps, tekan Bagikan, lalu Salin link. Dipakai tombol Buka di Google Maps di halaman publik."
           className="md:col-span-2"
         />
 
