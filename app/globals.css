@@ -5,6 +5,8 @@
   --foreground: #171717;
   --color-waste: #17afb0;
   --color-waste-dark: #118586;
+  --color-action: #0f766e;
+  --color-action-dark: #115e59;
 
   /* ── Helix Drift Design Tokens ── */
   --hx-canvas: #f4f7fa;
@@ -27,6 +29,8 @@
   --color-foreground: var(--foreground);
   --color-waste: var(--color-waste);
   --color-waste-dark: var(--color-waste-dark);
+  --color-action: var(--color-action);
+  --color-action-dark: var(--color-action-dark);
   --font-sans: var(--font-plus-jakarta-sans);
   --font-display: var(--font-plus-jakarta-sans);
 }

@@ -740,6 +740,20 @@ Tujuannya supaya setiap anggota bisa memahami kode anggota lain, dan kode yang d
 5. **Saat kode berubah, komentarnya ikut diperbarui** di commit yang sama. Komentar yang tidak sesuai kode lebih menyesatkan daripada tanpa komentar.
 6. Komentar ikut dihitung dalam batas 300 baris (bagian 4.2 no. 9). Komentar yang perlu panjang biasanya tanda fungsinya terlalu besar dan perlu dipecah.
 
+### 9.10 Aturan tampilan
+
+- **Garis tepi isian** harus `border-gray-500` (>= 3:1 terhadap latar putih, WCAG SC 1.4.11). `gray-200`, `gray-300`, `gray-400` tidak lolos.
+- **Fokus isian** harus garis berganti warna aksen dengan ring terlihat: `focus:border-(--hx-accent)` + `focus:ring-2 focus:ring-(--hx-accent)`.
+- **Isian salah** harus garis merah + `aria-invalid:border-red-500`, pesan error dari `Field` (tidak hanya warna).
+- **Disabled dan readOnly** harus latar abu-abu muda (`disabled:bg-gray-100`, `disabled:text-gray-500`, `disabled:opacity-100`).
+- **Teks abu-abu kecil** minimal `text-gray-500` (>= 4,5:1). `text-gray-400` dan `--hx-ink-3` hanya 2,5–2,7:1, di bawah batas.
+- **Warna aksi tombol / tautan** harus `--color-action` (`#0f766e`, 5,5:1 dengan teks putih). `waste` tetap untuk aksen dan dekorasi.
+- **Varian tombol**:
+  - `utama`: `bg-action text-white` (5,5:1)
+  - `edit`: `bg-yellow-400 text-gray-900` (11,6:1)
+  - `bahaya`: `bg-red-600 text-white` (4,8:1)
+  - `garis`: `border border-waste text-waste` (untuk batal, kembali, aksi kedua)
+
 ```ts
 /**
  * Admin mengirim harga penawaran untuk satu pengajuan langganan.
