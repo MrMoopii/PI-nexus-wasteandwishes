@@ -161,8 +161,8 @@ export async function ubahPolaJadwal(
     };
   }
   const libur = await bacaPetaHariLibur(berlakuMulai);
-  // Hasil geser hari libur boleh jatuh setelah tanggal selesai; sama seperti
-  // buatKunjungan() (2.2), kunjungan setelah tanggal akhir langganan tidak dibuat.
+  // Hasil geser hari libur boleh jatuh setelah tanggal selesai; kunjungan setelah
+  // tanggal akhir langganan tidak dibuat (2.2).
   const daftarTanggal = tanggalKunjungan({
     hariPengambilan,
     mulai: berlakuMulai,
@@ -270,7 +270,7 @@ export async function ubahPolaJadwal(
   // 8. Segarkan halaman admin dan halaman yang menampilkan kunjungan/pola pelanggan.
   revalidatePath("/admin/jadwal-pelanggan");
   revalidatePath("/admin/kunjungan");
-  revalidatePath("/admin/buat-kunjungan");
+  revalidatePath("/admin/jadwal-kunjungan");
   revalidatePath("/tracker");
   return {
     ok: true,

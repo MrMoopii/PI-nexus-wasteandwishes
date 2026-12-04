@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, ReactNode } from "react";
+import {
+  createContext,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { usePathname } from "next/navigation";
 
 interface LoadingContextType {
@@ -14,52 +22,48 @@ const MIN_DISPLAY_MS = 300;
 // Fallback maksimal jika loading terlalu lama
 const MAX_WAIT_MS = 800;
 
-export function LoadingProvider({ children }: { children: ReactNode }) {
-  const [isLoading, setIsLoading] = useState(false);
+/**
+ * Membaca pathname di komponen terpisah yang dibungkus <Suspense> oleh
+ * LoadingProvider, supaya route dinamis seperti /admin/events/edit/[id]
+ * tetap bisa di-prerender saat `pnpm build` (CONTRIBUTING bagian 8 no. 1).
+ * Setiap kali halaman berganti, onPindah dipanggil dan hasilnya dipakai
+ * sebagai cleanup effect.
+ */
+function PantauPindahHalaman({ onPindah }: { onPindah: () => () => void }) {
   const pathname = usePathname();
-  const minTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const maxTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  useEffect(() => {
-    let mounted = true;
+  useEffect(() => onPindah(), [pathname, onPindah]);
 
-    // Tampilkan loading segera
-    const showTimer = setTimeout(() => {
-      if (mounted) setIsLoading(true);
-      // Minimal display time
-      const minTimer2 = setTimeout(() => {
-        if (mounted) setIsLoading(false);
-      }, MIN_DISPLAY_MS);
-      // Simpan referensi agar bisa di-clear di cleanup
-      minTimerRef.current = minTimer2;
-    }, 0);
+  return null;
+}
 
-    // Fallback maksimal
-    const maxTimer2 = setTimeout(() => {
-      if (mounted) setIsLoading(false);
-    }, MAX_WAIT_MS);
-    // Simpan referensi agar bisa di-clear di cleanup
-    maxTimerRef.current = maxTimer2;
+export function LoadingProvider({ children }: { children: ReactNode }) {
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Tampilkan loading segera, lalu sembunyikan setelah waktu minimal.
+  // setState dijalankan lewat setTimeout, tidak langsung di dalam effect.
+  const mulaiLoading = useCallback(() => {
+    const tampil = setTimeout(() => setIsLoading(true), 0);
+    const minimal = setTimeout(() => setIsLoading(false), MIN_DISPLAY_MS);
+    const maksimal = setTimeout(() => setIsLoading(false), MAX_WAIT_MS);
 
     return () => {
-      mounted = false;
-      clearTimeout(showTimer);
-      if (minTimerRef.current) clearTimeout(minTimerRef.current);
-      if (maxTimerRef.current) clearTimeout(maxTimerRef.current);
+      clearTimeout(tampil);
+      clearTimeout(minimal);
+      clearTimeout(maksimal);
     };
-  }, [pathname]);
+  }, []);
 
   return (
     <LoadingContext.Provider value={{ isLoading }}>
+      <Suspense fallback={null}>
+        <PantauPindahHalaman onPindah={mulaiLoading} />
+      </Suspense>
       {children}
     </LoadingContext.Provider>
   );
 }
 
 export function useLoading() {
-  const context = useContext(LoadingContext);
-  if (!context) {
-    throw new Error("useLoading must be used within a LoadingProvider");
-  }
-  return context;
+  return useContext(LoadingContext);
 }
