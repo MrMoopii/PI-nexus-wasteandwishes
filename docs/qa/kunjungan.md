@@ -170,87 +170,84 @@ pnpm exec tsx -e "import('./features/kunjungan/jadwal.ts').then((j) => { const l
 - **Keadaan gagal yang dicek:** tanggal ganda dari hasil geser, dan batas tepat pukul 17.00.
 - **Hasil uji terakhir:** belum diuji
 
-## KJG-11: Admin membuat kunjungan dari pola dan hari libur
+## KJG-11: Admin melihat jadwal kunjungan per tanggal
 
-- **Kode tugas:** 2.2, 2.8
+- **Kode tugas:** 2.2
 - **Peran:** admin
-- **Persiapan data:** satu akun admin dan satu akun `user` biasa (`CONTRIBUTING.md` bagian 6.4). Skenario ini memakai Natal 25 Des 2026, jadi jalankan sebelum 21 Des 2026, atau geser semua tanggal ke minggu yang masih akan datang. Jalankan skrip ini sekali di SQL Editor Neon branch pribadimu:
+- **Persiapan data:** satu akun admin dan satu akun `user` biasa (`CONTRIBUTING.md` bagian 6.4). Halaman ini hanya menampilkan data, jadi kunjungan uji disisipkan lewat SQL Editor di branch Neon pribadimu. Skrip memakai **hari kerja pertama pada atau setelah hari ini** (Senin jika hari ini Sabtu/Minggu), karena `kunjungan_pengambilan` menolak akhir pekan. Jalankan sekali:
 
 ```sql
--- KJG-11: empat pelanggan uji (kode tugas 2.2, 2.8). Hapus lagi dengan skrip di langkah 7.
+-- KJG-11/KJG-15: dua instansi uji dengan kunjungan pada hari kerja uji (kode tugas 2.2).
+-- Instansi A: hari uji dijadwalkan 08.00-10.00, +7 hari dilewati tanpa jam.
+-- Instansi B: hari uji dilewati 09.00-11.00.
 DO $uji$
-DECLARE a integer; b integer; c integer; d integer; pa integer; pb integer;
+DECLARE
+  a integer; b integer; pa integer; pb integer;
+  hari_uji date;
 BEGIN
-  INSERT INTO users (email, nama_pelanggan) VALUES ('uji-2-2-a@contoh.invalid', 'Uji 2.2 A') RETURNING id_user INTO a;
-  INSERT INTO users (email, nama_pelanggan) VALUES ('uji-2-2-b@contoh.invalid', 'Uji 2.2 B') RETURNING id_user INTO b;
-  INSERT INTO users (email, nama_pelanggan) VALUES ('uji-2-2-c@contoh.invalid', 'Uji 2.2 C') RETURNING id_user INTO c;
-  INSERT INTO users (email, nama_pelanggan) VALUES ('uji-2-2-d@contoh.invalid', 'Uji 2.2 D') RETURNING id_user INTO d;
-  -- A: MOU Senin-Rabu-Jumat 08.00-10.00, aktif sampai 31 Des 2026, menunjuk pengajuannya (2.8).
+  hari_uji := CASE
+    WHEN EXTRACT(ISODOW FROM (now() AT TIME ZONE 'Asia/Jakarta')::date) <= 5
+      THEN (now() AT TIME ZONE 'Asia/Jakarta')::date
+    ELSE (now() AT TIME ZONE 'Asia/Jakarta')::date
+      + (8 - EXTRACT(ISODOW FROM (now() AT TIME ZONE 'Asia/Jakarta')::date))::int
+  END;
+  INSERT INTO users (email, nama_pelanggan) VALUES ('uji-2-2-jadwal-a@contoh.invalid', 'Uji Jadwal A') RETURNING id_user INTO a;
+  INSERT INTO users (email, nama_pelanggan) VALUES ('uji-2-2-jadwal-b@contoh.invalid', 'Uji Jadwal B') RETURNING id_user INTO b;
   INSERT INTO pengajuan_langganan (id_user, nama_instansi, jenis_instansi, alamat_pengambilan, nama_pic, telp_pic, estimasi_ember,
     jenis_pelanggan, hari_pengambilan, jam_mulai, jam_selesai, jumlah_ember, harga_final, status)
-    VALUES (a, 'Uji 2.2 A', 'hotel', 'Alamat A', 'PIC A', '0800000001', 2, 'mou', '{1,3,5}', '08:00', '10:00', 2, 500000, 'siap_bayar')
+    VALUES (a, 'Uji Jadwal Instansi A', 'hotel', 'Alamat A', 'PIC A', '0800000001', 2, 'mou', '{1,3,5}', '08:00', '10:00', 2, 500000, 'siap_bayar')
     RETURNING id_pengajuan INTO pa;
-  INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan, pengajuan_id)
-    VALUES (a, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, '2026-12-31', pa);
-  -- B: reguler Senin-Rabu-Jumat tanpa jam, aktif hanya sampai 23 Des 2026, menunjuk pengajuannya.
   INSERT INTO pengajuan_langganan (id_user, nama_instansi, jenis_instansi, alamat_pengambilan, nama_pic, telp_pic, estimasi_ember,
-    jenis_pelanggan, hari_pengambilan, jumlah_ember, harga_final, status)
-    VALUES (b, 'Uji 2.2 B', 'restoran', 'Alamat B', 'PIC B', '0800000002', 3, 'reguler', '{1,3,5}', 3, 400000, 'siap_bayar')
+    jenis_pelanggan, hari_pengambilan, jam_mulai, jam_selesai, jumlah_ember, harga_final, status)
+    VALUES (b, 'Uji Jadwal Instansi B', 'restoran', 'Alamat B', 'PIC B', '0800000002', 1, 'mou', '{1,3,5}', '09:00', '11:00', 1, 400000, 'siap_bayar')
     RETURNING id_pengajuan INTO pb;
-  INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan, pengajuan_id)
-    VALUES (b, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, '2026-12-23', pb);
-  -- C: langganan aktif tanpa pengajuan, seperti pelanggan dari alur lama.
-  INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan)
-    VALUES (c, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, '2026-12-31');
-  -- D: punya pengajuan siap_bayar, tetapi penunjuknya kosong, seperti pelanggan yang membayar sebelum 2.8.
-  INSERT INTO pengajuan_langganan (id_user, nama_instansi, jenis_instansi, alamat_pengambilan, nama_pic, telp_pic, estimasi_ember,
-    jenis_pelanggan, hari_pengambilan, jumlah_ember, harga_final, status)
-    VALUES (d, 'Uji 2.2 D', 'umkm', 'Alamat D', 'PIC D', '0800000004', 1, 'reguler', '{1,3,5}', 1, 300000, 'siap_bayar');
-  INSERT INTO data_langganan (id_user, status_langganan, tanggal_mulai_langganan, tanggal_akhir_langganan)
-    VALUES (d, 'aktif', (now() AT TIME ZONE 'Asia/Jakarta')::date, '2026-12-31');
+  INSERT INTO kunjungan_pengambilan (id_user, pengajuan_id, tanggal, jam_mulai, jam_selesai, status)
+    VALUES (a, pa, hari_uji, '08:00', '10:00', 'dijadwalkan'),
+           (a, pa, hari_uji + 7, NULL, NULL, 'dilewati'),
+           (b, pb, hari_uji, '09:00', '11:00', 'dilewati');
 END
 $uji$;
 ```
 
 - **Langkah:**
-  1. Login sebagai admin, buka menu **Hari Libur**, lalu tambah 25 Des 2026, keterangan "Hari Raya Natal", aturan **Geser ke hari kerja berikutnya**.
-  2. Buka menu **Buat Kunjungan**. Pastikan "Jumat, 25 Desember 2026" tampil di kartu "Hari libur yang dihitung".
-  3. Isi tanggal mulai 21 Des 2026 dan tanggal selesai 31 Des 2026, lalu klik **Buat kunjungan**.
-  4. Jalankan query ini di SQL Editor:
-
-```sql
-SELECT u.email, k.tanggal, to_char(k.tanggal, 'TMDay') AS hari, k.jam_mulai, k.jam_selesai, k.status
-FROM kunjungan_pengambilan k JOIN users u ON u.id_user = k.id_user
-WHERE u.email LIKE 'uji-2-2-%@contoh.invalid'
-ORDER BY u.email, k.tanggal;
-```
-
-5. Klik **Buat kunjungan** lagi dengan rentang yang sama, lalu jalankan ulang query langkah 4.
-6. Coba isian salah satu per satu: tanggal mulai kemarin, tanggal selesai sebelum tanggal mulai, rentang 1 Des 2026 – 1 Jan 2027 (32 hari), dan kedua tanggal dikosongkan.
-7. Hapus data uji. Hari libur Natal dihapus lewat halaman (KJG-12 langkah 6) atau ikut skrip ini:
-
-```sql
-DELETE FROM kunjungan_pengambilan WHERE id_user IN (SELECT id_user FROM users WHERE email LIKE 'uji-2-2-%@contoh.invalid');
-DELETE FROM data_langganan WHERE id_user IN (SELECT id_user FROM users WHERE email LIKE 'uji-2-2-%@contoh.invalid');
-DELETE FROM pengajuan_langganan WHERE id_user IN (SELECT id_user FROM users WHERE email LIKE 'uji-2-2-%@contoh.invalid');
-DELETE FROM users WHERE email LIKE 'uji-2-2-%@contoh.invalid';
-DELETE FROM hari_libur WHERE tanggal = '2026-12-25' AND keterangan = 'Hari Raya Natal';
-```
-
+  1. Login sebagai admin, klik menu **Jadwal Kunjungan**. Halaman terbuka dengan filter **Tanggal** terpilih dan tanggal hari ini.
+  2. Isi tanggal dengan hari kerja uji (hari ini, atau Senin terdekat jika hari ini Sabtu/Minggu), lalu klik **Tampilkan**.
+  3. Di DevTools, ubah URL menjadi `/admin/jadwal-kunjungan?mode=instansi&instansi=Uji+Jadwal+Instansi+A` lalu muat ulang.
+  4. Hapus data uji:
+     ```sql
+     DELETE FROM kunjungan_pengambilan WHERE id_user IN (SELECT id_user FROM users WHERE email LIKE 'uji-2-2-jadwal-%@contoh.invalid');
+     DELETE FROM pengajuan_langganan WHERE id_user IN (SELECT id_user FROM users WHERE email LIKE 'uji-2-2-jadwal-%@contoh.invalid');
+     DELETE FROM users WHERE email LIKE 'uji-2-2-jadwal-%@contoh.invalid';
+     ```
 - **Hasil yang diharapkan:**
-  - Langkah 3: pesan hijau "Rentang 21 Desember 2026 – 31 Desember 2026: … kunjungan baru dibuat …", ditambah kalimat bahwa minimal dua pelanggan aktif dilewati karena belum punya kesepakatan yang sudah dibayar dengan pola hari (pelanggan C dan D). Angkanya bisa lebih besar jika branch Neon-mu punya pelanggan aktif lain, jadi yang dicocokkan adalah hasil query langkah 4 (`CONTRIBUTING.md` bagian 6.5).
-  - Langkah 4: tepat 6 baris, semuanya `dijadwalkan`:
-    - A: 21, 23, 28, 30 Des, jam 08.00–10.00. Tidak ada 25 Des, dan 28 Des hanya satu baris.
-    - B: 21 dan 23 Des, jam kosong. Tidak ada 28 dan 30 Des karena langganannya berakhir 23 Des.
-    - C: tidak ada baris.
-    - D: tidak ada baris, walaupun punya pengajuan `siap_bayar`, karena penunjuk kesepakatannya kosong (2.8).
-  - Langkah 5: pesan "0 kunjungan baru dibuat …" beserta jumlah tanggal yang sudah punya kunjungan. Query langkah 4 tetap 6 baris yang sama.
-  - Langkah 6: pesan di bawah isian, berturut-turut "Tanggal mulai tidak boleh sebelum hari ini.", "Tanggal selesai tidak boleh sebelum tanggal mulai.", "Rentang paling panjang 31 hari.", dan "… wajib diisi." di kedua isian. Tanggal yang diketik tetap ada di form.
+  - Langkah 1: tabel berisi kunjungan pada hari ini (jika hari kerja); kolom **Nama instansi**, **Jam**, **Status**. Jika hari ini Sabtu/Minggu, tabel kosong dengan pesan "Tidak ada kunjungan pada <tanggal>.".
+  - Langkah 2: tepat dua baris, keduanya berstatus **Dilewati**: "Uji Jadwal Instansi A" 08.00–10.00 WIB dan "Uji Jadwal Instansi B" 09.00–11.00 WIB. Filter instansi tidak aktif (dropdown abu-abu).
+  - Langkah 3: mode berubah ke instansi; tabel berisi **Tanggal**, **Hari**, **Jam**, **Status**, dua baris untuk instansi A. Baris +7 hari berstatus **Dilewati** dengan jam "Menyesuaikan Waste and Wishes".
 - **Keadaan gagal yang dicek:**
-  - Belum login: membuka `/admin/buat-kunjungan` dialihkan ke halaman login.
-  - Akun `user` biasa: membuka halaman dialihkan ke beranda. Buka halaman sebagai admin, logout di tab lain, login sebagai `user`, lalu kirim form di tab pertama: muncul "Akses khusus admin." dan tidak ada baris baru.
-  - Sesi idle: kirim form setelah sesi idle, muncul "Sesi Anda telah berakhir. Silakan untuk login ulang."
-  - Pelanggan tanpa kesepakatan (C), pelanggan dengan pengajuan `siap_bayar` tetapi penunjuk kosong (D), dan langganan yang berakhir di tengah rentang (langkah 4).
+  - Belum login: membuka `/admin/jadwal-kunjungan` dialihkan ke halaman login.
+  - Akun `user` biasa: dialihkan ke beranda.
+  - `?tanggal=2026-13-01` (bukan tanggal kalender) dan `?mode=lain` → 404.
+  - `?mode=instansi` tanpa `instansi` → 404.
+  - Tanggal tanpa kunjungan → pesan kosong, bukan tabel kosong tanpa keterangan.
+- **Hasil uji terakhir:** belum diuji
+
+## KJG-15: Admin melihat jadwal kunjungan per instansi
+
+- **Kode tugas:** 2.2
+- **Peran:** admin
+- **Persiapan data:** data uji KJG-11 (jalankan skripnya jika belum). Jangan hapus data di langkah 4 KJG-11 sebelum skenario ini selesai.
+- **Langkah:**
+  1. Buka `/admin/jadwal-kunjungan`, pilih radio **Nama instansi**.
+  2. Pilih "Uji Jadwal Instansi A" pada dropdown, lalu klik **Tampilkan**.
+  3. Ubah URL menjadi `?mode=instansi&instansi=Uji+Jadwal+Instansi+Tidak+Ada` lalu muat ulang.
+  4. Hapus data uji dengan skrip di KJG-11 langkah 4.
+- **Hasil yang diharapkan:**
+  - Langkah 2: URL memuat `mode=instansi&instansi=…`; tabel berisi **Tanggal**, **Hari**, **Jam**, **Status** untuk semua kunjungan instansi itu (dua baris). Isian tanggal menjadi abu-abu dan tidak ikut terkirim.
+  - Langkah 3: pesan "Belum ada kunjungan untuk instansi Uji Jadwal Instansi Tidak Ada.", bukan halaman error.
+- **Keadaan gagal yang dicek:**
+  - Nama instansi kosong: tombol **Tampilkan** tidak bisa diklik saat mode instansi belum memilih nama.
+  - Nama instansi tidak ada: tabel kosong dengan pesan, halaman tetap terbuka.
+  - Kunjungan berstatus `batal`/`dilewati` tetap tampil dengan badge statusnya, bukan disembunyikan.
 - **Hasil uji terakhir:** belum diuji
 
 ## KJG-12: Admin mengelola hari libur
@@ -268,7 +265,7 @@ DELETE FROM hari_libur WHERE tanggal = '2026-12-25' AND keterangan = 'Hari Raya 
   7. Buka halaman di dua tab, hapus satu hari libur di tab pertama, lalu klik **Hapus** atau **Simpan perubahan** untuk baris yang sama di tab kedua.
   8. Di DevTools, ubah nilai `<input type="hidden" name="idHariLibur">` di salah satu form menjadi `abc`, lalu menjadi `999999`, dan kirim form itu.
 - **Hasil yang diharapkan:**
-  - Langkah 1: pesan "Hari libur ditambahkan.", dan baris "Jumat, <tanggal>" dengan badge "Geser ke hari kerja berikutnya" muncul urut menurut tanggal. Hari libur yang sama juga tampil di halaman **Buat Kunjungan**.
+  - Langkah 1: pesan "Hari libur ditambahkan.", dan baris "Jumat, <tanggal>" dengan badge "Geser ke hari kerja berikutnya" muncul urut menurut tanggal. Hari libur itu dipakai saat jadwal pelanggan dibuat ulang di halaman **Ubah Jadwal**; halaman **Jadwal Kunjungan** hanya menampilkan hasilnya.
   - Langkah 2: pesan di bawah tanggal "Tanggal ini sudah terdaftar sebagai hari libur.", dan tidak ada baris baru.
   - Langkah 3: berturut-turut "Sabtu dan Minggu memang tidak ada pengambilan.", "Tanggal libur tidak boleh sebelum hari ini.", dan "Keterangan wajib diisi."
   - Langkah 4: pesan "Perubahan hari libur disimpan.", dan badge berubah menjadi "Lewati pengambilan".
