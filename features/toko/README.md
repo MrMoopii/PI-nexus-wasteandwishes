@@ -131,9 +131,6 @@ Dibangun di 3.8 dan dipecah per proses di 3.13. Checkout dan webhook sama-sama m
 
 Catatan untuk tugas lain yang belum di-merge. Format entri dan cara menulisnya ada di `CONTRIBUTING.md` bagian 4.7. Hapus entri di PR yang mengerjakannya.
 
-- **Untuk 3.10 (#179, @MrMoopii), dari 3.7 (#176):** tambahkan menu "Permintaan Produk" ke
-  `/admin/permintaan-produk` di `app/admin/AdminNav.tsx`. Halaman daftar dan detailnya sudah ada
-  dan sudah dicek `requireAdmin()` di query dan Server Action, jadi menu cukup menambah satu entri.
 - **Untuk 3.10 (#179, @MrMoopii), dari 3.9 (#178):** tambahkan menu "Pesanan Toko" ke
   `/admin/pesanan-toko` di `app/admin/AdminNav.tsx`. Halaman daftar (dengan filter `?status=`)
   dan detail `/admin/pesanan-toko/[id]` sudah ada dan sudah dicek `requireAdmin()` di query dan
