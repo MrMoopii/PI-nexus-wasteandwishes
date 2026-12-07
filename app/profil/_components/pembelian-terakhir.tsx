@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { formatRupiah } from "@/lib/format-angka";
-import { formatTanggal } from "@/lib/format-tanggal";
 
 /** Satu item pembelian terakhir yang ditampilkan di riwayat profil. */
 export type PembelianProfilTampilan = {
