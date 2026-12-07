@@ -3,9 +3,9 @@
 import { useState, useMemo } from "react";
 import { ProdukForm } from "@/components/admin/ProdukForm";
 import { DeleteProdukDialog } from "@/components/admin/DeleteProdukDialog";
-import { GambarProduk } from "@/components/GambarProduk";
 import type { FotoItem } from "@/components/admin/ImageKitUpload";
-import { konversiProduk, rupiah } from "./_components/produk-bantuan";
+import { konversiProduk, saringProduk } from "./_components/produk-bantuan";
+import { KartuProduk } from "./_components/kartu-produk";
 
 export type ProdukFromDB = {
   idProduk: number;
@@ -37,6 +37,7 @@ export type Produk = {
   fotoList?: FotoItem[];
 };
 
+/** Halaman admin Kelola Produk: filter, etalase, tambah, ubah, dan hapus produk. */
 export function ProdukContent({ produkList }: { produkList: ProdukFromDB[] }) {
   const [searchKeyword, setSearchKeyword] = useState("");
   const [filterWaktu, setFilterWaktu] = useState<string>("Semua");
@@ -57,72 +58,22 @@ export function ProdukContent({ produkList }: { produkList: ProdukFromDB[] }) {
   );
 
   // Filter produk berdasarkan kriteria
-  const filteredProduk = useMemo(() => {
-    return produkConverted.filter((produk) => {
-      // Filter keyword
-      if (
-        searchKeyword &&
-        !produk.nama.toLowerCase().includes(searchKeyword.toLowerCase())
-      ) {
-        return false;
-      }
-
-      // Filter waktu berdasarkan tanggal ditambahkan
-      if (filterWaktu !== "Semua") {
-        const tanggalDitambahkan = new Date(produk.waktuDitambahkan);
-        const sekarang = new Date();
-
-        if (filterWaktu === "Terbaru") {
-          const hariIni = new Date(
-            sekarang.getFullYear(),
-            sekarang.getMonth(),
-            sekarang.getDate(),
-          );
-          if (tanggalDitambahkan < hariIni) return false;
-        } else if (filterWaktu === "Minggu ini") {
-          const tujuhHariLalu = new Date(sekarang);
-          tujuhHariLalu.setDate(sekarang.getDate() - 7);
-          if (tanggalDitambahkan < tujuhHariLalu) return false;
-        } else if (filterWaktu === "Bulan ini") {
-          const tigapuluhHariLalu = new Date(sekarang);
-          tigapuluhHariLalu.setDate(sekarang.getDate() - 30);
-          if (tanggalDitambahkan < tigapuluhHariLalu) return false;
-        }
-      }
-
-      // Filter jenis
-      if (filterJenis !== "Semua" && produk.jenis !== filterJenis) {
-        return false;
-      }
-
-      // Filter kategori stok berdasarkan jumlah stok
-      if (filterKategoriStok !== "Semua") {
-        if (
-          filterKategoriStok === "Satuan" &&
-          (produk.stok < 1 || produk.stok > 9)
-        ) {
-          return false;
-        }
-        if (
-          filterKategoriStok === "Puluhan" &&
-          (produk.stok < 10 || produk.stok > 99)
-        ) {
-          return false;
-        }
-        if (filterKategoriStok === "Ratusan" && produk.stok < 100) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-  }, [
-    produkConverted,
-    searchKeyword,
-    filterWaktu,
-    filterJenis,
-    filterKategoriStok,
-  ]);
+  const filteredProduk = useMemo(
+    () =>
+      saringProduk(produkConverted, {
+        searchKeyword,
+        filterWaktu,
+        filterJenis,
+        filterKategoriStok,
+      }),
+    [
+      produkConverted,
+      searchKeyword,
+      filterWaktu,
+      filterJenis,
+      filterKategoriStok,
+    ],
+  );
 
   // Produk yang ditampilkan (dengan toggle etalase)
   const displayedProduk = showEtalase ? filteredProduk : [];
@@ -253,59 +204,12 @@ export function ProdukContent({ produkList }: { produkList: ProdukFromDB[] }) {
         displayedProduk.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {displayedProduk.map((produk) => (
-              <div
+              <KartuProduk
                 key={produk.id}
-                className="bg-white rounded-lg shadow-sm overflow-hidden hover:shadow-md transition-shadow"
-              >
-                {/* Product Image Thumbnail */}
-                <div className="relative h-48 bg-slate-100 overflow-hidden">
-                  <GambarProduk
-                    src={produk.img}
-                    alt={produk.nama}
-                    fill
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-
-                {/* Product Info */}
-                <div className="p-4">
-                  <h3 className="font-semibold text-slate-800 mb-1">
-                    {produk.nama}
-                  </h3>
-                  <p className="text-blue-600 font-bold mb-2">
-                    {rupiah(produk.harga)}
-                  </p>
-
-                  <div className="flex flex-wrap gap-2 mb-3">
-                    <span className="px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded">
-                      {produk.jenis}
-                    </span>
-                    <span className="px-2 py-1 bg-green-100 text-green-700 text-xs rounded">
-                      Stok: {produk.stok}
-                    </span>
-                  </div>
-
-                  <div className="text-sm text-slate-600 mb-3">
-                    <p>Berat: {produk.berat || "-"}</p>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => handleEditProduk(produk)}
-                      className="flex-1 px-3 py-2 bg-slate-100 text-slate-700 rounded hover:bg-slate-200 transition-colors text-sm font-medium cursor-pointer"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => handleDeleteClick(produk)}
-                      className="flex-1 px-3 py-2 bg-red-50 text-red-600 rounded hover:bg-red-100 transition-colors text-sm font-medium cursor-pointer"
-                    >
-                      Hapus
-                    </button>
-                  </div>
-                </div>
-              </div>
+                produk={produk}
+                onEdit={handleEditProduk}
+                onHapus={handleDeleteClick}
+              />
             ))}
           </div>
         ) : (

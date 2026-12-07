@@ -61,7 +61,7 @@ export default function RegisterForm() {
           router.push("/auth/login?registered=true");
         }
       }
-    } catch (err) {
+    } catch {
       setError("Terjadi kesalahan. Silakan coba lagi.");
     } finally {
       setLoading(false);

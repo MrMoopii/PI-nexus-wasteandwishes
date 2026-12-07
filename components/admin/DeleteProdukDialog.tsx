@@ -35,7 +35,7 @@ export function DeleteProdukDialog({
         onClose();
         window.location.reload();
       }
-    } catch (err) {
+    } catch {
       setError("Terjadi kesalahan. Silakan coba lagi.");
     } finally {
       setIsDeleting(false);

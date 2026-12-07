@@ -140,6 +140,8 @@ export default function EtalaseProduk({
                   >
                     <div className="mb-4 flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-(--hx-sunk)">
                       {item.gambarUrl ? (
+                        // Gambar dari URL database bisa dari domain mana pun, yang tidak didukung next/image.
+                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={item.gambarUrl}
                           alt={item.namaProduk}

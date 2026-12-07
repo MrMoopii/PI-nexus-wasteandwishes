@@ -154,6 +154,8 @@ export default function KeranjangClient({
                   <Link href={`/toko/detail/${item.id}`} className="shrink-0">
                     <div className="h-24 w-24 overflow-hidden rounded-xl bg-(--hx-sunk)">
                       {item.gambarUrl ? (
+                        // Gambar dari URL database bisa dari domain mana pun, yang tidak didukung next/image.
+                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={item.gambarUrl}
                           alt={item.nama}

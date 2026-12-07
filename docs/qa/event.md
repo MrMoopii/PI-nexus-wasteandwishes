@@ -1,6 +1,6 @@
 # Skenario uji: event
 
-Nomor `EVT-01` sampai `EVT-09` disediakan untuk skema tabel event (kode tugas 3.1). Skenario halaman dan aksi ditambahkan oleh kode tugas 3.2, 3.3, dan 3.10 di PR masing-masing.
+Nomor `EVT-01` sampai `EVT-09` disediakan untuk skema tabel event (kode tugas 3.1). Skenario halaman dan aksi ditambahkan oleh kode tugas 3.2, 3.3, dan 3.10 di PR masing-masing. Kode tugas 4.6 memakai `EVT-20` sampai `EVT-29`.
 
 Data uji diisi lewat SQL Editor Neon di branch `development` (`CONTRIBUTING.md` bagian 6.5).
 
@@ -254,5 +254,18 @@ $uji$;
   - Tidak ada event atau pendaftaran yang berubah.
 - **Keadaan gagal yang dicek:**
   - Akun bukan admin ditolak di middleware dan di Server Action (bagian 7.1).
+- **Hasil uji terakhir:** belum diuji
+
+## EVT-20: Halaman detail menampilkan event sesuai ID di URL
+
+- **Kode tugas:** 4.6
+- **Peran:** pengunjung (tanpa login)
+- **Persiapan data:** minimal dua event berstatus `aktif` atau `lalu` dengan nama berbeda, dan satu event `draft`. Catat `id_event` ketiganya.
+- **Langkah:**
+  1. Buka `/event`, klik event pertama, lalu kembali dan klik event kedua.
+  2. Buka `/event/detail/<id>` kedua event itu langsung lewat URL.
+  3. Di beranda, klik gambar tengah slider untuk dua event berbeda.
+- **Hasil yang diharapkan:** setiap halaman detail menampilkan nama, tanggal, dan lokasi event yang ID-nya ada di URL.
+- **Keadaan gagal yang dicek:** ID event `draft` dan ID yang tidak ada (misalnya `999999`) menampilkan halaman 404, bukan event lain.
 - **Hasil uji terakhir:** belum diuji
 
