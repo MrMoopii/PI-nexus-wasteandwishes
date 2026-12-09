@@ -1,24 +1,15 @@
 "use client";
 
 import {
-  useState,
-  useRef,
+  forwardRef,
   useEffect,
   useImperativeHandle,
-  forwardRef,
+  useRef,
+  useState,
 } from "react";
 import { cekFileGambar, unggahFileGambar } from "@/lib/unggah-imagekit";
+import { AntreanUnggah, ubahItemAntrean, type ItemAntreanUnggah } from "@/components/ui/antrean-unggah";
 import { ZonaUnggah } from "@/components/ui/zona-unggah";
-import {
-  AntreanUnggah,
-  ubahItemAntrean,
-  type ItemAntreanUnggah,
-} from "@/components/ui/antrean-unggah";
-
-// Komponen khusus untuk mengunggah satu poster event ke ImageKit.
-// Mengikuti pola deferred upload: file dipilih → masuk staging (preview
-// lokal, belum diupload). Form parent memanggil flushPending saat submit
-// agar foto baru terupload setelah semua field terisi.
 
 type PosterItem = {
   url: string;
@@ -26,15 +17,11 @@ type PosterItem = {
 };
 
 export type ImageKitEventUploadHandle = {
-  /** Apakah ada file poster yang masih di-staging (belum diupload). */
+  /** Menunjukkan apakah poster baru masih menunggu unggah. */
   hasPending: () => boolean;
-  /**
-   * Upload poster staging ke ImageKit. Dipanggil form parent saat submit,
-   * setelah validasi field lolos. Mengembalikan hasil (url + fileId) atau
-   * null jika tidak ada pending / gagal.
-   */
-  flushPending: () => Promise<{ url: string; fileId: string } | null>;
-  /** Hapus poster staging dan revoke preview (dipanggil saat batal). */
+  /** Mengunggah poster staging saat form event dikirim; null jika tidak ada atau gagal. */
+  flushPending: () => Promise<PosterItem | null>;
+  /** Membuang poster staging dan preview lokal saat perubahan dibatalkan. */
   clearPending: () => void;
 };
 
@@ -55,9 +42,8 @@ const JUDUL_BAGIAN =
 const TOMBOL_HAPUS = "text-xs text-red-500 hover:underline disabled:opacity-50";
 
 /**
- * Pengelola satu poster event di form admin: poster tersimpan dan poster baru yang
- * menunggu unggah. Poster baru baru diunggah saat form memanggil `flushPending()`
- * lewat ref; poster lama dilaporkan lewat `onChange` supaya dihapus dari ImageKit.
+ * Mengelola poster event tersimpan dan staging untuk form admin.
+ * Poster baru hanya diunggah ketika form memanggil `flushPending()`.
  */
 const ImageKitEventUpload = forwardRef<
   ImageKitEventUploadHandle,
@@ -73,47 +59,48 @@ const ImageKitEventUpload = forwardRef<
   const pendingRef = useRef<PendingPoster | null>(null);
   pendingRef.current = pending;
 
-  // Bersihkan preview object URL saat unmount
   useEffect(() => {
     return () => {
-      if (pendingRef.current)
+      if (pendingRef.current) {
         URL.revokeObjectURL(pendingRef.current.previewUrl);
+      }
     };
   }, []);
 
-  // EKSPOSE VIA REF — dipanggil form parent
   useImperativeHandle(
     ref,
     () => ({
       hasPending: () => pendingRef.current !== null,
-
       flushPending: async () => {
-        const p = pendingRef.current;
-        if (!p) return null;
+        const stagedPoster = pendingRef.current;
+        if (!stagedPoster) return null;
 
-        // 1. Tampilkan poster di antrean, lalu unggah sambil memperbarui progres.
-        setUploadQueue((prev) => [
-          ...prev,
+        // 1. Tampilkan status unggah sebelum mengirim file ke ImageKit.
+        setUploadQueue((previous) => [
+          ...previous,
           {
-            tempId: p.tempId,
-            file: p.file,
+            tempId: stagedPoster.tempId,
+            file: stagedPoster.file,
             progress: 0,
             status: "compressing",
           },
         ]);
 
-        const hasil = await unggahFileGambar(p.file, "/event/", (persen) =>
-          setUploadQueue((prev) =>
-            ubahItemAntrean(prev, p.tempId, {
-              status: "uploading",
-              progress: persen,
-            }),
-          ),
+        // 2. Unggah sambil memperbarui progres satu poster ini.
+        const hasil = await unggahFileGambar(
+          stagedPoster.file,
+          "/event/",
+          (persen) =>
+            setUploadQueue((previous) =>
+              ubahItemAntrean(previous, stagedPoster.tempId, {
+                status: "uploading",
+                progress: persen,
+              }),
+            ),
         );
-
         if (!hasil.ok) {
-          setUploadQueue((prev) =>
-            ubahItemAntrean(prev, p.tempId, {
+          setUploadQueue((previous) =>
+            ubahItemAntrean(previous, stagedPoster.tempId, {
               status: "error",
               errorPesan: hasil.pesan,
             }),
@@ -121,22 +108,20 @@ const ImageKitEventUpload = forwardRef<
           return null;
         }
 
-        // 2. Berhasil: keluarkan dari antrean dan buang preview lokal.
-        setUploadQueue((prev) => prev.filter((q) => q.tempId !== p.tempId));
-
-        // 3. Ganti poster lama (fileId lama ikut dihapus dari ImageKit)
-        const newPoster: PosterItem = { url: hasil.url, fileId: hasil.fileId };
+        // 3. Ganti poster lama dan beri tahu form file lama yang perlu dihapus.
+        const posterBaru = { url: hasil.url, fileId: hasil.fileId };
         const deletedFileId =
-          poster && poster.fileId !== newPoster.fileId ? poster.fileId : null;
-
-        URL.revokeObjectURL(p.previewUrl);
+          poster && poster.fileId !== posterBaru.fileId ? poster.fileId : null;
+        URL.revokeObjectURL(stagedPoster.previewUrl);
+        setUploadQueue((previous) =>
+          previous.filter((item) => item.tempId !== stagedPoster.tempId),
+        );
         setPending(null);
-        setPoster(newPoster);
-        onChange(newPoster, deletedFileId);
+        setPoster(posterBaru);
+        onChange(posterBaru, deletedFileId);
 
-        return { url: newPoster.url, fileId: newPoster.fileId };
+        return posterBaru;
       },
-
       clearPending: () => {
         if (pendingRef.current) {
           URL.revokeObjectURL(pendingRef.current.previewUrl);
@@ -145,30 +130,33 @@ const ImageKitEventUpload = forwardRef<
         }
       },
     }),
-    [poster, onChange],
+    [onChange, poster],
   );
 
   const handleFiles = (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    setValidationError(null);
+    const file = files?.[0];
+    if (!file) return;
 
-    // Hanya ambil file pertama; poster event bersifat tunggal
-    const file = files[0];
+    setValidationError(null);
     const pesan = cekFileGambar(file);
     if (pesan) {
       setValidationError(pesan);
       return;
     }
 
-    // Staging: buat preview, belum upload ke ImageKit
-    const tempId = `upload-${crypto.randomUUID()}`;
-    const previewUrl = URL.createObjectURL(file);
-    setPending({ tempId, file, previewUrl });
+    if (pendingRef.current) {
+      URL.revokeObjectURL(pendingRef.current.previewUrl);
+    }
+    setPending({
+      tempId: `upload-${crypto.randomUUID()}`,
+      file,
+      previewUrl: URL.createObjectURL(file),
+    });
   };
 
   const handleRemovePending = () => {
-    setPending((prev) => {
-      if (prev) URL.revokeObjectURL(prev.previewUrl);
+    setPending((previous) => {
+      if (previous) URL.revokeObjectURL(previous.previewUrl);
       return null;
     });
   };
@@ -179,10 +167,6 @@ const ImageKitEventUpload = forwardRef<
     onChange(null, deletedFileId);
   };
 
-  const handleCancelUpload = (tempId: string) => {
-    setUploadQueue((prev) => prev.filter((q) => q.tempId !== tempId));
-  };
-
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -191,12 +175,7 @@ const ImageKitEventUpload = forwardRef<
         </label>
         <span className="text-xs text-slate-500">
           {poster ? "1 poster tersimpan" : "Belum ada poster"}
-          {pending && (
-            <span className="text-amber-600">
-              {" "}
-              ({pending.file.name} menunggu)
-            </span>
-          )}
+          {pending && <span className="text-amber-600"> ({pending.file.name} menunggu)</span>}
         </span>
       </div>
 
@@ -209,7 +188,6 @@ const ImageKitEventUpload = forwardRef<
         onTutupError={() => setValidationError(null)}
       />
 
-      {/* Poster Staging (belum diupload) */}
       {pending && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -223,18 +201,17 @@ const ImageKitEventUpload = forwardRef<
               Hapus
             </button>
           </div>
-
-          <div className="relative bg-white border-2 border-amber-400 ring-2 ring-amber-100 rounded-xl overflow-hidden">
+          <div className="relative overflow-hidden rounded-xl border-2 border-amber-400 bg-white ring-2 ring-amber-100">
             <div className="aspect-video bg-slate-100">
-              {/* Preview blob: URL lokal, tidak didukung next/image. */}
+              {/* URL preview lokal tidak didukung next/image. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={pending.previewUrl}
-                alt="Poster event (staging)"
-                className="w-full h-full object-cover"
+                alt="Poster event yang menunggu unggah"
+                className="h-full w-full object-cover"
               />
             </div>
-            <div className="px-3 py-2 text-xs text-slate-500 bg-amber-50 border-t border-amber-100">
+            <div className="border-t border-amber-100 bg-amber-50 px-3 py-2 text-xs text-slate-500">
               {pending.file.name} — akan diunggah saat event disimpan
             </div>
           </div>
@@ -243,11 +220,14 @@ const ImageKitEventUpload = forwardRef<
 
       <AntreanUnggah
         items={uploadQueue}
-        onBatal={handleCancelUpload}
+        onBatal={(tempId) =>
+          setUploadQueue((previous) =>
+            previous.filter((item) => item.tempId !== tempId),
+          )
+        }
         gridClassName="grid grid-cols-1 gap-3"
       />
 
-      {/* Poster Tersimpan (sudah di ImageKit) */}
       {poster && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -261,14 +241,14 @@ const ImageKitEventUpload = forwardRef<
               Hapus Poster
             </button>
           </div>
-
-          <div className="relative bg-white border-2 border-blue-500 ring-2 ring-blue-200 rounded-xl overflow-hidden">
+          <div className="relative overflow-hidden rounded-xl border-2 border-blue-500 bg-white ring-2 ring-blue-200">
             <div className="aspect-video bg-slate-100">
+              {/* URL ImageKit berasal dari data event sehingga tidak memakai next/image. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={poster.url}
                 alt="Poster event"
-                className="w-full h-full object-cover"
+                className="h-full w-full object-cover"
               />
             </div>
           </div>

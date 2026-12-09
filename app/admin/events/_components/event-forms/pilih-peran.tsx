@@ -1,14 +1,12 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { isPeranWw, LABEL_PERAN_WW, PERAN_WW } from "@/features/event/types";
 import type { EventTampilan } from "@/features/event/types";
 
-/**
- * Pilihan peran WW (dropdown: narasumber/peserta/mitra/lainnya) untuk form event admin.
- * Jika memilih "Lainnya", muncul input teks untuk peran custom.
- * TUGAS 3.3 (#191): tambah prop `required` agar dropdown wajib dipilih.
- */
 type PilihPeranProps = {
   /** Error message dari server, jika ada. */
   error?: string;
@@ -22,7 +20,8 @@ type PilihPeranProps = {
 
 /**
  * Pilihan peran WW (dropdown: narasumber/peserta/mitra/lainnya) untuk form event admin.
- * Jika memilih "Lainnya", muncul input teks untuk peran custom.
+ * Jika memilih "Lainnya", muncul isian teks untuk peran kustom.
+ * Isian memakai Field, Select, dan Input dari components/ui.
  */
 export function PilihPeran({
   error,
@@ -30,7 +29,6 @@ export function PilihPeran({
   event,
   required = true,
 }: PilihPeranProps) {
-  const idGalat = useId();
   const nilaiBenar = nilaiPeran ?? event?.peranWw ?? "";
   const isCustom = nilaiBenar !== "" && !isPeranWw(nilaiBenar);
   const [showCustom, setShowCustom] = useState(isCustom);
@@ -46,18 +44,13 @@ export function PilihPeran({
   };
 
   return (
-    <fieldset
-      className="md:col-span-2"
-      aria-describedby={error ? idGalat : undefined}
-    >
-      <legend className="text-sm font-medium text-waste">Peran WW</legend>
-      <div className="mt-2 flex flex-col gap-2">
-        <select
+    <div className="md:col-span-2 flex flex-col gap-2">
+      <Field label="Peran WW" error={error}>
+        <Select
           name="peranWw"
           required={required}
           defaultValue={isCustom ? "lainnya" : nilaiBenar}
           onChange={handleChange}
-          className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
         >
           <option value="">Pilih peran...</option>
           {PERAN_WW.map((peran) => (
@@ -66,24 +59,20 @@ export function PilihPeran({
             </option>
           ))}
           <option value="lainnya">Lainnya</option>
-        </select>
-        {showCustom && (
-          <input
+        </Select>
+      </Field>
+      {showCustom && (
+        <Field label="Peran WW lainnya">
+          <Input
             type="text"
             name="peranWwCustom"
             value={customValue}
             onChange={(e) => setCustomValue(e.target.value)}
             placeholder="Tulis peran WW di sini..."
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
             maxLength={100}
           />
-        )}
-      </div>
-      {error && (
-        <p id={idGalat} className="mt-1.5 text-xs font-medium text-red-600">
-          {error}
-        </p>
+        </Field>
       )}
-    </fieldset>
+    </div>
   );
 }
