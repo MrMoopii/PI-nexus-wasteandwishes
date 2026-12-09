@@ -5,6 +5,10 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { jalurKembaliAman, tambahCallbackUrl } from "@/lib/callback-url";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 
 /**
  * Form daftar akun dengan email dan password. Setelah berhasil, pengguna diarahkan ke halaman
@@ -28,16 +32,6 @@ export default function RegisterForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-
-    if (password !== confirmPassword) {
-      setError("Password dan konfirmasi password tidak sama");
-      return;
-    }
-
-    if (password.length < 8) {
-      setError("Password minimal 8 karakter");
-      return;
-    }
 
     setLoading(true);
 
@@ -76,159 +70,99 @@ export default function RegisterForm() {
           <p className="text-gray-600 mt-2">Buat akun baru</p>
         </div>
 
-        {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg">
-            {error}
-          </div>
-        )}
+        {error && <Alert varian="gagal" className="mb-6">{error}</Alert>}
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          <div>
-            <label
-              htmlFor="username"
-              className="block text-sm font-medium text-gray-700 mb-2"
-            >
-              Username Akun
-            </label>
-            <input
+          <Field label="Username Akun">
+            <Input
               id="username"
               type="text"
               value={username}
               onChange={(e) => setName(e.target.value)}
               required
-              className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="rawEmail"
-              className="block text-sm font-medium text-gray-700 mb-2"
-            >
-              Email
-            </label>
-            <input
+          <Field label="Email">
+            <Input
               id="rawEmail"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="password"
-              className="block text-sm font-medium text-gray-700 mb-2"
-            >
-              Password
-            </label>
-            <input
+          <Field label="Password">
+            <Input
               id="password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={8}
-              className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
               placeholder="Minimal 8 karakter"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="confirmPassword"
-              className="block text-sm font-medium text-gray-700 mb-2"
-            >
-              Konfirmasi Password
-            </label>
-            <input
+          <Field label="Konfirmasi Password">
+            <Input
               id="confirmPassword"
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
-              className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
               placeholder="••••••••"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="username"
-              className="block text-sm font-medium text-gray-700 mb-2"
-            >
-              Nama Lengkap
-            </label>
-            <input
+          <Field label="Nama Lengkap">
+            <Input
               id="namaPelanggan"
               type="text"
               value={namaPelanggan}
               onChange={(e) => setNamaPelanggan(e.target.value)}
               required
-              className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="nomorTelp"
-              className="block text-sm font-medium text-gray-700 mb-2"
-            >
-              Nomor Telepon
-            </label>
-            <input
+          <Field label="Nomor Telepon">
+            <Input
               id="nomorTelp"
               type="text"
               value={nomorTelp}
               onChange={(e) => setNomorTelp(e.target.value)}
               required
-              className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="alamat"
-              className="block text-sm font-medium text-gray-700 mb-2"
-            >
-              Alamat
-            </label>
-            <input
+          <Field label="Alamat">
+            <Input
               id="alamat"
               type="text"
               value={alamat}
               onChange={(e) => setAlamat(e.target.value)}
               required
-              className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="tanggalLahir"
-              className="block text-sm font-medium text-gray-700 mb-2"
-            >
-              Tanggal Lahir
-            </label>
-            <input
+          <Field label="Tanggal Lahir">
+            <Input
               id="tanggalLahir"
               type="date"
               value={tanggalLahir}
               onChange={(e) => setTanggalLahir(e.target.value)}
               required
-              className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
             />
-          </div>
+          </Field>
 
-          <button
+          <Button
             type="submit"
             disabled={loading}
-            className="w-full bg-teal-600 text-white py-3 rounded-lg font-semibold hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full"
           >
             {loading ? "Memuat..." : "Daftar"}
-          </button>
+          </Button>
         </form>
 
         <p className="mt-6 text-center text-gray-600">

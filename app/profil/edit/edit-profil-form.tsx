@@ -4,7 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { updateProfil } from "./actions";
 import Link from "next/link";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
+/** Form edit profil dengan isian tersimpan dan navigasi kembali ke halaman profil. */
 export default function EditProfilForm({
   email,
   username: initialUsername,
@@ -91,121 +97,78 @@ export default function EditProfilForm({
         </div>
 
         {error && (
-          <div className="mb-6 rounded-sm border border-red-300 bg-red-50 p-4 text-[0.95rem] text-red-700">
-            {error}
-          </div>
+          <Alert varian="gagal" className="mb-6">{error}</Alert>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          <div>
-            <label
-              htmlFor="email"
-              className="mb-2 block text-[0.66rem] uppercase tracking-[0.16em] text-[#93A0B2]"
-            >
-              Email
-            </label>
-            <input
+          <Field label="Email">
+            <Input
               id="email"
               type="email"
               value={email}
               readOnly
-              className="h-12 w-full rounded-sm border border-[#DDE7F2] bg-[#DDE7F2] px-4 text-[0.95rem] text-[#5B6879] outline-none"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="username"
-              className="mb-2 block text-[0.66rem] uppercase tracking-[0.16em] text-[#93A0B2]"
-            >
-              Username
-            </label>
-            <input
+          <Field label="Username">
+            <Input
               id="username"
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
-              className="h-12 w-full rounded-sm border border-[#B9CDE5] bg-white px-4 text-[0.95rem] text-[#1B2233] outline-none transition-colors focus:border-[#4A6E96] focus:ring-2 focus:ring-[#4A6E96]/20"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="namaPelanggan"
-              className="mb-2 block text-[0.66rem] uppercase tracking-[0.16em] text-[#93A0B2]"
-            >
-              Nama Lengkap
-            </label>
-            <input
+          <Field label="Nama Lengkap">
+            <Input
               id="namaPelanggan"
               type="text"
               value={namaPelanggan}
               onChange={(e) => setNamaPelanggan(e.target.value)}
               required
-              className="h-12 w-full rounded-sm border border-[#B9CDE5] bg-white px-4 text-[0.95rem] text-[#1B2233] outline-none transition-colors focus:border-[#4A6E96] focus:ring-2 focus:ring-[#4A6E96]/20"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="nomorTelp"
-              className="mb-2 block text-[0.66rem] uppercase tracking-[0.16em] text-[#93A0B2]"
-            >
-              Nomor Telepon
-            </label>
-            <input
+          <Field label="Nomor Telepon">
+            <Input
               id="nomorTelp"
               type="text"
               value={nomorTelp}
               onChange={(e) => setNomorTelp(e.target.value)}
               required
-              className="h-12 w-full rounded-sm border border-[#B9CDE5] bg-white px-4 text-[0.95rem] text-[#1B2233] outline-none transition-colors focus:border-[#4A6E96] focus:ring-2 focus:ring-[#4A6E96]/20"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="alamat"
-              className="mb-2 block text-[0.66rem] uppercase tracking-[0.16em] text-[#93A0B2]"
-            >
-              Alamat
-            </label>
-            <textarea
+          <Field label="Alamat">
+            <Textarea
               id="alamat"
               value={alamat}
               onChange={(e) => setAlamat(e.target.value)}
               required
               rows={3}
-              className="w-full rounded-sm border border-[#B9CDE5] bg-white px-4 py-3 text-[0.95rem] text-[#1B2233] outline-none transition-colors focus:border-[#4A6E96] focus:ring-2 focus:ring-[#4A6E96]/20"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="tanggalLahir"
-              className="mb-2 block text-[0.66rem] uppercase tracking-[0.16em] text-[#93A0B2]"
-            >
-              Tanggal Lahir
-            </label>
-            <input
+          <Field label="Tanggal Lahir">
+            <Input
               id="tanggalLahir"
               type="date"
               value={tanggalLahir}
               onChange={(e) => setTanggalLahir(e.target.value)}
               required
-              className="h-12 w-full rounded-sm border border-[#B9CDE5] bg-white px-4 text-[0.95rem] text-[#1B2233] outline-none transition-colors focus:border-[#4A6E96] focus:ring-2 focus:ring-[#4A6E96]/20"
             />
-          </div>
+          </Field>
 
           <div className="flex flex-wrap gap-4 pt-4">
-            <button
+            <Button
               type="submit"
+              varian="utama"
               disabled={loading}
-              className="flex h-11 flex-1 items-center justify-center rounded-sm border border-[#B9CDE5] bg-white px-6 text-[0.78rem] font-light uppercase tracking-[0.15em] text-[#4A6E96] shadow-[0_6px_18px_-6px_rgba(27,34,51,0.3)] backdrop-blur-[10px] transition-colors hover:border-[#4A6E96] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex-1"
             >
               {loading ? "Menyimpan..." : "Simpan Perubahan"}
-            </button>
+            </Button>
             <Link
               href="/profil"
               className="flex h-11 items-center justify-center rounded-sm border border-[rgba(150,177,208,0.5)] bg-transparent px-6 text-[0.78rem] font-light uppercase tracking-[0.15em] text-[#5B6879] transition-colors hover:border-[#4A6E96] hover:text-[#4A6E96]"
