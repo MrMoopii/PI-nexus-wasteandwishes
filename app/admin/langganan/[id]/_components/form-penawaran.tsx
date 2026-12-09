@@ -4,14 +4,14 @@ import { useActionState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   kirimPenawaran,
   type HasilKirimPenawaran,
 } from "@/features/langganan/actions/admin";
 import type { NilaiIsianPenawaran } from "@/features/langganan/validasi/admin";
-
-const KELAS_ISIAN =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-(--hx-accent) focus:outline-none focus:ring-1 focus:ring-(--hx-accent) aria-invalid:border-red-500";
 
 // Nilai sama dengan hari_pengambilan di database: 1 = Senin sampai 5 = Jumat.
 const HARI_KERJA = [
@@ -60,7 +60,7 @@ export function FormPenawaran({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Harga per 30 hari (Rp)" error={galat.harga?.[0]}>
-          <input
+          <Input
             name="harga"
             type="number"
             inputMode="numeric"
@@ -68,22 +68,20 @@ export function FormPenawaran({
             step={1}
             required
             defaultValue={nilai.harga}
-            className={KELAS_ISIAN}
           />
         </Field>
         <Field label="Jenis pelanggan" error={galat.jenisPelanggan?.[0]}>
-          <select
+          <Select
             name="jenisPelanggan"
             required
             defaultValue={nilai.jenisPelanggan ?? ""}
-            className={KELAS_ISIAN}
           >
             <option value="" disabled>
               Pilih jenis pelanggan
             </option>
             <option value="reguler">Reguler</option>
             <option value="mou">MOU</option>
-          </select>
+          </Select>
         </Field>
       </div>
 
@@ -116,20 +114,10 @@ export function FormPenawaran({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Jam mulai" error={galat.jamMulai?.[0]}>
-          <input
-            name="jamMulai"
-            type="time"
-            defaultValue={nilai.jamMulai}
-            className={KELAS_ISIAN}
-          />
+          <Input name="jamMulai" type="time" defaultValue={nilai.jamMulai} />
         </Field>
         <Field label="Jam selesai" error={galat.jamSelesai?.[0]}>
-          <input
-            name="jamSelesai"
-            type="time"
-            defaultValue={nilai.jamSelesai}
-            className={KELAS_ISIAN}
-          />
+          <Input name="jamSelesai" type="time" defaultValue={nilai.jamSelesai} />
         </Field>
       </div>
       <p className="-mt-2 text-xs text-gray-500">
@@ -137,7 +125,7 @@ export function FormPenawaran({
       </p>
 
       <Field label="Jumlah ember per pengambilan" error={galat.jumlahEmber?.[0]}>
-        <input
+        <Input
           name="jumlahEmber"
           type="number"
           inputMode="numeric"
@@ -146,7 +134,6 @@ export function FormPenawaran({
           step={1}
           required
           defaultValue={nilai.jumlahEmber}
-          className={KELAS_ISIAN}
         />
       </Field>
       <p className="-mt-2 text-xs text-gray-500">
@@ -154,12 +141,11 @@ export function FormPenawaran({
       </p>
 
       <Field label="Catatan untuk pelanggan (opsional)" error={galat.catatan?.[0]}>
-        <textarea
+        <Textarea
           name="catatan"
           rows={3}
           maxLength={1000}
           defaultValue={nilai.catatan}
-          className={KELAS_ISIAN}
         />
       </Field>
 

@@ -4,12 +4,11 @@ import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { ubahTertunda } from "@/features/kunjungan/actions/tertunda";
 import type { HasilPencatatan } from "@/features/kunjungan/actions/pencatatan";
 import { tanggalPalingLambatMin } from "@/features/kunjungan/validasi/pencatatan";
-
-const KELAS_ISIAN =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-(--hx-accent) focus:outline-none focus:ring-1 focus:ring-(--hx-accent) aria-invalid:border-red-500";
 
 type FormUbahTertundaProps = {
   idKunjungan: number;
@@ -43,34 +42,33 @@ export function FormUbahTertunda({
     <form action={aksi} noValidate className="space-y-3">
       <input type="hidden" name="idKunjungan" value={idKunjungan} />
       <Field label="Alasan tertunda" error={gagal?.galat?.alasan?.[0]}>
-        <textarea
+        <Textarea
           name="alasan"
           rows={2}
           maxLength={300}
           required
           value={isiAlasan}
           onChange={(event) => setIsiAlasan(event.target.value)}
-          className={KELAS_ISIAN}
         />
       </Field>
       <Field
         label="Tanggal paling lambat"
         error={gagal?.galat?.tanggalPalingLambat?.[0]}
       >
-        <input
+        <Input
           type="date"
           name="tanggalPalingLambat"
           min={tanggalPalingLambatMin(tanggal)}
           required
           value={isiTanggal}
           onChange={(event) => setIsiTanggal(event.target.value)}
-          className={KELAS_ISIAN}
         />
       </Field>
       {hasil?.ok === true && <Alert varian="sukses">{hasil.pesan}</Alert>}
       {gagal && <Alert varian="gagal">{gagal.pesan}</Alert>}
       <Button
         type="submit"
+        varian="edit"
         disabled={
           sedangMenyimpan ||
           isiAlasan.trim() === "" ||
