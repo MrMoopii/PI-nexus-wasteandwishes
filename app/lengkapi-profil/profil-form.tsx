@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { lengkapiProfil } from "./actions";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 
 /**
  * Form melengkapi profil setelah login Google pertama. Setelah tersimpan, pengguna diarahkan
@@ -61,115 +65,71 @@ export default function ProfilForm({
             <p className="text-gray-600 mt-2">Lengkapi profil Anda</p>
           </div>
 
-          {error && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg">
-              {error}
-            </div>
-          )}
+          {error && <Alert varian="gagal" className="mb-6">{error}</Alert>}
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <input
+            <Field label="Email">
+              <Input
                 id="email"
                 type="email"
                 value={email}
                 readOnly
-                className=" bg-gray-100"
               />
-            </div>
+            </Field>
 
-            <div>
-              <label
-                htmlFor="username"
-                className="block text-sm font-medium text-gray-700 mb-2"
-              >
-                Username Akun
-              </label>
-              <input
+            <Field label="Username Akun">
+              <Input
                 id="username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
-                className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
               />
-            </div>
+            </Field>
 
-            <div>
-              <label
-                htmlFor="namaPelanggan"
-                className="block text-sm font-medium text-gray-700 mb-2"
-              >
-                Nama Lengkap
-              </label>
-              <input
+            <Field label="Nama Lengkap">
+              <Input
                 id="namaPelanggan"
                 type="text"
                 value={namaPelanggan}
                 onChange={(e) => setNamaPelanggan(e.target.value)}
                 required
-                className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
               />
-            </div>
+            </Field>
 
-            <div>
-              <label
-                htmlFor="nomorTelp"
-                className="block text-sm font-medium text-gray-700 mb-2"
-              >
-                Nomor Telepon
-              </label>
-              <input
+            <Field label="Nomor Telepon">
+              <Input
                 id="nomorTelp"
                 type="text"
                 value={nomorTelp}
                 onChange={(e) => setNomorTelp(e.target.value)}
                 required
-                className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
               />
-            </div>
+            </Field>
 
-            <div>
-              <label
-                htmlFor="alamat"
-                className="block text-sm font-medium text-gray-700 mb-2"
-              >
-                Alamat
-              </label>
-              <input
+            <Field label="Alamat">
+              <Input
                 id="alamat"
                 type="text"
                 value={alamat}
                 onChange={(e) => setAlamat(e.target.value)}
                 required
-                className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
               />
-            </div>
+            </Field>
 
-            <div>
-              <label
-                htmlFor="tanggalLahir"
-                className="block text-sm font-medium text-gray-700 mb-2"
-              >
-                Tanggal Lahir
-              </label>
-              <input
+            <Field label="Tanggal Lahir">
+              <Input
                 id="tanggalLahir"
                 type="date"
                 value={tanggalLahir}
                 onChange={(e) => setTanggalLahir(e.target.value)}
                 required
-                className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
               />
-            </div>
+            </Field>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-teal-600 text-white py-3 rounded-lg font-semibold hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
-            >
+            <Button type="submit" disabled={loading} className="w-full">
               {loading ? "Memuat..." : "Simpan Profil"}
-            </button>
+            </Button>
           </form>
         </div>
       </div>

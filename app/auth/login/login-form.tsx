@@ -5,6 +5,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { jalurKembaliAman, tambahCallbackUrl } from "@/lib/callback-url";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Alert } from "@/components/ui/alert";
 
 const LAST_ACTIVITY_KEY = "waste-wishes:last-activity";
 
@@ -104,20 +108,17 @@ export default function LoginForm() {
           <p className="text-gray-600 mt-2">Selamat datang kembali</p>
         </div>
 
-        {pesan && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg">
-            {pesan}
-          </div>
-        )}
+        {pesan && <Alert varian="gagal" className="mb-6">{pesan}</Alert>}
 
-        <button
+        <Button
           type="button"
+          varian="garis"
           onClick={handleGoogleLogin}
           disabled={loading}
-          className="w-full flex items-center justify-center gap-3 px-4 py-3 border-2 border-gray-300 rounded-lg font-semibold text-gray-700 hover:bg-gray-50 transition disabled:opacity-50 disabled:cursor-not-allowed mb-6"
+          className="mb-6 w-full"
         >
           Lanjutkan dengan Google
-        </button>
+        </Button>
 
         <div className="relative mb-6">
           <div className="absolute inset-0 flex items-center">
@@ -130,49 +131,35 @@ export default function LoginForm() {
 
         {/* Email/Password Form */}
         <form onSubmit={handleSubmit} className="space-y-5">
-          <div>
-            <label
-              htmlFor="email"
-              className="block text-sm font-medium text-gray-700 mb-2"
-            >
-              Email
-            </label>
-            <input
+          <Field label="Email">
+            <Input
               id="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
               placeholder="nama@email.com"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label
-              htmlFor="password"
-              className="block text-sm font-medium text-gray-700 mb-2"
-            >
-              Password
-            </label>
-            <input
+          <Field label="Password">
+            <Input
               id="password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="w-full px-4 py-3 bg-white text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition"
               placeholder="••••••••"
             />
-          </div>
+          </Field>
 
-          <button
+          <Button
             type="submit"
             disabled={loading}
-            className="w-full bg-teal-600 text-white py-3 rounded-lg font-semibold hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full"
           >
             {loading ? "Memuat..." : "Masuk"}
-          </button>
+          </Button>
         </form>
 
         <p className="mt-6 text-center text-gray-600">
