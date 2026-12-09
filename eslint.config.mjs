@@ -30,43 +30,6 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  // Pengecualian sementara: hanya peringatan, bukan error.
-  // Berisi file yang sudah melebihi 300 baris sebelum aturan ini dibuat
-  // (23 Nov 2026). File di sini TIDAK boleh bertambah panjang.
-  // Setelah sebuah file dipecah, hapus namanya dari daftar ini.
-  // Jangan menambah file baru ke daftar ini.
-  {
-    files: [
-      "components/admin/ImageKitUpload.tsx",
-      "components/admin/ImageKitEventUpload.tsx",
-      "components/event-slider/EventSlider.tsx",
-      "app/about/page.tsx",
-    ],
-    rules: {
-      "max-lines": ["warn", BATAS_BARIS],
-    },
-  },
-  // Pengecualian sementara untuk `as`: hanya peringatan, bukan error.
-  // Berisi file yang sudah memakai `as` sebelum aturan ini dibuat (1 Des 2026).
-  // Jangan menambah `as` baru di file ini. Setelah `as` di sebuah file dihapus,
-  // hapus namanya dari daftar ini. Jangan menambah file baru ke daftar ini.
-  {
-    files: [
-      "app/admin/produk/actions.ts",
-      "auth.config.ts",
-      "lib/auth.ts",
-      "components/admin/ImageKitUpload.tsx",
-      "components/admin/ImageKitEventUpload.tsx",
-      "components/event-slider/EventSlider.tsx",
-      "components/header/ProfileDropdown.tsx",
-    ],
-    rules: {
-      "@typescript-eslint/consistent-type-assertions": [
-        "warn",
-        { assertionStyle: "never" },
-      ],
-    },
-  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
