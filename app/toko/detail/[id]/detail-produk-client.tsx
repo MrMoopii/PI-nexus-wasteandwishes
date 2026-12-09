@@ -104,6 +104,8 @@ export default function DetailProdukClient({
           <section className="rounded-2xl border border-(--hx-pastel)/60 bg-white/80 p-6">
             <div className="flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-(--hx-sunk)">
               {produkUtama.gambarUrl ? (
+                // Gambar dari URL database bisa dari domain mana pun, yang tidak didukung next/image.
+                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={produkUtama.gambarUrl}
                   alt={produkUtama.namaProduk}
@@ -248,6 +250,8 @@ export default function DetailProdukClient({
                 >
                   <div className="mb-4 flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-(--hx-sunk)">
                     {item.gambarUrl ? (
+                      // Gambar dari URL database bisa dari domain mana pun, yang tidak didukung next/image.
+                      // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={item.gambarUrl}
                         alt={item.namaProduk}

@@ -14,6 +14,7 @@ import {
 } from "@/features/event/actions/admin";
 import type { EventTampilan } from "@/features/event/types";
 import type { IsianEvent } from "@/features/event/validasi/admin";
+import { DialogBatalEvent } from "./dialog-batal-event";
 import { InputEvent } from "./event-forms/input-field";
 import { PilihPeran } from "./event-forms/pilih-peran";
 import { StatusSelect } from "./event-forms/status-select";
@@ -46,16 +47,15 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
   const gagal = hasil?.ok === false ? hasil : null;
 
   // Saat gagal, tampilkan lagi yang diketik; selain itu nilai tersimpan (ubah) atau kosong (tambah).
-  const nilai = gagal?.nilai ?? {};
+  // Setelah perubahan dibuang, ketikan dari percobaan gagal tidak dipakai lagi.
+  const [dibuang, setDibuang] = useState(false);
+  const nilai = dibuang ? {} : (gagal?.nilai ?? {});
   const nilaiTeks = (nama: IsianEvent, bawaan: string) => nilai[nama] ?? bawaan;
 
   // Poster yang tersimpan.
-  const [poster, setPoster] = useState<PosterItem | null>(() => {
-    if (event?.gambarUrl) {
-      return { url: event.gambarUrl, fileId: "" };
-    }
-    return null;
-  });
+  const posterTersimpan = (): PosterItem | null =>
+    event?.gambarUrl ? { url: event.gambarUrl, fileId: "" } : null;
+  const [poster, setPoster] = useState(posterTersimpan);
   const [deletedFileId, setDeletedFileId] = useState<string | null>(null);
   const uploadRef = useRef<ImageKitEventUploadHandle>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -64,7 +64,7 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
   // Key unik untuk memaksa remount form dan membersihkan semua state klien
   // (poster ImageKit, hasil useActionState, formValid) setiap kali halaman
   // dibuka, supaya form buat event baru selalu bersih.
-  const [formKey] = useState(() => crypto.randomUUID());
+  const [formKey, setFormKey] = useState(() => crypto.randomUUID());
 
   // Track apakah form sudah diubah (dirty) untuk Konfirmasi Batal.
   const [isDirty, setIsDirty] = useState(false);
@@ -91,7 +91,7 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
 
   useEffect(() => {
     periksaValiditas();
-  }, []);
+  }, [formKey]);
 
   // Redirect ke halaman Data Event dengan notifikasi sukses setelah simpan berhasil.
   useEffect(() => {
@@ -101,7 +101,20 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
     }
   }, [hasil, router, fromTab]);
 
+  // router.push tidak membuang state halaman (cacheComponents menyimpannya),
+  // jadi isian dan poster dikembalikan dulu sebelum pindah.
+  const buangPerubahan = () => {
+    setShowKonfirmasiBatal(false);
+    setIsDirty(false);
+    setDibuang(true);
+    setPoster(posterTersimpan());
+    setDeletedFileId(null);
+    setFormKey(crypto.randomUUID());
+    router.push(`/admin/events?tab=${fromTab}`);
+  };
+
   const aksiDenganPoster = async (formData: FormData) => {
+    setDibuang(false);
     const hasPending = uploadRef.current?.hasPending() ?? false;
     const uploaded = await uploadRef.current?.flushPending();
     if (hasPending && !uploaded) return;
@@ -251,39 +264,11 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
         </div>
       </form>
 
-      {/* Dialog Konfirmasi Batal - muncul jika form dirty dan user klik Batal */}
       {showKonfirmasiBatal && (
-        <div className="fixed inset-0 z-50 bg-background/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg shadow-lg max-w-md w-full border border-slate-200">
-            <div className="px-6 py-4 border-b border-slate-200 bg-white">
-              <h3 className="text-lg font-bold text-slate-800">Batalkan Perubahan?</h3>
-            </div>
-            <div className="px-6 py-4">
-              <p className="text-slate-600">
-                Perubahan yang Anda buat belum disimpan. Jika keluar sekarang, semua perubahan akan hilang.
-              </p>
-            </div>
-            <div className="px-6 py-4 border-t border-slate-200 flex gap-3">
-              <button
-                type="button"
-                onClick={() => setShowKonfirmasiBatal(false)}
-                className="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium"
-              >
-                Tetap Di Sini
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowKonfirmasiBatal(false);
-                  window.location.href = `/admin/events?tab=${fromTab}`;
-                }}
-                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
-              >
-                Biarkan Hilang
-              </button>
-            </div>
-          </div>
-        </div>
+        <DialogBatalEvent
+          onTetap={() => setShowKonfirmasiBatal(false)}
+          onBuang={buangPerubahan}
+        />
       )}
     </>
   );

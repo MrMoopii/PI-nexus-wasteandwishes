@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId } from "react";
+import { useActionState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -40,7 +40,6 @@ export function FormHariLibur({ hariIni, hariLibur }: FormHariLiburProps) {
     HasilAksiHariLibur | null,
     FormData
   >(hariLibur ? ubahHariLibur : tambahHariLibur, null);
-  const idGalatAturan = useId();
   const gagal = hasil?.ok === false ? hasil : null;
 
   // Saat gagal, tampilkan lagi yang diketik; selain itu nilai tersimpan (ubah) atau kosong (tambah).

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import FadeInOnMount from "@/components/FadeInOnMount";
 import AnimatedCounter from "./animated-counter";
 
@@ -31,9 +32,12 @@ export function AboutStorySection() {
         <div className="grid md:grid-cols-2 gap-8 lg:gap-12 items-center">
           <div className="order-2 md:order-1">
             <div className="relative rounded-2xl overflow-hidden border border-(--hx-pastel)/60 shadow-[0_8px_30px_rgb(27,34,51,0.04)]">
-              <img
+              <Image
                 src="/img/tentang-kami/team.jpg"
                 alt="Tim Waste & Wishes di lapangan"
+                width={1842}
+                height={2304}
+                sizes="(max-width: 768px) 100vw, 552px"
                 className="w-full h-auto object-cover"
               />
               <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-2xl" />
