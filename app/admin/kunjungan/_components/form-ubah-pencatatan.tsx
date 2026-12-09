@@ -5,13 +5,11 @@ import { ImageKitReportUpload } from "@/components/admin/ImageKitReportUpload";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import {
   ubahPencatatan,
   type HasilPencatatan,
 } from "@/features/kunjungan/actions/pencatatan";
-
-const KELAS_ISIAN =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-(--hx-accent) focus:outline-none focus:ring-1 focus:ring-(--hx-accent) aria-invalid:border-red-500";
 
 type FotoBukti = { url: string; fileId: string };
 
@@ -59,7 +57,7 @@ export function FormUbahPencatatan({
       <input type="hidden" name="fotoBuktiFileId" value={foto?.fileId ?? ""} />
 
       <Field label="Jumlah ember" error={gagal?.galat?.jumlahEmber?.[0]}>
-        <input
+        <Input
           type="number"
           name="jumlahEmber"
           min={0}
@@ -67,7 +65,6 @@ export function FormUbahPencatatan({
           required
           value={jumlah}
           onChange={(event) => setJumlah(event.target.value)}
-          className={KELAS_ISIAN}
         />
       </Field>
 
@@ -87,7 +84,7 @@ export function FormUbahPencatatan({
 
       {bolehUbahBerat && (
         <Field label="Berat (kg)" error={gagal?.galat?.beratKg?.[0]}>
-          <input
+          <Input
             type="number"
             name="beratKg"
             min={0}
@@ -95,14 +92,13 @@ export function FormUbahPencatatan({
             required
             value={berat}
             onChange={(event) => setBerat(event.target.value)}
-            className={KELAS_ISIAN}
           />
         </Field>
       )}
 
       {hasil?.ok === true && <Alert varian="sukses">{hasil.pesan}</Alert>}
       {gagal && <Alert varian="gagal">{gagal.pesan}</Alert>}
-      <Button type="submit" disabled={sedangMenyimpan || !bolehSimpan} className="w-full">
+      <Button type="submit" varian="edit" disabled={sedangMenyimpan || !bolehSimpan} className="w-full">
         {sedangMenyimpan ? "Menyimpan…" : "Simpan perubahan"}
       </Button>
     </form>

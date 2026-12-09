@@ -83,9 +83,10 @@ async function DaftarEvent({
           <Link
             key={namaTab}
             href={`?tab=${namaTab}`}
+            aria-current={tab === namaTab ? "page" : undefined}
             className={`px-6 py-4 text-sm font-medium ${
               tab === namaTab
-                ? "border-b-2 border-(--hx-accent) text-(--hx-accent)"
+                ? "border-b-2 border-action text-action"
                 : "text-gray-500 hover:text-gray-700"
             }`}
           >

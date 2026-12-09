@@ -154,7 +154,7 @@ export function FormToko({
       </label>
 
       <div className="flex items-center justify-end gap-4 border-t border-gray-200 pt-6">
-        <Button type="submit" disabled={sedangMenyimpan || hasil?.ok === true}>
+        <Button type="submit" varian={toko ? "edit" : "utama"} disabled={sedangMenyimpan || hasil?.ok === true}>
           {sedangMenyimpan
             ? "Menyimpan…"
             : hasil?.ok === true

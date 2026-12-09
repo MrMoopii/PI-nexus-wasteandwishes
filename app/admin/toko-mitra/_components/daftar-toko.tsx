@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { DialogKonfirmasi } from "@/components/ui/dialog-konfirmasi";
 import { hapusToko } from "@/features/toko-mitra/actions/admin";
 import type { TokoAdminTampilan } from "@/features/toko-mitra/queries/admin";
@@ -54,7 +55,7 @@ export function DaftarToko({ tokoList }: DaftarTokoProps) {
         </div>
         <Link
           href="/admin/toko-mitra/tambah"
-          className="rounded-lg bg-waste px-4 py-2 text-sm font-semibold text-white transition hover:bg-waste-dark"
+          className="rounded-lg bg-action px-4 py-2 text-sm font-semibold text-white transition hover:bg-action-dark"
         >
           Tambah Toko
         </Link>
@@ -113,18 +114,17 @@ export function DaftarToko({ tokoList }: DaftarTokoProps) {
                     <div className="flex items-center justify-end gap-2">
                       <Link
                         href={`/admin/toko-mitra/edit/${toko.idToko}`}
-                        className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50"
+                        className="rounded-lg bg-yellow-400 px-3 py-1.5 text-xs font-medium text-gray-900 transition-colors hover:bg-yellow-300"
                       >
-                        Edit
+                        Ubah
                       </Link>
-                      <button
-                        type="button"
+                      <Button
+                        varian="bahaya"
                         onClick={() => setDipilih(toko)}
                         disabled={sedangMemproses}
-                        className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
                       >
                         Hapus
-                      </button>
+                      </Button>
                     </div>
                   </td>
                 </tr>

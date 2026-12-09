@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { keDraftEvent } from "@/features/event/actions/status";
 import { PopupNotifikasi } from "./popup-notifikasi";
 
@@ -50,29 +51,30 @@ export function TombolKeDraftEvent({
   return (
     <>
       <div className="relative inline-flex group">
-        <button
-          type="button"
-          onClick={handleChangeToDraft}
+        <Button
+          varian="garis"
           aria-label={`Ubah ke draft event ${eventNama}`}
+          title="Ubah ke draft"
           disabled={isChanging}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-(--hx-ink-6, #e5e7eb) bg-white text-(--hx-ink-2) shadow-xs cursor-pointer transition-all disabled:opacity-50 hover:bg-gray-50"
+          onClick={handleChangeToDraft}
+          className="inline-flex h-9 w-9 items-center justify-center px-0! py-0!"
         >
           {/* Ikon panah ke kiri (undo) versi inline, tanpa menambah dependensi. */}
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="h-4 w-4"
-          aria-hidden="true"
-        >
-          <path d="M19 12H5" />
-          <path d="M12 19l-7-7 7-7" />
-        </svg>
-      </button>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-4 w-4"
+            aria-hidden="true"
+          >
+            <path d="M19 12H5" />
+            <path d="M12 19l-7-7 7-7" />
+          </svg>
+        </Button>
       <span className="absolute -top-9 left-1/2 -translate-x-1/2 z-20 inline-block px-2 py-1 text-xs text-white bg-gray-900/90 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none backdrop-blur-sm">
         Draft
       </span>

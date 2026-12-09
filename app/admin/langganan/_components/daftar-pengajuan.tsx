@@ -20,12 +20,12 @@ type Props = {
   statusAktif?: StatusPengajuan;
 };
 
-/** Kelas tautan tab; tab aktif memakai warna aksen admin. */
+/** Kelas tautan tab; tab aktif memakai warna aksi agar teks putih tetap >= 4,5:1. */
 function kelasTab(aktif: boolean): string {
   return `rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
     aktif
-      ? "border-(--hx-accent) bg-(--hx-accent) text-white"
-      : "border-gray-200 bg-white text-gray-600 hover:border-(--hx-accent)/50 hover:text-(--hx-accent)"
+      ? "border-action bg-action text-white"
+      : "border-gray-500 bg-white text-gray-600 hover:border-action hover:text-action"
   }`;
 }
 
@@ -130,7 +130,7 @@ export function DaftarPengajuan({
                   <td className="p-4">
                     <Link
                       href={`/admin/langganan/${baris.idPengajuan}`}
-                      className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:border-(--hx-accent)/50 hover:text-(--hx-accent)"
+                      className="rounded-lg border border-waste px-3 py-1.5 text-xs font-semibold text-waste transition-colors hover:bg-waste/10"
                     >
                       Detail
                     </Link>

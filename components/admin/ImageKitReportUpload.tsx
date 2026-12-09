@@ -170,7 +170,7 @@ export function ImageKitReportUpload({
           setSedangDrag(false);
           void unggah(event.dataTransfer.files[0]);
         }}
-        className={`flex min-h-36 w-full flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-5 text-center transition-colors ${sedangDrag ? "border-blue-500 bg-blue-50" : "border-slate-400 hover:bg-slate-100"} disabled:cursor-not-allowed disabled:opacity-60`}
+        className={`flex min-h-36 w-full flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-5 text-center transition-colors ${sedangDrag ? "border-blue-500 bg-blue-50" : "border-slate-500 hover:bg-slate-100"} disabled:cursor-not-allowed disabled:opacity-60`}
       >
         <input
           ref={inputRef}

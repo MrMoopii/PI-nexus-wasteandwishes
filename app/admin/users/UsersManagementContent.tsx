@@ -1,33 +1,63 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Alert } from "@/components/ui/alert";
+import { DialogKonfirmasi } from "@/components/ui/dialog-konfirmasi";
+import { DialogUbahPengguna } from "./_components/dialog-ubah-pengguna";
+import { FilterPengguna } from "./_components/filter-pengguna";
+import { StatistikPengguna } from "./_components/statistik-pengguna";
 import { TabelPengguna } from "./_components/tabel-pengguna";
-import { FormEditPengguna } from "./_components/form-edit-pengguna";
-import { RingkasanPengguna } from "./_components/ringkasan-pengguna";
-import type { User, UserStats } from "./_components/tipe-pengguna";
+import {
+  isDaftarPengguna,
+  isStatistikPengguna,
+  type Pengguna,
+  type StatistikPengguna as Statistik,
+} from "./_components/tipe-pengguna";
 
-/** Halaman admin Data Pengguna: cari, filter peran, ubah, dan hapus pengguna lewat API admin. */
+const STATISTIK_AWAL: Statistik = {
+  total: 0,
+  adminCount: 0,
+  subscribedCount: 0,
+};
+
+/** Pesan `error` dari respons JSON route API, atau pesan cadangan yang diberikan. */
+function pesanError(data: unknown, cadangan: string): string {
+  if (
+    typeof data === "object" &&
+    data !== null &&
+    "error" in data &&
+    typeof data.error === "string"
+  ) {
+    return data.error;
+  }
+  return cadangan;
+}
+
+/**
+ * Isi halaman Data Pengguna: memuat daftar pengguna, filter, tabel, dialog ubah,
+ * dan konfirmasi hapus. Data diambil lewat route API admin yang sudah memanggil
+ * requireAdmin(); halaman ini hanya mengatur tampilan.
+ */
 export default function UsersManagementContent() {
-  const [userList, setUserList] = useState<User[]>([]);
-  const [stats, setStats] = useState<UserStats>({
-    total: 0,
-    adminCount: 0,
-    subscribedCount: 0,
-  });
-  const [loading, setLoading] = useState(true);
+  const [daftarPengguna, setDaftarPengguna] = useState<Pengguna[]>([]);
+  const [statistik, setStatistik] = useState<Statistik>(STATISTIK_AWAL);
+  const [memuatAwal, setMemuatAwal] = useState(true);
+  const [memuat, setMemuat] = useState(false);
+  const [gagalMuat, setGagalMuat] = useState(false);
   const [search, setSearch] = useState("");
   const [role, setRole] = useState("");
-  const [menuUserId, setMenuUserId] = useState<number | null>(null);
-  const [editingUser, setEditingUser] = useState<User | null>(null);
-  const [actionError, setActionError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [gagalMuat, setGagalMuat] = useState(false);
-  const [memuat, setMemuat] = useState(false);
+  const [penggunaDiubah, setPenggunaDiubah] = useState<Pengguna | null>(null);
+  const [pesanAksi, setPesanAksi] = useState("");
+  const [sedangMenyimpan, setSedangMenyimpan] = useState(false);
+  const [sedangMenghapus, setSedangMenghapus] = useState(false);
+  const [penggunaDihapus, setPenggunaDihapus] = useState<Pengguna | null>(null);
 
+  // Muat ulang daftar setiap kata kunci atau peran berubah. Request yang
+  // dibatalkan bukan kegagalan (CONTRIBUTING 9.6).
   useEffect(() => {
     const controller = new AbortController();
 
-    const fetchData = async () => {
+    async function muatData() {
       try {
         setMemuat(true);
         setGagalMuat(false);
@@ -35,17 +65,32 @@ export default function UsersManagementContent() {
         if (search) params.set("search", search);
         if (role) params.set("role", role);
 
-        const [usersRes, statsRes] = await Promise.all([
+        const [responsPengguna, responsStatistik] = await Promise.all([
           fetch(`/api/admin/users?${params}`, { signal: controller.signal }),
           fetch("/api/admin/users/stats", { signal: controller.signal }),
         ]);
 
-        if (!usersRes.ok || !statsRes.ok)
+        if (!responsPengguna.ok || !responsStatistik.ok) {
           throw new Error("Data pengguna gagal dimuat");
-        const usersData = await usersRes.json();
-        const statsData = await statsRes.json();
-        setUserList(usersData.users || []);
-        setStats(statsData);
+        }
+        const dataPengguna: unknown = await responsPengguna.json();
+        const dataStatistik: unknown = await responsStatistik.json();
+        // 1. Bentuk respons yang tidak sesuai dianggap gagal memuat, supaya
+        //    data lama tidak tampil seolah-olah masih terbaru.
+        if (
+          typeof dataPengguna !== "object" ||
+          dataPengguna === null ||
+          !("users" in dataPengguna) ||
+          !isDaftarPengguna(dataPengguna.users)
+        ) {
+          throw new Error("Bentuk data pengguna tidak dikenali");
+        }
+        if (!isStatistikPengguna(dataStatistik)) {
+          throw new Error("Bentuk statistik pengguna tidak dikenali");
+        }
+        // 2. Simpan hasil yang sudah lolos pemeriksaan tipe.
+        setDaftarPengguna(dataPengguna.users);
+        setStatistik(dataStatistik);
       } catch (error) {
         if (!controller.signal.aborted) {
           console.error("Error fetching data:", error);
@@ -53,82 +98,90 @@ export default function UsersManagementContent() {
         }
       } finally {
         if (!controller.signal.aborted) {
-          setLoading(false);
+          setMemuatAwal(false);
           setMemuat(false);
         }
       }
-    };
+    }
 
-    fetchData();
+    void muatData();
     return () => controller.abort();
   }, [search, role]);
 
-  async function saveUser(event: React.FormEvent<HTMLFormElement>) {
+  /** Menyimpan perubahan data pengguna lewat route API admin. */
+  async function simpanPengguna(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editingUser) return;
-    setSaving(true);
-    setActionError("");
+    if (!penggunaDiubah) return;
+    setSedangMenyimpan(true);
+    setPesanAksi("");
     try {
-      const response = await fetch(`/api/admin/users/${editingUser.id}`, {
+      const respons = await fetch(`/api/admin/users/${penggunaDiubah.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          namaPelanggan: editingUser.namaPelanggan,
-          username: editingUser.username,
-          email: editingUser.email,
-          peran: editingUser.peran,
+          namaPelanggan: penggunaDiubah.namaPelanggan,
+          username: penggunaDiubah.username,
+          email: penggunaDiubah.email,
+          peran: penggunaDiubah.peran,
         }),
       });
-      if (!response.ok)
-        throw new Error(
-          (await response.json()).error || "Gagal menyimpan perubahan.",
-        );
-      setUserList((current) =>
-        current.map((user) =>
-          user.id === editingUser.id ? editingUser : user,
+      if (!respons.ok) {
+        const data: unknown = await respons.json();
+        throw new Error(pesanError(data, "Gagal menyimpan perubahan."));
+      }
+      setDaftarPengguna((sebelumnya) =>
+        sebelumnya.map((pengguna) =>
+          pengguna.id === penggunaDiubah.id ? penggunaDiubah : pengguna,
         ),
       );
-      setEditingUser(null);
+      setPenggunaDiubah(null);
     } catch (error) {
-      setActionError(
+      setPesanAksi(
         error instanceof Error ? error.message : "Gagal menyimpan perubahan.",
       );
     } finally {
-      setSaving(false);
+      setSedangMenyimpan(false);
     }
   }
 
-  async function deleteUser(user: User) {
-    if (
-      !window.confirm(
-        `Hapus pengguna ${user.namaPelanggan}? Tindakan ini tidak dapat dibatalkan.`,
-      )
-    )
-      return;
-    setActionError("");
+  /** Menghapus pengguna setelah admin mengonfirmasi lewat DialogKonfirmasi. */
+  async function hapusPengguna() {
+    // Tolak klik ganda selagi permintaan hapus pertama masih berjalan.
+    if (!penggunaDihapus || sedangMenghapus) return;
+    setPesanAksi("");
+    setSedangMenghapus(true);
     try {
-      const response = await fetch(`/api/admin/users/${user.id}`, {
+      const respons = await fetch(`/api/admin/users/${penggunaDihapus.id}`, {
         method: "DELETE",
       });
-      if (!response.ok)
-        throw new Error(
-          (await response.json()).error || "Gagal menghapus pengguna.",
-        );
-      setUserList((current) => current.filter((item) => item.id !== user.id));
-      const statsResponse = await fetch("/api/admin/users/stats");
-      if (statsResponse.ok) setStats(await statsResponse.json());
-      setMenuUserId(null);
+      if (!respons.ok) {
+        const data: unknown = await respons.json();
+        throw new Error(pesanError(data, "Gagal menghapus pengguna."));
+      }
+      setDaftarPengguna((sebelumnya) =>
+        sebelumnya.filter((pengguna) => pengguna.id !== penggunaDihapus.id),
+      );
+      const responsStatistik = await fetch("/api/admin/users/stats");
+      if (responsStatistik.ok) {
+        const dataStatistik: unknown = await responsStatistik.json();
+        if (isStatistikPengguna(dataStatistik)) {
+          setStatistik(dataStatistik);
+        }
+      }
+      setPenggunaDihapus(null);
     } catch (error) {
-      setActionError(
+      setPesanAksi(
         error instanceof Error ? error.message : "Gagal menghapus pengguna.",
       );
+    } finally {
+      setSedangMenghapus(false);
     }
   }
 
-  if (loading) {
+  if (memuatAwal) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600"></div>
+      <div className="flex h-64 items-center justify-center">
+        <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-teal-600" />
       </div>
     );
   }
@@ -137,77 +190,75 @@ export default function UsersManagementContent() {
     <div className="font-(family-name:--font-plus-jakarta-sans)">
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900">Data Pengguna</h1>
-        <p className="text-gray-600 mt-1">Kelola semua pengguna aplikasi</p>
+        <p className="mt-1 text-gray-600">Kelola semua pengguna aplikasi</p>
       </div>
 
-      <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 mb-6">
-        <div className="flex flex-col md:flex-row gap-4">
-          <div className="relative flex-1">
-            <input
-              type="text"
-              placeholder="Cari berdasarkan nama atau email..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition-colors pr-24"
-            />
-            <span
-              aria-live="polite"
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"
-            >
-              Memuat...
-            </span>
-          </div>
-          <select
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            className="w-full cursor-pointer md:w-48 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition-colors"
-          >
-            <option value="">Semua Peran</option>
-            <option value="user">User</option>
-            <option value="admin">Admin</option>
-          </select>
-        </div>
-      </div>
+      <FilterPengguna
+        search={search}
+        role={role}
+        memuat={memuat}
+        onSearchChange={setSearch}
+        onRoleChange={setRole}
+      />
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-        {actionError && (
-          <p
-            role="alert"
-            className="border-b border-red-200 bg-red-50 px-5 py-3 text-sm text-red-700"
-          >
-            {actionError}
-          </p>
-        )}
-        <TabelPengguna
-          userList={userList}
-          memuat={memuat}
-          gagalMuat={gagalMuat}
-          menuUserId={menuUserId}
-          onUbahMenu={setMenuUserId}
-          onEdit={(user) => {
-            setEditingUser({ ...user });
-            setMenuUserId(null);
-          }}
-          onHapus={(user) => void deleteUser(user)}
-        />
-      </div>
+      {pesanAksi && !penggunaDiubah && !penggunaDihapus && (
+        <Alert varian="gagal" className="mb-4">
+          {pesanAksi}
+        </Alert>
+      )}
 
-      {editingUser && (
-        <FormEditPengguna
-          editingUser={editingUser}
-          actionError={actionError}
-          saving={saving}
-          onUbah={setEditingUser}
-          onSimpan={saveUser}
-          onTutup={() => setEditingUser(null)}
+      <TabelPengguna
+        daftar={daftarPengguna}
+        memuat={memuat}
+        gagalMuat={gagalMuat}
+        onUbah={setPenggunaDiubah}
+        onMintaHapus={(pengguna) => {
+          setPesanAksi("");
+          setPenggunaDihapus(pengguna);
+        }}
+      />
+
+      <StatistikPengguna statistik={statistik} />
+
+      {penggunaDiubah && (
+        <DialogUbahPengguna
+          pengguna={penggunaDiubah}
+          pesanGagal={pesanAksi}
+          sedangMenyimpan={sedangMenyimpan}
+          onUbah={setPenggunaDiubah}
+          onSimpan={simpanPengguna}
           onBatal={() => {
-            setEditingUser(null);
-            setActionError("");
+            setPenggunaDiubah(null);
+            setPesanAksi("");
           }}
         />
       )}
 
-      <RingkasanPengguna stats={stats} />
+      {penggunaDihapus && (
+        <DialogKonfirmasi
+          judul="Hapus pengguna"
+          peringatan="Tindakan ini tidak dapat dibatalkan."
+          labelKonfirmasi="Hapus"
+          onKonfirmasi={hapusPengguna}
+          onBatal={() => {
+            setPenggunaDihapus(null);
+            setPesanAksi("");
+          }}
+        >
+          <p>
+            Yakin ingin menghapus pengguna{" "}
+            <strong>{penggunaDihapus.namaPelanggan || "tanpa nama"}</strong>?
+          </p>
+          {pesanAksi && (
+            <p role="alert" className="mt-3 font-medium text-red-700">
+              {pesanAksi}
+            </p>
+          )}
+          {sedangMenghapus && (
+            <p className="mt-2 text-sm text-gray-600">Menghapus…</p>
+          )}
+        </DialogKonfirmasi>
+      )}
     </div>
   );
 }

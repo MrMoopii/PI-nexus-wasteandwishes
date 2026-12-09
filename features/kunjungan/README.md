@@ -39,13 +39,13 @@ File dipisah per proses supaya setiap pemilik kode tugas memegang file sendiri (
 | `queries/jadwal-pelanggan.ts`  | `getPelangganPolaAktif()`: pelanggan aktif beserta kesepakatan di `data_langganan.pengajuan_id` (2.8), polanya, dan versi `diperbarui_pada`. `bacaPetaHariLibur()` untuk aksi ubah pola. Hanya admin | 2.7, 2.8 |
 | `actions/ubah-pola.ts`         | `ubahPolaJadwal()`: catat perubahan, perbarui pola, batalkan dan buat ulang kunjungan. Hanya untuk pengajuan yang ditunjuk `data_langganan.pengajuan_id` (2.8) | 2.7, 2.8   |
 | `validasi/ubah-pola.ts`        | `skemaUbahPola`, `IsianUbahPola`, `NilaiIsianUbahPola`, `GalatIsianUbahPola`            | 2.7        |
-| `app/admin/hari-libur/`        | Halaman admin hari libur: tambah, daftar mendatang, ubah, hapus                        | 2.2        |
-| `app/admin/jadwal-kunjungan/`  | Halaman admin jadwal kunjungan: filter tanggal atau nama instansi, tabel hanya-baca dengan status | 2.2        |
-| `app/admin/jadwal-pelanggan/`  | Halaman admin ubah pola jadwal tetap pelanggan aktif                                   | 2.7, 2.8   |
-| `app/admin/kunjungan/`         | Halaman admin pencatatan harian: daftar per tanggal, catat ember/foto, catat berat, tandai tertunda | 2.3 |
+| `app/admin/hari-libur/`        | Halaman admin hari libur: tambah, daftar mendatang, ubah, hapus. Isian memakai `Input`/`Select` di `Field`; hapus memakai `DialogKonfirmasi` (4.8) | 2.2, 4.8 |
+| `app/admin/jadwal-kunjungan/`  | Halaman admin jadwal kunjungan: filter tanggal atau nama instansi, tabel hanya-baca dengan status. Isian filter memakai `Input`/`Select` di `Field` (4.8) | 2.2, 4.8 |
+| `app/admin/jadwal-pelanggan/`  | Halaman admin ubah pola jadwal tetap pelanggan aktif. Isian memakai `Input`/`Textarea` di `Field`; tombol simpan bergaya `edit` (4.8) | 2.7, 2.8, 4.8 |
+| `app/admin/kunjungan/`         | Halaman admin pencatatan harian: daftar per tanggal, catat ember/foto, catat berat, tandai tertunda. Isian memakai `Input`/`Textarea` di `Field`; tombol batalkan penundaan bergaya `bahaya` (4.8) | 2.3, 4.8 |
 | `app/tracker/`                 | Tracker utama: status hari ini, pemberitahuan, jadwal mendatang, dan riwayat | 2.4 |
 | `app/tracker/laporan/`         | Halaman terpisah untuk form laporan dan Permintaan saya | mandiri |
-| `app/admin/kendala/`           | Halaman admin laporan kendala: kotak masuk tiga kelompok dengan form tanggapan, riwayat "Terakhir ditanggapi" | 2.6 |
+| `app/admin/kendala/`           | Halaman admin laporan kendala: kotak masuk tiga kelompok dengan form tanggapan, riwayat "Terakhir ditanggapi". Isian memakai `Textarea`/`Input` di `Field`; tolak memakai `DialogKonfirmasi` (4.8) | 2.6, 4.8 |
  
 `types.ts` berisi `STATUS_KUNJUNGAN`, `JENIS_LAPORAN`, `STATUS_LAPORAN`, dan `ATURAN_HARI_LIBUR`, masing-masing dengan tipe, `LABEL_…`, dan pemeriksa `is…()` tanpa `as`. Tipe tampilannya `KunjunganTampilan`, `LaporanKendalaTampilan`, `HariLiburTampilan`, dan `PerubahanJadwalTampilan`, diturunkan dari skema (kolom `numeric` menjadi `number`, `id_user` tidak ikut).
  

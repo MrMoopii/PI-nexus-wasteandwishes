@@ -3,6 +3,7 @@
 import { signOut } from "next-auth/react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
 
 export default function AdminLogoutPage() {
   const [loading, setLoading] = useState(false);
@@ -29,22 +30,22 @@ export default function AdminLogoutPage() {
           Apakah Anda yakin ingin keluar?
         </p>
         <div className="flex gap-4">
-          <button
-            type="button"
+          <Button
+            varian="bahaya"
             onClick={handleLogout}
             disabled={loading}
-            className="flex-1 rounded-lg bg-red-600 px-4 py-3 font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+            className="flex-1"
           >
             {loading ? "Memuat..." : "Ya, Keluar"}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            varian="garis"
             onClick={() => router.push("/admin")}
             disabled={loading}
-            className="flex-1 rounded-lg border border-gray-400 bg-gray-100 px-4 py-3 font-semibold text-gray-900 transition hover:bg-white disabled:opacity-50"
+            className="flex-1"
           >
             Batal
-          </button>
+          </Button>
         </div>
       </div>
     </section>

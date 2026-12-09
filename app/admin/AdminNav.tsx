@@ -31,6 +31,11 @@ const adminNavigation = [
     category: "Laporan",
   },
   { name: "Produk", href: "/admin/produk", category: "Toko" },
+  {
+    name: "Permintaan Produk",
+    href: "/admin/permintaan-produk",
+    category: "Toko",
+  },
   { name: "Mitra Toko", href: "/admin/toko-mitra", category: "Toko" },
   { name: "Kelola Event", href: "/admin/events", category: "Event" },
 ];

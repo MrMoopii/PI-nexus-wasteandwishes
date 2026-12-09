@@ -191,6 +191,7 @@ export default function AdminLayoutClient({
               type="button"
               onClick={toggleTheme}
               aria-label={darkMode ? "Aktifkan tema terang" : "Aktifkan tema gelap"}
+              title={darkMode ? "Aktifkan tema terang" : "Aktifkan tema gelap"}
               aria-pressed={darkMode}
               className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-xl transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             >

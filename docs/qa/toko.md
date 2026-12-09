@@ -655,12 +655,12 @@ WHERE t.status = 'menunggu_bayar'
 - **Peran:** admin
 - **Persiapan data:** satu akun admin, minimal satu permintaan berstatus `baru` (TKO-11), dan satu permintaan berstatus `diproses` (ubah lewat SQL: `UPDATE permintaan_produk SET status='diproses' WHERE id_permintaan=<id>;`).
 - **Langkah:**
-  1. Login sebagai admin, buka `/admin/permintaan-produk`.
+  1. Login sebagai admin, lalu klik **Permintaan Produk** di sidebar (kategori Application, di bawah **Produk**).
   2. Klik tombol filter "Diproses".
   3. Klik tombol filter "Semua".
   4. Klik baris permintaan untuk membuka detail.
 - **Hasil yang diharapkan:**
-  - Langkah 1: daftar menampilkan semua permintaan, lengkap dengan nama produk, jumlah kg, nama pelanggan, status (badge warna), dan waktu update terakhir.
+  - Langkah 1: menu **Permintaan Produk** aktif (juga di halaman detail, dan hanya menu itu). Daftar menampilkan semua permintaan, lengkap dengan nama produk, jumlah kg, nama pelanggan, status (badge warna), dan waktu update terakhir.
   - Langkah 2: hanya permintaan berstatus `diproses` yang tampil; lainnya tidak ada.
   - Langkah 3: semua permintaan tampil kembali.
   - Langkah 4: halaman detail menampilkan produk, jumlah, kontak PIC, alamat, catatan pelanggan, dan catatan admin, serta form ubah status.

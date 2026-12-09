@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
 interface DashboardStats {
   totalUsers: number;
@@ -29,18 +30,16 @@ const initialStats: DashboardStats = {
 
 const numberFormat = new Intl.NumberFormat("id-ID");
 
-function SparklineCard({
+function KartuRingkas({
   label,
-  value,
-  trend,
-  trendLabel,
+  nilai,
+  keterangan,
   colorClass,
   sparklineColor,
 }: {
   label: string;
-  value: string;
-  trend: string;
-  trendLabel: string;
+  nilai: string;
+  keterangan: string;
   colorClass: string;
   sparklineColor: string;
 }) {
@@ -49,22 +48,21 @@ function SparklineCard({
       <div className="flex items-start justify-between">
         <h2 className="text-sm font-medium text-slate-500">{label}</h2>
         <div
+          aria-hidden="true"
           className={`flex h-8 w-8 items-center justify-center rounded-full bg-slate-50 ${colorClass}`}
         >
           ✦
         </div>
       </div>
       <div className="mt-2">
-        <p className="text-3xl font-bold text-slate-800">{value}</p>
-        <div className="mt-2 flex items-center gap-2 text-xs">
-          <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-semibold text-emerald-700">
-            {trend}
-          </span>
-          <span className="text-slate-400">{trendLabel}</span>
-        </div>
+        <p className="text-3xl font-bold text-slate-800">{nilai}</p>
+        <p className="mt-2 text-xs text-slate-500">{keterangan}</p>
       </div>
-      {/* Decorative Sparkline */}
-      <div className="absolute bottom-0 left-0 right-0 h-10 w-full opacity-40">
+      {/* Sparkline dekoratif: tidak membawa data, disembunyikan dari pembaca layar. */}
+      <div
+        aria-hidden="true"
+        className="absolute bottom-0 left-0 right-0 h-10 w-full opacity-40"
+      >
         <svg
           viewBox="0 0 100 25"
           preserveAspectRatio="none"
@@ -81,30 +79,37 @@ export default function AdminDashboardContent() {
   const [stats, setStats] = useState<DashboardStats>(initialStats);
   const [recentUsers, setRecentUsers] = useState<RecentUser[]>([]);
   const [loading, setLoading] = useState(true);
+  // Keadaan gagal dipisah dari memuat (CONTRIBUTING 9.6); tombol "Coba
+  // lagi" menaikkan kunci ini sehingga efek pengambilan ulang jalan.
+  const [gagalMuat, setGagalMuat] = useState(false);
+  const [cobaMuat, setCobaMuat] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     async function fetchData() {
+      setGagalMuat(false);
+      setLoading(true);
       try {
         const [statsRes, usersRes] = await Promise.all([
           fetch("/api/admin/stats", { signal: controller.signal }),
           fetch("/api/admin/recent-users", { signal: controller.signal }),
         ]);
-        const [statsData, usersData] = await Promise.all([
-          statsRes.ok ? statsRes.json() : Promise.resolve(null),
-          usersRes.ok ? usersRes.json() : Promise.resolve(null),
-        ]);
-        if (
-          statsData &&
-          typeof statsData === "object" &&
-          !("error" in statsData)
-        ) {
-          setStats({ ...initialStats, ...statsData });
+        // Respons yang tidak 2xx dianggap gagal, supaya angka nol tidak
+        // ditampilkan seolah-olah itu data yang nyata.
+        if (!statsRes.ok || !usersRes.ok) {
+          throw new Error("Statistik dashboard gagal dimuat");
         }
+        const [statsData, usersData] = await Promise.all([
+          statsRes.json(),
+          usersRes.json(),
+        ]);
+        setStats({ ...initialStats, ...statsData });
         setRecentUsers(Array.isArray(usersData) ? usersData : []);
       } catch (error) {
+        // Request yang dibatalkan saat halaman ditutup bukan kegagalan.
         if (!controller.signal.aborted) {
           console.error("Dashboard error:", error);
+          setGagalMuat(true);
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -114,7 +119,7 @@ export default function AdminDashboardContent() {
     }
     fetchData();
     return () => controller.abort();
-  }, []);
+  }, [cobaMuat]);
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 font-(family-name:--font-plus-jakarta-sans)">
@@ -134,49 +139,55 @@ export default function AdminDashboardContent() {
         </div>
       </div>
 
+      {gagalMuat && (
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4">
+          <p className="text-sm font-medium text-red-700">
+            Gagal memuat data dashboard. Silakan coba lagi.
+          </p>
+          <Button onClick={() => setCobaMuat((n) => n + 1)} className="shrink-0">
+            Coba lagi
+          </Button>
+        </div>
+      )}
+
       {/* Metrics Row */}
       <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-5">
-        <SparklineCard
+        <KartuRingkas
           label="Sampah Organik"
-          value={
-            loading ? "..." : `${Number(stats.wasteThisMonth).toFixed(1)} kg`
+          nilai={
+            loading
+              ? "..."
+              : `${Number(stats.wasteThisMonth).toFixed(1)} kg`
           }
-          trend="+12%"
-          trendLabel="bulan ini"
+          keterangan="bulan ini"
           colorClass="text-blue-500"
           sparklineColor="text-blue-500"
         />
-        <SparklineCard
+        <KartuRingkas
           label="Total Pengguna"
-          value={loading ? "..." : numberFormat.format(stats.totalUsers)}
-          trend="+5"
-          trendLabel="pengguna baru"
+          nilai={loading ? "..." : numberFormat.format(stats.totalUsers)}
+          keterangan="seluruh akun"
           colorClass="text-teal-500"
           sparklineColor="text-teal-400"
         />
-        <SparklineCard
+        <KartuRingkas
           label="Langganan Aktif"
-          value={
-            loading ? "..." : numberFormat.format(stats.activeSubscriptions)
-          }
-          trend="+2.3%"
-          trendLabel="vs bulan lalu"
+          nilai={loading ? "..." : numberFormat.format(stats.activeSubscriptions)}
+          keterangan="pelanggan berlangganan"
           colorClass="text-emerald-500"
           sparklineColor="text-emerald-400"
         />
-        <SparklineCard
+        <KartuRingkas
           label="Total Event"
-          value={loading ? "..." : numberFormat.format(stats.totalEvents)}
-          trend="+1"
-          trendLabel="event tertunda"
+          nilai={loading ? "..." : numberFormat.format(stats.totalEvents)}
+          keterangan="event terdaftar"
           colorClass="text-orange-500"
           sparklineColor="text-orange-400"
         />
-        <SparklineCard
+        <KartuRingkas
           label="Total Produk"
-          value={loading ? "..." : numberFormat.format(stats.totalProducts)}
-          trend="+0"
-          trendLabel="produk tersedia"
+          nilai={loading ? "..." : numberFormat.format(stats.totalProducts)}
+          keterangan="produk di toko"
           colorClass="text-purple-500"
           sparklineColor="text-purple-400"
         />
@@ -209,7 +220,7 @@ export default function AdminDashboardContent() {
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {loading ? (
                   <tr>
-                    <td colSpan={4} className="p-5 text-center text-slate-400">
+                    <td colSpan={4} className="p-5 text-center text-slate-500">
                       Memuat data...
                     </td>
                   </tr>

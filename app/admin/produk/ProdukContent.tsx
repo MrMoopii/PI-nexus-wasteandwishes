@@ -3,9 +3,11 @@
 import { useState, useMemo } from "react";
 import { ProdukForm } from "@/components/admin/ProdukForm";
 import { DeleteProdukDialog } from "@/components/admin/DeleteProdukDialog";
+import { Button } from "@/components/ui/button";
 import type { FotoItem } from "@/components/admin/ImageKitUpload";
-import { konversiProduk, saringProduk } from "./_components/produk-bantuan";
+import { FilterProduk } from "./_components/filter-produk";
 import { KartuProduk } from "./_components/kartu-produk";
+import { konversiProduk } from "./_components/produk-bantuan";
 
 export type ProdukFromDB = {
   idProduk: number;
@@ -37,7 +39,69 @@ export type Produk = {
   fotoList?: FotoItem[];
 };
 
-/** Halaman admin Kelola Produk: filter, etalase, tambah, ubah, dan hapus produk. */
+/** Menyaring produk sesuai kata kunci, waktu, jenis, dan kategori stok. */
+function saringProduk(
+  daftar: Produk[],
+  searchKeyword: string,
+  filterWaktu: string,
+  filterJenis: string,
+  filterKategoriStok: string,
+): Produk[] {
+  return daftar.filter((produk) => {
+    if (
+      searchKeyword &&
+      !produk.nama.toLowerCase().includes(searchKeyword.toLowerCase())
+    ) {
+      return false;
+    }
+
+    if (filterWaktu !== "Semua") {
+      const tanggalDitambahkan = new Date(produk.waktuDitambahkan);
+      const sekarang = new Date();
+
+      if (filterWaktu === "Terbaru") {
+        const hariIni = new Date(
+          sekarang.getFullYear(),
+          sekarang.getMonth(),
+          sekarang.getDate(),
+        );
+        if (tanggalDitambahkan < hariIni) return false;
+      } else if (filterWaktu === "Minggu ini") {
+        const tujuhHariLalu = new Date(sekarang);
+        tujuhHariLalu.setDate(sekarang.getDate() - 7);
+        if (tanggalDitambahkan < tujuhHariLalu) return false;
+      } else if (filterWaktu === "Bulan ini") {
+        const tigapuluhHariLalu = new Date(sekarang);
+        tigapuluhHariLalu.setDate(sekarang.getDate() - 30);
+        if (tanggalDitambahkan < tigapuluhHariLalu) return false;
+      }
+    }
+
+    if (filterJenis !== "Semua" && produk.jenis !== filterJenis) {
+      return false;
+    }
+
+    if (filterKategoriStok === "Satuan" && (produk.stok < 1 || produk.stok > 9)) {
+      return false;
+    }
+    if (
+      filterKategoriStok === "Puluhan" &&
+      (produk.stok < 10 || produk.stok > 99)
+    ) {
+      return false;
+    }
+    if (filterKategoriStok === "Ratusan" && produk.stok < 100) {
+      return false;
+    }
+
+    return true;
+  });
+}
+
+/**
+ * Isi halaman Kelola Produk: filter, etalase kartu produk, form tambah/ubah,
+ * dan konfirmasi hapus. Data produk masuk lewat props dari Server Component.
+ */
 export function ProdukContent({ produkList }: { produkList: ProdukFromDB[] }) {
   const [searchKeyword, setSearchKeyword] = useState("");
   const [filterWaktu, setFilterWaktu] = useState<string>("Semua");
@@ -51,21 +115,21 @@ export function ProdukContent({ produkList }: { produkList: ProdukFromDB[] }) {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deletingProduk, setDeletingProduk] = useState<Produk | null>(null);
 
-  // Konversi data dari database ke format yang dipakai component
+  // Konversi data dari database ke format yang dipakai komponen.
   const produkConverted = useMemo(
     () => konversiProduk(produkList),
     [produkList],
   );
 
-  // Filter produk berdasarkan kriteria
   const filteredProduk = useMemo(
     () =>
-      saringProduk(produkConverted, {
+      saringProduk(
+        produkConverted,
         searchKeyword,
         filterWaktu,
         filterJenis,
         filterKategoriStok,
-      }),
+      ),
     [
       produkConverted,
       searchKeyword,
@@ -75,134 +139,52 @@ export function ProdukContent({ produkList }: { produkList: ProdukFromDB[] }) {
     ],
   );
 
-  // Produk yang ditampilkan (dengan toggle etalase)
   const displayedProduk = showEtalase ? filteredProduk : [];
 
-  const handleAddProduk = () => {
+  function handleAddProduk() {
     setEditingProduk(null);
     setIsFormOpen(true);
-  };
+  }
 
-  const handleEditProduk = (produk: Produk) => {
+  function handleEditProduk(produk: Produk) {
     setEditingProduk(produk);
     setIsFormOpen(true);
-  };
+  }
 
-  const handleDeleteClick = (produk: Produk) => {
+  function handleDeleteClick(produk: Produk) {
     setDeletingProduk(produk);
     setIsDeleteDialogOpen(true);
-  };
+  }
 
   return (
     <div>
-      {/* Header & Actions */}
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">Kelola Produk</h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="mt-1 text-sm text-slate-500">
             Kelola produk yang ditampilkan di halaman toko
           </p>
         </div>
-        <button
-          onClick={handleAddProduk}
-          className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium cursor-pointer"
-        >
-          + Tambah Produk
-        </button>
+        <Button onClick={handleAddProduk}>+ Tambah Produk</Button>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-          {/* Search */}
-          <div className="lg:col-span-2">
-            <label className="block text-sm font-medium text-slate-700 mb-2">
-              Cari Produk
-            </label>
-            <input
-              type="text"
-              placeholder="Nama produk..."
-              value={searchKeyword}
-              onChange={(e) => setSearchKeyword(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+      <FilterProduk
+        searchKeyword={searchKeyword}
+        filterWaktu={filterWaktu}
+        filterJenis={filterJenis}
+        filterKategoriStok={filterKategoriStok}
+        jumlahTampil={filteredProduk.length}
+        showEtalase={showEtalase}
+        onSearchChange={setSearchKeyword}
+        onWaktuChange={setFilterWaktu}
+        onJenisChange={setFilterJenis}
+        onKategoriStokChange={setFilterKategoriStok}
+        onEtalaseChange={setShowEtalase}
+      />
 
-          {/* Filter Waktu */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">
-              Waktu
-            </label>
-            <select
-              value={filterWaktu}
-              onChange={(e) => setFilterWaktu(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="Semua">Semua</option>
-              <option value="Terbaru">Terbaru</option>
-              <option value="Minggu ini">Minggu ini</option>
-              <option value="Bulan ini">Bulan ini</option>
-            </select>
-          </div>
-
-          {/* Filter Jenis */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">
-              Jenis
-            </label>
-            <select
-              value={filterJenis}
-              onChange={(e) => setFilterJenis(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="Semua">Semua</option>
-              <option value="Pupuk">Pupuk</option>
-              <option value="Olahan Maggot">Olahan Maggot</option>
-              <option value="Pakan Ternak">Pakan Ternak</option>
-            </select>
-          </div>
-
-          {/* Filter Kategori Stok */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">
-              Kategori Stok
-            </label>
-            <select
-              value={filterKategoriStok}
-              onChange={(e) => setFilterKategoriStok(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="Semua">Semua</option>
-              <option value="Satuan">Satuan (1-9)</option>
-              <option value="Puluhan">Puluhan (10-99)</option>
-              <option value="Ratusan">Ratusan (100+)</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Toggle Etalase */}
-        <div className="mt-4 flex items-center gap-3">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={showEtalase}
-              onChange={(e) => setShowEtalase(e.target.checked)}
-              className="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
-            />
-            <span className="text-sm font-medium text-slate-700">
-              Tampilkan Etalase Toko
-            </span>
-          </label>
-          <span className="text-sm text-slate-500">
-            ({filteredProduk.length} produk)
-          </span>
-        </div>
-      </div>
-
-      {/* Product Grid */}
       {showEtalase ? (
         displayedProduk.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {displayedProduk.map((produk) => (
               <KartuProduk
                 key={produk.id}
@@ -213,19 +195,18 @@ export function ProdukContent({ produkList }: { produkList: ProdukFromDB[] }) {
             ))}
           </div>
         ) : (
-          <div className="bg-white rounded-lg shadow-sm p-12 text-center">
+          <div className="rounded-lg bg-white p-12 text-center shadow-sm">
             <p className="text-slate-500">
               Tidak ada produk yang sesuai dengan filter
             </p>
           </div>
         )
       ) : (
-        <div className="bg-white rounded-lg shadow-sm p-12 text-center">
+        <div className="rounded-lg bg-white p-12 text-center shadow-sm">
           <p className="text-slate-500">Etalase toko disembunyikan</p>
         </div>
       )}
 
-      {/* Modals */}
       {isFormOpen && (
         <ProdukForm
           key={editingProduk ? `edit-${editingProduk.id}` : "new"}
