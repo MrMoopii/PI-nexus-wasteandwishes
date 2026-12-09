@@ -142,7 +142,7 @@ export function TabelPengguna({
                       onClick={() =>
                         onUbahMenu(menuUserId === user.id ? null : user.id)
                       }
-                      className="user-action-trigger rounded px-2 py-1 text-gray-600 hover:bg-gray-100 hover:text-gray-900 font-semibold tracking-widest"
+                      className="user-action-trigger cursor-pointer rounded px-2 py-1 text-gray-600 hover:bg-gray-100 hover:text-gray-900 font-semibold tracking-widest"
                     >
                       •••
                     </button>
@@ -153,14 +153,14 @@ export function TabelPengguna({
                           onClick={() => {
                             onEdit(user);
                           }}
-                          className="user-action-edit block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                          className="user-action-edit block w-full cursor-pointer px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
                         >
                           Edit
                         </button>
                         <button
                           type="button"
                           onClick={() => onHapus(user)}
-                          className="user-action-delete block w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+                          className="user-action-delete block w-full cursor-pointer px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50"
                         >
                           Hapus
                         </button>

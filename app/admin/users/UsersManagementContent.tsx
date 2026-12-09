@@ -160,7 +160,7 @@ export default function UsersManagementContent() {
           <select
             value={role}
             onChange={(e) => setRole(e.target.value)}
-            className="w-full md:w-48 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition-colors"
+            className="w-full cursor-pointer md:w-48 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition-colors"
           >
             <option value="">Semua Peran</option>
             <option value="user">User</option>

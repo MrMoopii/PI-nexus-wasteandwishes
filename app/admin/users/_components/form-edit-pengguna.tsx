@@ -61,7 +61,7 @@ export function FormEditPengguna({
                   [field]: event.target.value,
                 })
               }
-              className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 font-normal"
+            className="mt-1 w-full cursor-pointer rounded-lg border border-gray-300 px-3 py-2 font-normal"
             />
           </label>
         ))}
@@ -89,14 +89,14 @@ export function FormEditPengguna({
             onClick={() => {
               onBatal();
             }}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700"
+            className="cursor-pointer rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700"
           >
             Batal
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+            className="cursor-pointer rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? "Menyimpan..." : "Simpan"}
           </button>
