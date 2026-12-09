@@ -6,10 +6,12 @@ import {
   updateProduk,
   getFotoProduk,
 } from "@/app/admin/produk/actions";
+import { Button } from "@/components/ui/button";
 import ImageKitUpload, {
   type FotoItem,
   type ImageKitUploadHandle,
 } from "./ImageKitUpload";
+import { ProdukFormKepala } from "./produk-form-kepala";
 import {
   ProdukIsian,
   type IsianProduk,
@@ -209,20 +211,12 @@ export function ProdukForm({ isOpen, onClose, produk }: ProdukFormProps) {
 
   return (
     <div className="fixed inset-0 z-50 bg-background/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-background rounded-lg shadow-lg max-w-3xl w-full max-h-[90vh] overflow-y-auto border border-slate-200">
-        {/* Header */}
-        <div className="sticky top-0 bg-background border-b border-slate-200 px-6 py-4 flex items-center justify-between z-20">
-          <h2 className="text-lg font-bold text-slate-800">
-            {produk ? "Edit Produk" : "Tambah Produk Baru"}
-          </h2>
-          <button
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="text-slate-500 hover:text-slate-700 text-2xl leading-none disabled:opacity-50"
-          >
-            ×
-          </button>
-        </div>
+      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg border border-slate-200 bg-background shadow-lg">
+        <ProdukFormKepala
+          modeUbah={produk !== null}
+          disabled={isSubmitting}
+          onClose={onClose}
+        />
 
         {/* Form Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
@@ -253,26 +247,27 @@ export function ProdukForm({ isOpen, onClose, produk }: ProdukFormProps) {
           />
 
           {/* Actions */}
-          <div className="flex gap-3 pt-4 border-t border-slate-200">
-            <button
-              type="button"
+          <div className="flex gap-3 border-t border-slate-200 pt-4">
+            <Button
+              varian="garis"
               onClick={onClose}
               disabled={isSubmitting}
-              className="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium disabled:opacity-50"
+              className="flex-1"
             >
               Batal
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              varian={produk ? "edit" : "utama"}
               disabled={isSubmitting}
-              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium disabled:opacity-50"
+              className="flex-1"
             >
               {isSubmitting
                 ? "Menyimpan..."
                 : produk
                   ? "Update Produk"
                   : "Tambah Produk"}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

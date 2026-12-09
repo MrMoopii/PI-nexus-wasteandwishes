@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { DialogKonfirmasi } from "@/components/ui/dialog-konfirmasi";
 import { hapusEvent } from "@/features/event/actions/status";
 import { PopupNotifikasi } from "./popup-notifikasi";
 
 /**
- * Tombol hapus event untuk tab ARSIP, dengan dialog konfirmasi sebelum menghapus.
+ * Tombol hapus event untuk tab ARSIP, dengan DialogKonfirmasi sebelum menghapus.
  * Hanya boleh memanggil Server Action hapusEvent untuk event yang statusnya "lalu".
  */
 export function TombolHapusEvent({
@@ -49,11 +51,12 @@ export function TombolHapusEvent({
   return (
     <>
       <div className="relative inline-flex group">
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
+        <Button
+          varian="bahaya"
           aria-label={`Hapus event ${eventNama}`}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-300 bg-white text-red-600 cursor-pointer transition-colors hover:bg-red-50"
+          title="Hapus event"
+          onClick={() => setIsOpen(true)}
+          className="inline-flex h-9 w-9 items-center justify-center px-0! py-0!"
         >
           {/* Ikon tempat sampah versi inline, tanpa menambah dependensi. */}
           <svg
@@ -73,48 +76,27 @@ export function TombolHapusEvent({
             <path d="M10 11v6" />
             <path d="M14 11v6" />
           </svg>
-        </button>
+        </Button>
         <span className="absolute -top-9 left-1/2 -translate-x-1/2 z-20 inline-block px-2 py-1 text-xs text-white bg-gray-900/90 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none backdrop-blur-sm">
           Hapus
         </span>
       </div>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 bg-background/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg shadow-lg max-w-md w-full border border-slate-200">
-            <div className="px-6 py-4 border-b border-slate-200 bg-white">
-              <h3 className="text-lg font-bold text-slate-800">Hapus Event</h3>
-            </div>
-            <div className="px-6 py-4">
-              <p className="text-slate-600">
-                Apakah Anda yakin ingin menghapus event{" "}
-                <span className="font-semibold text-slate-800">{eventNama}</span>?
-              </p>
-              <p className="text-sm text-red-600 mt-2">
-                Tindakan ini tidak dapat dibatalkan.
-              </p>
-            </div>
-            <div className="px-6 py-4 border-t border-slate-200 flex gap-3">
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                disabled={isDeleting}
-                className="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirm}
-                disabled={isDeleting}
-                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50"
-              >
-                {isDeleting ? "Menghapus..." : "Hapus"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <DialogKonfirmasi
+          judul="Hapus Event"
+          peringatan="Tindakan ini tidak dapat dibatalkan."
+          labelKonfirmasi={isDeleting ? "Menghapus..." : "Hapus"}
+          onKonfirmasi={handleConfirm}
+          onBatal={() => setIsOpen(false)}
+        >
+          <p>
+            Apakah Anda yakin ingin menghapus event{" "}
+            <strong>{eventNama}</strong>?
+          </p>
+        </DialogKonfirmasi>
       )}
+
       {popup && (
         <PopupNotifikasi
           open

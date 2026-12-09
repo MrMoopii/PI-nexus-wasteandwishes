@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { aktifkanEvent } from "@/features/event/actions/status";
 import { PopupNotifikasi } from "./popup-notifikasi";
 
@@ -50,29 +51,30 @@ export function TombolAktifkanEvent({
   return (
     <>
       <div className="relative inline-flex group">
-        <button
-          type="button"
-          onClick={handleActivate}
+        <Button
+          varian="utama"
           aria-label={`Aktifkan event ${eventNama}`}
+          title="Aktifkan event"
           disabled={isActivating}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-(--hx-ink-6, #e5e7eb) bg-white text-(--hx-ink-2) shadow-xs cursor-pointer transition-all disabled:opacity-50 hover:bg-gray-50"
+          onClick={handleActivate}
+          className="inline-flex h-9 w-9 items-center justify-center px-0! py-0!"
         >
           {/* Ikon panah ke atas versi inline, tanpa menambah dependensi. */}
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="h-4 w-4"
-          aria-hidden="true"
-        >
-          <path d="M12 5v14" />
-          <path d="m19 12-7-7-7 7" />
-        </svg>
-      </button>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-4 w-4"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14" />
+            <path d="m19 12-7-7-7 7" />
+          </svg>
+        </Button>
       <span className="absolute -top-9 left-1/2 -translate-x-1/2 z-20 inline-block px-2 py-1 text-xs text-white bg-gray-900/90 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none backdrop-blur-sm">
         Aktif
       </span>

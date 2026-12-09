@@ -1,11 +1,11 @@
 import { Button } from "@/components/ui/button";
-
-const KELAS_ISIAN =
-  "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-(--hx-accent) focus:outline-none focus:ring-1 focus:ring-(--hx-accent)";
+import { Input } from "@/components/ui/input";
 
 /**
  * Pemilih tanggal daftar pencatatan. Form GET biasa tanpa JavaScript, supaya
  * tanggal yang dipilih menjadi ?tanggal= di URL dan bisa dibagikan/di-bookmark.
+ * Ini Server Component, jadi label memakai htmlFor eksplisit, bukan Field
+ * (Field memakai useId yang hanya aman di Client Component).
  */
 export function PemilihTanggal({ tanggal }: { tanggal: string }) {
   return (
@@ -18,12 +18,11 @@ export function PemilihTanggal({ tanggal }: { tanggal: string }) {
         <label htmlFor="tanggal" className="text-sm font-medium text-waste">
           Tanggal kunjungan
         </label>
-        <input
+        <Input
           id="tanggal"
           type="date"
           name="tanggal"
           defaultValue={tanggal}
-          className={KELAS_ISIAN}
         />
       </div>
       <Button type="submit">Tampilkan</Button>

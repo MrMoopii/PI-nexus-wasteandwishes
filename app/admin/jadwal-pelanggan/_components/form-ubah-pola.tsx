@@ -4,14 +4,13 @@ import { useActionState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   ubahPolaJadwal,
   type HasilUbahPola,
 } from "@/features/kunjungan/actions/ubah-pola";
 import type { NilaiIsianUbahPola } from "@/features/kunjungan/validasi/ubah-pola";
-
-const KELAS_ISIAN =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-(--hx-accent) focus:outline-none focus:ring-1 focus:ring-(--hx-accent) aria-invalid:border-red-500";
 
 // Nilai sama dengan hari_pengambilan di database: 1 = Senin sampai 5 = Jumat.
 const HARI_KERJA = [
@@ -106,20 +105,10 @@ export function FormUbahPola({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Jam mulai" error={galat.jamMulai?.[0]}>
-          <input
-            name="jamMulai"
-            type="time"
-            defaultValue={nilai.jamMulai}
-            className={KELAS_ISIAN}
-          />
+          <Input name="jamMulai" type="time" defaultValue={nilai.jamMulai} />
         </Field>
         <Field label="Jam selesai" error={galat.jamSelesai?.[0]}>
-          <input
-            name="jamSelesai"
-            type="time"
-            defaultValue={nilai.jamSelesai}
-            className={KELAS_ISIAN}
-          />
+          <Input name="jamSelesai" type="time" defaultValue={nilai.jamSelesai} />
         </Field>
       </div>
       <p className="-mt-2 text-xs text-gray-500">
@@ -127,32 +116,30 @@ export function FormUbahPola({
       </p>
 
       <Field label="Tanggal mulai berlaku" error={galat.berlakuMulai?.[0]}>
-        <input
+        <Input
           name="berlakuMulai"
           type="date"
           min={hariIni}
           required
           defaultValue={nilai.berlakuMulai ?? hariIni}
-          className={KELAS_ISIAN}
         />
       </Field>
 
       <Field label="Alasan perubahan" error={galat.alasan?.[0]}>
-        <textarea
+        <Textarea
           name="alasan"
           rows={3}
           maxLength={1000}
           required
           placeholder="Contoh: Rute kurir berubah mulai bulan depan"
           defaultValue={nilai.alasan}
-          className={KELAS_ISIAN}
         />
       </Field>
       <p className="-mt-2 text-xs text-gray-500">
         Alasan tampil apa adanya ke pelanggan di tracker.
       </p>
 
-      <Button type="submit" disabled={sedangMenyimpan}>
+      <Button type="submit" varian="edit" disabled={sedangMenyimpan}>
         {sedangMenyimpan ? "Menyimpan…" : `Simpan pola ${namaInstansi}`}
       </Button>
     </form>

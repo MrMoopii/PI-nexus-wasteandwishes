@@ -10,7 +10,10 @@ import {
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DialogKonfirmasi } from "@/components/ui/dialog-konfirmasi";
 import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   putuskanPengganti,
   type HasilTanggapan,
@@ -22,7 +25,7 @@ import {
   type KeputusanPengganti,
 } from "@/features/kunjungan/validasi/tanggapi-kendala";
 import { formatTanggal } from "@/lib/format-tanggal";
-import { KELAS_ISIAN, KETERANGAN_TANGGAPAN } from "./form-tanggapan";
+import { KETERANGAN_TANGGAPAN } from "./form-tanggapan";
 import { tanggalPanjang } from "./kartu-laporan";
 
 type FormPenggantiProps = {
@@ -113,6 +116,8 @@ export function FormPengganti({
   );
   const [tanggalLain, setTanggalLain] = useState("");
   const [tanggapan, setTanggapan] = useState("");
+  const [tanyaTolak, setTanyaTolak] = useState(false);
+  const [formDataTolak, setFormDataTolak] = useState<FormData | null>(null);
   const idGalatKeputusan = useId();
 
   const [hasil, aksi, sedangMengirim] = useActionState<
@@ -134,6 +139,21 @@ export function FormPengganti({
   function kirim(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
+    // Tolak tidak bisa dibatalkan setelah tersimpan, jadi minta konfirmasi dulu.
+    if (keputusan === "tolak") {
+      setFormDataTolak(formData);
+      setTanyaTolak(true);
+      return;
+    }
+    startTransition(() => aksi(formData));
+  }
+
+  // Admin menekan "Ya" di dialog tolak: kirim form yang tertahan.
+  function konfirmasiTolak() {
+    if (!formDataTolak) return;
+    setTanyaTolak(false);
+    const formData = formDataTolak;
+    setFormDataTolak(null);
     startTransition(() => aksi(formData));
   }
 
@@ -197,14 +217,13 @@ export function FormPengganti({
           label="Tanggal pengganti"
           error={gagal?.galat?.tanggalPengganti?.[0]}
         >
-          <input
+          <Input
             type="date"
             name="tanggalPengganti"
             min={tanggalPenggantiMin(tanggalDilewati, hariIni)}
             max={akhirLanggananAktif ?? undefined}
             value={tanggalLain}
             onChange={(e) => setTanggalLain(e.target.value)}
-            className={KELAS_ISIAN}
           />
         </Field>
       )}
@@ -213,22 +232,40 @@ export function FormPengganti({
         label="Tanggapan untuk pelanggan"
         error={gagal?.galat?.tanggapan?.[0]}
       >
-        <textarea
+        <Textarea
           name="tanggapan"
           value={tanggapan}
           onChange={(e) => setTanggapan(e.target.value)}
           rows={3}
           maxLength={PANJANG_PESAN_LAPORAN_MAKS}
           placeholder={teks.contoh}
-          className={KELAS_ISIAN}
         />
       </Field>
       <p className="text-xs text-gray-500">{KETERANGAN_TANGGAPAN}</p>
 
       {gagal && <Alert varian="gagal">{gagal.pesan}</Alert>}
-      <Button type="submit" disabled={sedangMengirim}>
+      <Button
+        type="submit"
+        varian={keputusan === "tolak" ? "bahaya" : "utama"}
+        disabled={sedangMengirim}
+      >
         {sedangMengirim ? "Menyimpan…" : teks.tombol}
       </Button>
+
+      {tanyaTolak && (
+        <DialogKonfirmasi
+          judul="Tolak tanggal pengganti"
+          peringatan="Kunjungan asal tetap dilewati dan tidak ada kunjungan pengganti."
+          labelKonfirmasi="Tolak"
+          onKonfirmasi={konfirmasiTolak}
+          onBatal={() => {
+            setTanyaTolak(false);
+            setFormDataTolak(null);
+          }}
+        >
+          <p>Yakin ingin menolak usulan tanggal pengganti ini?</p>
+        </DialogKonfirmasi>
+      )}
     </form>
   );
 }

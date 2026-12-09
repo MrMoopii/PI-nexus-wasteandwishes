@@ -87,7 +87,7 @@ export function DetailPengajuan({
         <div className="flex items-center gap-4">
           <Link
             href="/admin/langganan"
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-600 transition-colors hover:border-(--hx-accent)/50 hover:text-(--hx-accent)"
+            className="inline-flex items-center gap-2 rounded-lg border border-waste px-4 py-2 text-xs font-semibold text-waste transition-colors hover:bg-waste/10"
           >
             <span aria-hidden="true">←</span>
             <span>Kembali</span>

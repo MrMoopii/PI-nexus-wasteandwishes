@@ -7,6 +7,8 @@ import ImageKitEventUpload, {
 } from "@/components/admin/ImageKitEventUpload";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
 import {
   tambahEvent,
   ubahEvent,
@@ -18,7 +20,6 @@ import { DialogBatalEvent } from "./dialog-batal-event";
 import { InputEvent } from "./event-forms/input-field";
 import { PilihPeran } from "./event-forms/pilih-peran";
 import { StatusSelect } from "./event-forms/status-select";
-import { Textarea } from "@/components/ui/textarea";
 
 // Form admin event (kode tugas 3.3). Terpecah ke beberapa subkomponen agar
 // tidak melebihi batas 300 baris (CONTRIBUTING 4.2 no. 9).
@@ -241,15 +242,17 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
         </div>
 
         <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Deskripsi Event (opsional, maksimal 2000 karakter)
-          </label>
-          <Textarea
-            name="deskripsi"
-            defaultValue={nilaiTeks("deskripsi", event?.deskripsi ?? "")}
-            maxLength={2000}
-            placeholder="Tulis deskripsi event di sini..."
-          />
+          <Field
+            label="Deskripsi Event (opsional, maksimal 2000 karakter)"
+            error={gagal?.galat?.deskripsi?.[0]}
+          >
+            <Textarea
+              name="deskripsi"
+              defaultValue={nilaiTeks("deskripsi", event?.deskripsi ?? "")}
+              maxLength={2000}
+              placeholder="Tulis deskripsi event di sini..."
+            />
+          </Field>
         </div>
 
         <div className="flex items-center justify-end gap-4 border-t border-gray-200 pt-6">
@@ -258,7 +261,11 @@ export function FormEvent({ event, fromTab }: FormEventProps) {
             error={gagal?.galat?.statusEvent?.[0]}
             className="w-64"
           />
-          <Button type="submit" disabled={sedangMenyimpan || !formValid}>
+          <Button
+            type="submit"
+            varian={event ? "edit" : "utama"}
+            disabled={sedangMenyimpan || !formValid}
+          >
             {sedangMenyimpan ? "Menyimpan…" : (event ? "Simpan Perubahan" : "Simpan Event")}
           </Button>
         </div>

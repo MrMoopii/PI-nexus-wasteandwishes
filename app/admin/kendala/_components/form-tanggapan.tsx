@@ -5,16 +5,13 @@ import { toast } from "sonner";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
 import {
   tanggapiLaporan,
   type HasilTanggapan,
 } from "@/features/kunjungan/actions/tanggapi-kendala";
 import { PANJANG_PESAN_LAPORAN_MAKS } from "@/features/kunjungan/types";
 import type { IsianTanggapiLaporan } from "@/features/kunjungan/validasi/tanggapi-kendala";
-
-/** Kelas isian form admin kendala, sama dengan form hari libur. */
-export const KELAS_ISIAN =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-(--hx-accent) focus:outline-none focus:ring-1 focus:ring-(--hx-accent) aria-invalid:border-red-500";
 
 /** Pengingat di bawah setiap isian tanggapan, karena teksnya dibaca pelanggan. */
 export const KETERANGAN_TANGGAPAN =
@@ -55,14 +52,13 @@ export function FormTanggapan({ idLaporan, contoh }: FormTanggapanProps) {
         label="Tanggapan untuk pelanggan"
         error={gagal?.galat?.tanggapan?.[0]}
       >
-        <textarea
+        <Textarea
           name="tanggapan"
           value={tanggapan}
-          onChange={(e) => setTanggapan(e.target.value)}
+          onChange={(event) => setTanggapan(event.target.value)}
           rows={3}
           maxLength={PANJANG_PESAN_LAPORAN_MAKS}
           placeholder={contoh}
-          className={KELAS_ISIAN}
         />
       </Field>
       <p className="text-xs text-gray-500">{KETERANGAN_TANGGAPAN}</p>

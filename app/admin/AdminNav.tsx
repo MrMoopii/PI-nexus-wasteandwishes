@@ -66,6 +66,7 @@ export function NavLinks({ activeHref }: { activeHref: string | null }) {
               <li key={item.name}>
                 <Link
                   href={item.href}
+                  aria-current={aktif ? "page" : undefined}
                   className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                     aktif
                       ? "bg-white/10 text-white border-l-2 border-(--hx-accent) rounded-l-none"
@@ -91,6 +92,7 @@ export function NavLinks({ activeHref }: { activeHref: string | null }) {
               <li key={item.name}>
                 <Link
                   href={item.href}
+                  aria-current={aktif ? "page" : undefined}
                   className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                     aktif
                       ? "bg-white/10 text-white border-l-2 border-(--hx-accent) rounded-l-none"

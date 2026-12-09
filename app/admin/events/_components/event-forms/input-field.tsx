@@ -1,10 +1,8 @@
 "use client";
 
 import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import type { IsianEvent } from "@/features/event/validasi/admin";
-
-const KELAS_ISIAN =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-(--hx-accent) focus:outline-none focus:ring-1 focus:ring-(--hx-accent) aria-invalid:border-red-500";
 
 type InputEventProps = {
   /** Nama isian form (sama dengan atribut name di input). */
@@ -44,14 +42,13 @@ export function InputEvent({
 }: InputEventProps) {
   return (
     <Field label={label} error={error} className={className}>
-      <input
+      <Input
         type={tipe}
         name={nama}
         required={required}
         maxLength={maxLength}
         defaultValue={defaultValue}
         placeholder={placeholder}
-        className={KELAS_ISIAN}
       />
     </Field>
   );

@@ -1,10 +1,8 @@
 "use client";
 
 import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import type { IsianTeksToko } from "@/features/toko-mitra/validasi/admin";
-
-const KELAS_ISIAN =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-(--hx-accent) focus:outline-none focus:ring-1 focus:ring-(--hx-accent) aria-invalid:border-red-500";
 
 type InputTokoProps = {
   /** Nama isian form (sama dengan atribut name di input). */
@@ -29,7 +27,8 @@ type InputTokoProps = {
 
 /**
  * Input teks standar untuk form toko mitra admin.
- * Memakai Field UI untuk label, error, dan atribut aksesibilitas.
+ * Memakai Field dan Input dari components/ui untuk label, error, dan
+ * atribut aksesibilitas.
  */
 export function InputToko({
   nama,
@@ -45,14 +44,13 @@ export function InputToko({
   return (
     <div className={`flex flex-col gap-1 ${className ?? ""}`.trim()}>
       <Field label={label} error={error}>
-        <input
+        <Input
           type="text"
           name={nama}
           required={required}
           maxLength={maxLength}
           defaultValue={defaultValue}
           placeholder={placeholder}
-          className={KELAS_ISIAN}
         />
       </Field>
       {petunjuk && <p className="text-xs text-gray-500">{petunjuk}</p>}

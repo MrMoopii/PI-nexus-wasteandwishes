@@ -4,6 +4,8 @@ import { useActionState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   ubahStatusPermintaan,
   type HasilUbahStatus,
@@ -38,9 +40,6 @@ export function FormUbahStatus({ baris }: FormUbahStatusProps) {
   const terkunci = pilihan.length === 0;
   const labelStatus = LABEL_STATUS_PERMINTAAN[baris.status];
 
-  const KELAS_ISIAN =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-(--hx-accent) focus:outline-none focus:ring-1 focus:ring-(--hx-accent) aria-invalid:border-red-500";
-
   return (
     <div
       className={`rounded-xl border border-gray-200 p-5 ${terkunci ? "bg-gray-50" : "bg-white"}`}
@@ -71,37 +70,34 @@ export function FormUbahStatus({ baris }: FormUbahStatusProps) {
 
           {gagal && <Alert varian="gagal">{gagal.pesan}</Alert>}
 
-          <div className="flex items-center gap-4">
-            <Field
-              label="Status baru"
-              error={gagal?.galat?.status?.[0]}
-              className="w-48"
-            >
-              <select name="status" className={KELAS_ISIAN}>
-                {pilihan.map((s) => (
-                  <option key={s} value={s}>
-                    {LABEL_STATUS_PERMINTAAN[s]}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
+          <Field
+            label="Status baru"
+            error={gagal?.galat?.status?.[0]}
+            className="w-48"
+          >
+            <Select name="status">
+              {pilihan.map((s) => (
+                <option key={s} value={s}>
+                  {LABEL_STATUS_PERMINTAAN[s]}
+                </option>
+              ))}
+            </Select>
+          </Field>
 
           <Field
             label="Catatan admin (opsional)"
             error={gagal?.galat?.catatanAdmin?.[0]}
           >
-            <textarea
+            <Textarea
               name="catatanAdmin"
               rows={3}
               maxLength={1000}
               defaultValue={catatanAwal}
               placeholder="Tulis catatan untuk pelanggan atau tim."
-              className={KELAS_ISIAN}
             />
           </Field>
 
-          <Button type="submit" disabled={sedangMengirim}>
+          <Button type="submit" varian="edit" disabled={sedangMengirim}>
             {sedangMengirim ? "Mengirim…" : "Simpan"}
           </Button>
         </form>

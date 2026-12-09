@@ -41,7 +41,7 @@ export function TombolBatalkanTertunda({
       <input type="hidden" name="idKunjungan" value={idKunjungan} />
       <Button
         type="submit"
-        varian="garis"
+        varian="bahaya"
         disabled={sedangMemproses}
         aria-label={`Batalkan penundaan ${namaInstansi}`}
       >

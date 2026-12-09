@@ -1,21 +1,17 @@
 "use client";
 
 import {
-  useState,
-  useRef,
+  forwardRef,
   useCallback,
   useEffect,
   useImperativeHandle,
-  forwardRef,
+  useRef,
+  useState,
 } from "react";
 import { cekFileGambar } from "@/lib/unggah-imagekit";
-import { ZonaUnggah } from "@/components/ui/zona-unggah";
-import {
-  AntreanUnggah,
-  ubahItemAntrean,
-  type ItemAntreanUnggah,
-} from "@/components/ui/antrean-unggah";
+import { AntreanUnggah, ubahItemAntrean, type ItemAntreanUnggah } from "@/components/ui/antrean-unggah";
 import { KartuFoto } from "@/components/ui/kartu-foto";
+import { ZonaUnggah } from "@/components/ui/zona-unggah";
 import { geserFoto, jadikanFotoUtama, normalisasiFoto } from "./urutan-foto";
 import type { FotoItem, ImageKitUploadHandle } from "./tipe-foto-produk";
 import { unggahSemuaFotoProduk } from "./unggah-foto-produk";
@@ -41,9 +37,8 @@ const JUDUL_BAGIAN =
 const GRID_FOTO = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4";
 
 /**
- * Pengelola foto produk di form admin: foto tersimpan, foto baru yang menunggu unggah
- * (staging), urutan, dan foto utama. Foto baru baru diunggah saat form memanggil
- * `flushPending()` lewat ref, jadi produk yang batal disimpan tidak meninggalkan file.
+ * Mengelola foto produk tersimpan dan foto staging pada form admin.
+ * Upload baru hanya dijalankan oleh `flushPending()` setelah form siap disimpan.
  */
 const ImageKitUpload = forwardRef<ImageKitUploadHandle, ImageKitUploadProps>(
   function ImageKitUpload({ existingPhotos, onChange, disabled = false }, ref) {
@@ -55,10 +50,9 @@ const ImageKitUpload = forwardRef<ImageKitUploadHandle, ImageKitUploadProps>(
     const pendingRef = useRef<PendingFile[]>([]);
     pendingRef.current = pending;
 
-    // Bersihkan preview object URL saat unmount
     useEffect(() => {
       return () => {
-        pendingRef.current.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+        pendingRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
       };
     }, []);
 
@@ -71,28 +65,24 @@ const ImageKitUpload = forwardRef<ImageKitUploadHandle, ImageKitUploadProps>(
       [onChange],
     );
 
-    // EKSPOSE VIA REF — dipanggil form parent
     useImperativeHandle(
       ref,
       () => ({
         getPendingFiles: () =>
-          pendingRef.current.map((p) => ({ file: p.file, tempId: p.tempId })),
-
+          pendingRef.current.map(({ file, tempId }) => ({ file, tempId })),
         flushPending: () =>
           unggahSemuaFotoProduk(pendingRef.current, setUploadQueue),
-
         setProgress: (tempId, percent, status, pesan) => {
-          setUploadQueue((prev) =>
-            ubahItemAntrean(prev, tempId, {
+          setUploadQueue((previous) =>
+            ubahItemAntrean(previous, tempId, {
               progress: percent,
               status,
               errorPesan: pesan,
             }),
           );
         },
-
         clearPending: () => {
-          pendingRef.current.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+          pendingRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
           setPending([]);
           setUploadQueue([]);
         },
@@ -101,92 +91,63 @@ const ImageKitUpload = forwardRef<ImageKitUploadHandle, ImageKitUploadProps>(
     );
 
     const handleFiles = (files: FileList | null) => {
-      if (!files || files.length === 0) return;
+      if (!files?.length) return;
       setValidationError(null);
-
-      // File yang tidak valid dilewati; pesan error menampilkan file terakhir yang ditolak.
       const validFiles: File[] = [];
       for (const file of Array.from(files)) {
         const pesan = cekFileGambar(file);
         if (pesan) {
           setValidationError(pesan);
-          continue;
+        } else {
+          validFiles.push(file);
         }
-        validFiles.push(file);
       }
+      if (!validFiles.length) return;
 
-      if (validFiles.length === 0) return;
-
-      // Staging: buat object URL untuk preview, belum upload ke ImageKit
-      const newPending: PendingFile[] = validFiles.map((file, idx) => ({
-        tempId: `pending-${idx}-${Math.random().toString(36).substring(2, 9)}`,
+      const newPending = validFiles.map((file, index) => ({
+        tempId: `pending-${crypto.randomUUID()}`,
         file,
         previewUrl: URL.createObjectURL(file),
-        isPrimary: photos.length === 0 && pending.length === 0 && idx === 0,
-        urutan: photos.length + pending.length + idx,
+        isPrimary: photos.length === 0 && pending.length === 0 && index === 0,
+        urutan: photos.length + pending.length + index,
       }));
-
-      setPending((prev) => [...prev, ...newPending]);
+      setPending((previous) => [...previous, ...newPending]);
     };
 
     const handleRemovePending = (tempId: string) => {
-      setPending((prev) => {
-        const item = prev.find((p) => p.tempId === tempId);
-        if (item) URL.revokeObjectURL(item.previewUrl);
-        return prev.filter((p) => p.tempId !== tempId);
+      setPending((previous) => {
+        const removed = previous.find((item) => item.tempId === tempId);
+        if (removed) URL.revokeObjectURL(removed.previewUrl);
+        return previous.filter((item) => item.tempId !== tempId);
       });
     };
 
     const handleSetPendingPrimary = (targetIndex: number) => {
-      setPending((prev) =>
-        prev.map((p, idx) => ({ ...p, isPrimary: idx === targetIndex })),
+      setPending((previous) =>
+        previous.map((item, index) => ({ ...item, isPrimary: index === targetIndex })),
       );
     };
 
-    const handleMovePending = (index: number, direction: "left" | "right") => {
-      setPending((prev) => geserFoto(prev, index, direction) ?? prev);
-    };
-
-    const handleDeletePhoto = (indexToDelete: number) => {
-      const photoToDelete = photos[indexToDelete];
-      const newDeleted = photoToDelete.fileId
-        ? [...deletedFileIds, photoToDelete.fileId]
+    const handleDeletePhoto = (index: number) => {
+      const photo = photos[index];
+      const newDeletedIds = photo.fileId
+        ? [...deletedFileIds, photo.fileId]
         : deletedFileIds;
-
-      setDeletedFileIds(newDeleted);
-      updatePhotos(
-        photos.filter((_, idx) => idx !== indexToDelete),
-        newDeleted,
-      );
-    };
-
-    const handleSetPrimary = (targetIndex: number) => {
-      updatePhotos(jadikanFotoUtama(photos, targetIndex), deletedFileIds);
-    };
-
-    const handleMove = (index: number, direction: "left" | "right") => {
-      const reordered = geserFoto(photos, index, direction);
-      if (reordered) updatePhotos(reordered, deletedFileIds);
+      setDeletedFileIds(newDeletedIds);
+      updatePhotos(photos.filter((_, photoIndex) => photoIndex !== index), newDeletedIds);
     };
 
     const handleCancelUpload = (tempId: string) => {
-      setUploadQueue((prev) => prev.filter((q) => q.tempId !== tempId));
+      setUploadQueue((previous) => previous.filter((item) => item.tempId !== tempId));
     };
 
     return (
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <label className="block text-sm font-medium text-slate-700">
-            Foto Produk
-          </label>
+          <label className="block text-sm font-medium text-slate-700">Foto Produk</label>
           <span className="text-xs text-slate-500">
             {photos.length + pending.length} foto
-            {pending.length > 0 && (
-              <span className="text-amber-600">
-                {" "}
-                ({pending.length} menunggu)
-              </span>
-            )}
+            {pending.length > 0 && <span className="text-amber-600"> ({pending.length} menunggu)</span>}
           </span>
         </div>
 
@@ -199,38 +160,31 @@ const ImageKitUpload = forwardRef<ImageKitUploadHandle, ImageKitUploadProps>(
           pesanError={validationError}
           onTutupError={() => setValidationError(null)}
         />
-
         <AntreanUnggah
           items={uploadQueue}
           onBatal={handleCancelUpload}
           gridClassName="grid grid-cols-1 sm:grid-cols-2 gap-3"
         />
 
-        {/* Pending Files (staging, belum diupload) */}
         {pending.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h4 className={JUDUL_BAGIAN}>
-                Menunggu Unggah ({pending.length})
-              </h4>
-              <span className="text-[11px] text-slate-400">
-                Akan diunggah saat produk disimpan
-              </span>
+              <h4 className={JUDUL_BAGIAN}>Menunggu Unggah ({pending.length})</h4>
+              <span className="text-[11px] text-slate-500">Akan diunggah saat produk disimpan</span>
             </div>
-
             <div className={GRID_FOTO}>
-              {pending.map((photo, idx) => (
+              {pending.map((photo, index) => (
                 <KartuFoto
                   key={photo.tempId}
                   src={photo.previewUrl}
-                  alt={`Foto pending ${idx + 1}`}
+                  alt={`Foto pending ${index + 1}`}
                   utama={photo.isPrimary}
-                  bisaKiri={idx > 0}
-                  bisaKanan={idx < pending.length - 1}
+                  bisaKiri={index > 0}
+                  bisaKanan={index < pending.length - 1}
                   disabled={disabled}
-                  onKiri={() => handleMovePending(idx, "left")}
-                  onKanan={() => handleMovePending(idx, "right")}
-                  onJadikanUtama={() => handleSetPendingPrimary(idx)}
+                  onKiri={() => setPending((previous) => geserFoto(previous, index, "left") ?? previous)}
+                  onKanan={() => setPending((previous) => geserFoto(previous, index, "right") ?? previous)}
+                  onJadikanUtama={() => handleSetPendingPrimary(index)}
                   onHapus={() => handleRemovePending(photo.tempId)}
                 />
               ))}
@@ -238,27 +192,23 @@ const ImageKitUpload = forwardRef<ImageKitUploadHandle, ImageKitUploadProps>(
           </div>
         )}
 
-        {/* Grid Foto Tersimpan (sudah di ImageKit) */}
         {photos.length > 0 && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h4 className={JUDUL_BAGIAN}>Daftar Foto Tersimpan</h4>
-            </div>
-
+            <h4 className={JUDUL_BAGIAN}>Daftar Foto Tersimpan</h4>
             <div className={GRID_FOTO}>
-              {photos.map((photo, idx) => (
+              {photos.map((photo, index) => (
                 <KartuFoto
-                  key={photo.fileId || photo.url || idx}
+                  key={photo.fileId || photo.url || index}
                   src={photo.url}
-                  alt={`Foto ${idx + 1}`}
+                  alt={`Foto ${index + 1}`}
                   utama={photo.isPrimary}
-                  bisaKiri={idx > 0}
-                  bisaKanan={idx < photos.length - 1}
+                  bisaKiri={index > 0}
+                  bisaKanan={index < photos.length - 1}
                   disabled={disabled}
-                  onKiri={() => handleMove(idx, "left")}
-                  onKanan={() => handleMove(idx, "right")}
-                  onJadikanUtama={() => handleSetPrimary(idx)}
-                  onHapus={() => handleDeletePhoto(idx)}
+                  onKiri={() => updatePhotos(geserFoto(photos, index, "left") ?? photos, deletedFileIds)}
+                  onKanan={() => updatePhotos(geserFoto(photos, index, "right") ?? photos, deletedFileIds)}
+                  onJadikanUtama={() => updatePhotos(jadikanFotoUtama(photos, index), deletedFileIds)}
+                  onHapus={() => handleDeletePhoto(index)}
                 />
               ))}
             </div>

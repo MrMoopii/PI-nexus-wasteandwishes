@@ -3,10 +3,9 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import type { ModeFilterJadwal } from "@/features/kunjungan/validasi/jadwal-admin";
-
-const KELAS_ISIAN =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-(--hx-accent) focus:outline-none focus:ring-1 focus:ring-(--hx-accent) aria-invalid:border-red-500";
 
 type PemilihFilterProps = {
   /** Nama instansi yang punya kunjungan, untuk dropdown. */
@@ -79,21 +78,19 @@ export function PemilihFilter({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Tanggal">
-          <input
+          <Input
             type="date"
             name="tanggal"
             defaultValue={tanggal}
             disabled={pilihan !== "tanggal"}
-            className={`${KELAS_ISIAN} disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400`}
           />
         </Field>
         <Field label="Nama instansi">
-          <select
+          <Select
             name="instansi"
             value={instansiTerpilih}
             onChange={(event) => setInstansiTerpilih(event.target.value)}
             disabled={pilihan !== "instansi"}
-            className={`${KELAS_ISIAN} disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400`}
           >
             <option value="">Pilih instansi</option>
             {daftarInstansi.map((nama) => (
@@ -101,7 +98,7 @@ export function PemilihFilter({
                 {nama}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
       </div>
 
