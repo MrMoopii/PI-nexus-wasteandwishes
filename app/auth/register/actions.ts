@@ -4,34 +4,19 @@ import { getDb } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
+import { skemaRegistrasi } from "@/features/akun/validasi/registrasi";
 
-export async function register(formData: {
-  username: string;
-  namaPelanggan: string;
-  email: string;
-  password: string;
-  nomorTelp: string;
-  alamat: string;
-  tanggalLahir: string;
-}) {
-  const {
-    username: rawUsername,
-    namaPelanggan: rawNamaPelanggan,
-    email: rawEmail,
-    password,
-    nomorTelp: rawNomorTelp,
-    alamat: rawAlamat,
-    tanggalLahir,
-  } = formData;
-
-  const username = rawUsername.trim();
-  const namaPelanggan = rawNamaPelanggan.trim();
-  const email = rawEmail.trim().toLowerCase();
-  const nomorTelp = rawNomorTelp.trim();
-  const alamat = rawAlamat.trim();
+/** Membuat akun baru setelah seluruh isian registrasi lolos validasi. */
+export async function register(formData: unknown) {
+  const hasil = skemaRegistrasi.safeParse(formData);
+  if (!hasil.success) {
+    return { error: hasil.error.issues[0]?.message ?? "Isian tidak valid." };
+  }
+  const { username, namaPelanggan, email: emailAsli, password, nomorTelp, alamat, tanggalLahir } = hasil.data;
+  const email = emailAsli.toLowerCase();
 
   try {
-    // Check if email already exists
+    // 1. Cegah email dan username ganda.
     const [checkEmailTerpakai] = await getDb()
       .select()
       .from(users)
@@ -42,7 +27,6 @@ export async function register(formData: {
       return { error: "Email sudah terdaftar" };
     }
 
-    // Check if username already exists
     const [existingUsername] = await getDb()
       .select()
       .from(users)
@@ -53,10 +37,10 @@ export async function register(formData: {
       return { error: "Username sudah dipakai!" };
     }
 
-    // Hash password
+    // 2. Hash password sebelum menyimpan akun.
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Insert new user
+    // 3. Simpan akun dengan peran pelanggan.
     await getDb().insert(users).values({
       username: username,
       namaPelanggan: namaPelanggan,

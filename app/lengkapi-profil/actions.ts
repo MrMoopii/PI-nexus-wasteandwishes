@@ -1,18 +1,12 @@
 "use server";
 
-import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { and, eq, ne } from "drizzle-orm";
-import {
-  isProfilLengkap,
-  validasiUsername,
-  validasiNamaPelanggan,
-  validasiNomorTelp,
-  validasiAlamat,
-  validasiTanggalLahir,
-} from "@/lib/validasi-profil";
+import { requireLogin } from "@/lib/require-login";
+import { skemaLengkapiProfil } from "@/features/akun/validasi/lengkapi-profil";
 
+/** Menyimpan isian profil pelanggan yang login melalui Google. */
 export async function lengkapiProfil(props: {
   username: string;
   namaPelanggan: string;
@@ -20,47 +14,20 @@ export async function lengkapiProfil(props: {
   alamat: string;
   tanggalLahir: string;
 }) {
-  const session = await auth();
-  const idUser = Number(session?.user?.idUser);
+  // 1. Pastikan sesi dan identitas akun valid sebelum memeriksa isian.
+  const cek = await requireLogin();
+  if (!cek.ok) return { error: cek.pesan };
+  const idUser = cek.idUser;
 
-  if (!idUser) {
-    return { error: "Sesi tidak valid, silakan masuk lagi." };
+  // 2. Validasi dan normalisasi input sebelum query database.
+  const hasil = skemaLengkapiProfil.safeParse(props);
+  if (!hasil.success) {
+    return { error: hasil.error.issues[0]?.message ?? "Isian tidak valid." };
   }
-
-  const username = props.username.trim();
-  const namaPelanggan = props.namaPelanggan.trim();
-  const nomorTelp = props.nomorTelp.trim().replace(/[\s-]/g, "");
-  const alamat = props.alamat.trim();
-  const tanggalLahir = props.tanggalLahir.trim();
-
-  if (
-    !isProfilLengkap({
-      username,
-      namaPelanggan,
-      nomorTelp,
-      alamat,
-      tanggalLahir,
-    })
-  ) {
-    return { error: "Semua kolom wajib diisi" };
-  }
-
-  const errUsername = validasiUsername(username);
-  if (errUsername) return { error: errUsername };
-
-  const errNamaPelanggan = validasiNamaPelanggan(namaPelanggan);
-  if (errNamaPelanggan) return { error: errNamaPelanggan };
-
-  const errNomorTelp = validasiNomorTelp(nomorTelp);
-  if (errNomorTelp) return { error: errNomorTelp };
-
-  const errAlamat = validasiAlamat(alamat);
-  if (errAlamat) return { error: errAlamat };
-
-  const errTanggalLahir = validasiTanggalLahir(tanggalLahir);
-  if (errTanggalLahir) return { error: errTanggalLahir };
+  const { username, namaPelanggan, nomorTelp, alamat, tanggalLahir } = hasil.data;
 
   try {
+    // 3. Pastikan username unik lalu simpan profil akun.
     const [checkUserTerpakai] = await getDb()
       .select()
       .from(users)

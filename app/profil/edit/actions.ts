@@ -4,15 +4,9 @@ import { requireLogin } from "@/lib/require-login";
 import { getDb } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { and, eq, ne } from "drizzle-orm";
-import {
-  isProfilLengkap,
-  validasiUsername,
-  validasiNamaPelanggan,
-  validasiNomorTelp,
-  validasiAlamat,
-  validasiTanggalLahir,
-} from "@/lib/validasi-profil";
+import { skemaEditProfil } from "@/features/akun/validasi/edit-profil";
 
+/** Memperbarui profil milik pelanggan yang sedang login. */
 export async function updateProfil(props: {
   username: string;
   namaPelanggan: string;
@@ -20,44 +14,20 @@ export async function updateProfil(props: {
   alamat: string;
   tanggalLahir: string;
 }) {
+  // 1. Pastikan sesi valid sebelum memproses input.
   const cek = await requireLogin();
   if (!cek.ok) return { error: cek.pesan };
   const idUser = cek.idUser;
 
-  const username = props.username.trim();
-  const namaPelanggan = props.namaPelanggan.trim();
-  const nomorTelp = props.nomorTelp.trim().replace(/[\s-]/g, "");
-  const alamat = props.alamat.trim();
-  const tanggalLahir = props.tanggalLahir.trim();
-
-  if (
-    !isProfilLengkap({
-      username,
-      namaPelanggan,
-      nomorTelp,
-      alamat,
-      tanggalLahir,
-    })
-  ) {
-    return { error: "Semua kolom wajib diisi" };
+  // 2. Validasi dan normalisasi input dengan skema akun.
+  const hasil = skemaEditProfil.safeParse(props);
+  if (!hasil.success) {
+    return { error: hasil.error.issues[0]?.message ?? "Isian tidak valid." };
   }
-
-  const errUsername = validasiUsername(username);
-  if (errUsername) return { error: errUsername };
-
-  const errNamaPelanggan = validasiNamaPelanggan(namaPelanggan);
-  if (errNamaPelanggan) return { error: errNamaPelanggan };
-
-  const errNomorTelp = validasiNomorTelp(nomorTelp);
-  if (errNomorTelp) return { error: errNomorTelp };
-
-  const errAlamat = validasiAlamat(alamat);
-  if (errAlamat) return { error: errAlamat };
-
-  const errTanggalLahir = validasiTanggalLahir(tanggalLahir);
-  if (errTanggalLahir) return { error: errTanggalLahir };
+  const { username, namaPelanggan, nomorTelp, alamat, tanggalLahir } = hasil.data;
 
   try {
+    // 3. Pastikan username unik lalu simpan perubahan profil.
     const [checkUserTerpakai] = await getDb()
       .select()
       .from(users)

@@ -1,6 +1,6 @@
 # Skenario uji: profil
 
-Blok nomor per kode tugas (`docs/qa/README.md`): 3.11 → `PRF-01` sampai `PRF-09` (pembaruan sumber data halaman `/profil`).
+Blok nomor per kode tugas (`docs/qa/README.md`): 3.11 → `PRF-01` sampai `PRF-09` (pembaruan sumber data halaman `/profil`); 4.9 → `PRF-10` sampai `PRF-19` (form akun dan tampilan profil).
 
 Data uji diisi lewat SQL Editor Neon di branch pribadi (`CONTRIBUTING.md` bagian 6.5). Tanggal langganan diuji relatif terhadap hari ini di zona `Asia/Jakarta`.
 
@@ -68,4 +68,17 @@ Data uji diisi lewat SQL Editor Neon di branch pribadi (`CONTRIBUTING.md` bagian
   - **Pembelian Terakhir** hanya menampilkan paling banyak 5 item terbaru dari pesanan `dibayar`/`selesai`.
   - Setelah admin mengubah harga produk di `/admin/produk`, harga yang tampil di **Pembelian Terakhir** tetap memakai `detail_transaksi.harga_beli`.
 - **Keadaan gagal yang dicek:** akun tanpa transaksi lunas menampilkan `0` dan pesan `Belum ada pembelian tercatat`.
+- **Hasil uji terakhir:** belum diuji
+
+## PRF-10: Form akun memakai field berlabel dan tata letak responsif
+
+- **Kode tugas:** 4.9
+- **Peran:** publik / pelanggan
+- **Persiapan data:** akun pelanggan yang dapat masuk; untuk registrasi gunakan email dan username yang belum pernah dipakai.
+- **Langkah:**
+  1. Buka `/auth/login`, `/auth/register`, `/lengkapi-profil`, `/profil`, dan `/profil/edit` pada lebar viewport 375 px.
+  2. Pastikan setiap isian memiliki label terlihat, fokus keyboard tampak, teks error diumumkan, dan tombol tetap dapat digunakan tanpa halaman melebar horizontal.
+  3. Kirim registrasi dengan email/username baru yang valid, lalu coba isian invalid; edit profil dengan data valid, lalu kirim tanggal lahir atau nomor telepon invalid.
+- **Hasil yang diharapkan:** form memakai komponen UI bersama; label terkait pada isian, tampilan tidak overflow pada 375 px, data valid mengikuti alur yang sama, dan input invalid ditolak server dengan pesan yang terlihat.
+- **Keadaan gagal yang dicek:** belum login atau sesi idle pada `/profil` dan `/profil/edit`; email/username terpakai; email tidak valid; password kurang dari 8 karakter atau konfirmasi berbeda; nomor telepon tidak valid; tanggal lahir tidak valid/di masa depan; profil belum ada.
 - **Hasil uji terakhir:** belum diuji
