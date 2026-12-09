@@ -114,7 +114,10 @@ export function NavLinks({
   activeHref: string | null;
   collapsed?: boolean;
 }) {
-  const [kategoriDibukaManual, setKategoriDibukaManual] = useState<string[]>([]);
+  /** Keadaan buka/tutup pilihan pengguna; hanya berlaku untuk halaman saat ini. */
+  const [kategoriManual, setKategoriManual] = useState<
+    Record<string, { path: string; terbuka: boolean }>
+  >({});
   const [flyoutKategori, setFlyoutKategori] = useState<string | null>(null);
   const navRef = useRef<HTMLElement | null>(null);
 
@@ -145,13 +148,12 @@ export function NavLinks({
     return activeHref === href || activeHref.startsWith(`${href}/`);
   };
 
-  /** Membuka atau menutup satu kelompok tanpa memengaruhi kelompok lain. */
-  function toggleKategori(kategori: string) {
-    setKategoriDibukaManual((terbuka) =>
-      terbuka.includes(kategori)
-        ? terbuka.filter((nama) => nama !== kategori)
-        : [...terbuka, kategori],
-    );
+  /** Membalik keadaan buka satu kelompok; override manual hanya berlaku di halaman ini. */
+  function toggleKategori(kategori: string, sedangTerbuka: boolean) {
+    setKategoriManual((sebelumnya) => ({
+      ...sebelumnya,
+      [kategori]: { path: activeHref ?? "", terbuka: !sedangTerbuka },
+    }));
   }
 
   return (
@@ -179,7 +181,9 @@ export function NavLinks({
           (item) => item.category === kategori,
         );
         const adaYangAktif = itemKategori.some((item) => isLinkActive(item.href));
-        const terbuka = adaYangAktif || kategoriDibukaManual.includes(kategori);
+        const manual = kategoriManual[kategori];
+        const terbuka =
+          manual?.path === (activeHref ?? "") ? manual.terbuka : adaYangAktif;
         return (
           <section key={kategori} className={`relative mb-2 last:mb-0 ${collapsed ? "flex justify-center" : ""}`}>
             <button
@@ -189,7 +193,7 @@ export function NavLinks({
               title={collapsed ? kategori : undefined}
               onClick={() => collapsed
                 ? setFlyoutKategori((terbuka) => terbuka === kategori ? null : kategori)
-                : toggleKategori(kategori)}
+                : toggleKategori(kategori, terbuka)}
               className={`flex min-h-11 cursor-pointer items-center rounded-lg py-2.5 text-left transition-colors ${collapsed ? "w-12 justify-center px-2" : "w-full justify-start gap-3 px-3 text-sm font-semibold"} ${
                 adaYangAktif ? "text-white hover:bg-white/10" : "text-slate-400 hover:bg-white/10 hover:text-white"
               }`}
