@@ -41,6 +41,7 @@ export function TombolSelesai({ idTransaksi }: { idTransaksi: number }) {
         {hasil?.ok === true && <Alert varian="sukses">{hasil.pesan}</Alert>}
         {hasil?.ok === false && <Alert varian="gagal">{hasil.pesan}</Alert>}
         <Button
+          type="button"
           disabled={sedangMengirim}
           onClick={() => setTanyaKonfirmasi(true)}
         >
@@ -53,7 +54,6 @@ export function TombolSelesai({ idTransaksi }: { idTransaksi: number }) {
           judul="Tandai Pesanan Selesai"
           peringatan="Status tidak bisa dikembalikan ke Dibayar."
           labelKonfirmasi="Ya, tandai selesai"
-          varian="utama"
           onKonfirmasi={konfirmasi}
           onBatal={() => setTanyaKonfirmasi(false)}
         >

@@ -28,8 +28,8 @@ export function FilterStatus({ statusAktif }: { statusAktif?: StatusTransaksi })
             aria-current={aktif ? "page" : undefined}
             className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
               aktif
-                ? "bg-(--hx-accent) text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                ? "bg-action text-white"
+                : "bg-gray-100 text-gray-700 hover:bg-gray-200"
             }`}
           >
             {status === undefined ? "Semua" : LABEL_STATUS_TRANSAKSI[status]}

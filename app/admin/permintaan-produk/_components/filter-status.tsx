@@ -23,8 +23,8 @@ export function FilterStatus({ statusAktif }: FilterStatusProps) {
   const kelasTombol = (aktif: boolean) =>
     `rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
       aktif
-        ? "bg-(--hx-accent) text-white"
-        : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+        ? "bg-action text-white"
+        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
     }`;
 
   const hrefUntuk = (status: StatusPermintaan | undefined) =>
@@ -38,6 +38,7 @@ export function FilterStatus({ statusAktif }: FilterStatusProps) {
           <Link
             key={status ?? "semua"}
             href={hrefUntuk(status)}
+            aria-current={aktif ? "page" : undefined}
             className={kelasTombol(aktif)}
           >
             {status === undefined ? "Semua" : LABEL_STATUS_PERMINTAAN[status]}
