@@ -41,6 +41,7 @@ export default function RegisterForm() {
         namaPelanggan,
         email,
         password,
+        confirmPassword,
         nomorTelp,
         alamat,
         tanggalLahir,
@@ -63,14 +64,24 @@ export default function RegisterForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-(--hx-canvas) px-4 py-8" style={{ backgroundImage: "radial-gradient(120vw 90vh at 8% -10%, rgba(185, 205, 229, 0.55), transparent 62%), radial-gradient(110vw 80vh at 98% 108%, rgba(221, 231, 242, 0.85), transparent 60%), linear-gradient(180deg, #f4f7fa 0%, #edf3f9 100%)" }}>
+    <div
+      className="min-h-screen flex items-center justify-center bg-(--hx-canvas) px-4 py-8"
+      style={{
+        backgroundImage:
+          "radial-gradient(120vw 90vh at 8% -10%, rgba(185, 205, 229, 0.55), transparent 62%), radial-gradient(110vw 80vh at 98% 108%, rgba(221, 231, 242, 0.85), transparent 60%), linear-gradient(180deg, #f4f7fa 0%, #edf3f9 100%)",
+      }}
+    >
       <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-8">
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Daftar Akun</h1>
           <p className="text-gray-600 mt-2">Buat akun baru</p>
         </div>
 
-        {error && <Alert varian="gagal" className="mb-6">{error}</Alert>}
+        {error && (
+          <Alert varian="gagal" className="mb-6">
+            {error}
+          </Alert>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <Field label="Username Akun">
@@ -156,11 +167,7 @@ export default function RegisterForm() {
             />
           </Field>
 
-          <Button
-            type="submit"
-            disabled={loading}
-            className="w-full"
-          >
+          <Button type="submit" disabled={loading} className="w-full">
             {loading ? "Memuat..." : "Daftar"}
           </Button>
         </form>
