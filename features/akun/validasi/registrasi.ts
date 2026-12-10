@@ -2,9 +2,13 @@ import { z } from "zod";
 import { POLA_AKUN, tanggalLahirValid } from "../aturan";
 
 const TEKS_WAJIB = (nama: string, maks: number) =>
-  z.string().trim().min(1, { error: `${nama} wajib diisi.` }).max(maks, {
-    error: `${nama} terlalu panjang.`,
-  });
+  z
+    .string()
+    .trim()
+    .min(1, { error: `${nama} wajib diisi.` })
+    .max(maks, {
+      error: `${nama} terlalu panjang.`,
+    });
 
 /** Skema validasi data yang dikirim form pendaftaran akun. */
 export const skemaRegistrasi = z
@@ -16,7 +20,9 @@ export const skemaRegistrasi = z
       POLA_AKUN.namaPelanggan,
       { error: "Nama hanya boleh berisi huruf, spasi, titik, dan strip!" },
     ),
-    email: TEKS_WAJIB("Email", 254).pipe(z.email({ error: "Email tidak valid." })),
+    email: TEKS_WAJIB("Email", 254).pipe(
+      z.email({ error: "Email tidak valid." }),
+    ),
     password: z.string().min(8, { error: "Password minimal 8 karakter." }),
     nomorTelp: TEKS_WAJIB("Nomor telepon", 16).regex(POLA_AKUN.nomorTelp, {
       error: "Nomor telepon 9–15 angka, boleh diawali (+)!",
@@ -27,7 +33,7 @@ export const skemaRegistrasi = z
     tanggalLahir: TEKS_WAJIB("Tanggal lahir", 10).refine(tanggalLahirValid, {
       error: "Tanggal lahir tidak valid atau tidak boleh di masa depan.",
     }),
-    confirmPassword: z.string(),
+    confirmPassword: z.string({ error: "Konfirmasi password wajib diisi." }),
   })
   .refine((data) => data.password === data.confirmPassword, {
     path: ["confirmPassword"],
